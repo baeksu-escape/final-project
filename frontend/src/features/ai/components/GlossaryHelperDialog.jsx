@@ -65,7 +65,8 @@ export default function GlossaryHelperDialog() {
 
   const showTeaser = !open && !teaserHidden
 
-  // 안내가 보이거나 창을 처음 열 때(또는 [다시 시도]) 질문 버튼 목록을 불러온다 — 말풍선에 질문이 필요해서다.
+  // 안내가 보이거나 창을 열 때(또는 [다시 시도]) 질문 버튼 목록과 남은 횟수를 불러온다 — 말풍선에 질문이 필요해서다.
+  // 이미 불러온 뒤 다시 부를 때(창을 다시 열 때) 실패하면 받아 둔 목록을 그대로 둔다.
   useEffect(() => {
     if ((!open && !showTeaser) || requestedAttempt.current === attempt) return
     requestedAttempt.current = attempt
@@ -74,7 +75,7 @@ export default function GlossaryHelperDialog() {
         setPresets({ status: 'ready', items: data?.presets ?? [], error: '' })
         if (Number.isInteger(data?.remainingCount)) setQuota({ remaining: data.remainingCount, limit: data.dailyLimit ?? null })
       })
-      .catch((err) => setPresets({ status: 'error', items: [], error: err.message }))
+      .catch((err) => setPresets((prev) => (prev.status === 'ready' ? prev : { status: 'error', items: [], error: err.message })))
   }, [open, showTeaser, attempt])
 
   // 안내를 숨긴다(×를 누르거나 패널을 한 번 열었을 때). 같은 탭·같은 회원이면 화면을 옮겨도 다시 안 뜬다.
@@ -84,9 +85,13 @@ export default function GlossaryHelperDialog() {
   }
 
   // 패널 열기 — 안내 카드·말풍선·아이콘 어디서 열어도 안내는 그만 띄운다.
+  // 이미 불러온 적이 있으면 열 때마다 남은 횟수를 서버에서 다시 받는다. 0회로 자정을 넘겨도 다음 날 다시 열면 풀린다(PR #179 리뷰).
+  // 지난 오류 문구(예: 오늘 횟수 초과)도 지운다.
   const openPanel = () => {
     setOpen(true)
     hideTeaser()
+    if (presets.status !== 'loading') setAttempt((count) => count + 1)
+    setAsk((prev) => (prev.error ? { ...prev, error: '' } : prev))
   }
 
   // 열면 패널 제목으로 포커스를 옮겨 화면 낭독기가 패널을 읽게 한다.
