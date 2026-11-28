@@ -1,10 +1,10 @@
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Button, Modal, TextInput } from '../../../common/components/index.js'
 import { REASON_MAX_LENGTH } from '../adminConstants.js'
 
 // FP-273 5차 창을 body 바로 아래에 그린다 — 본문(.page-enter)은 들어오는 애니메이션(transform·filter, fill both) 때문에 fixed 창의 기준·층이 되어,
-// 그 안에 그리면 스크롤한 만큼 창이 같이 올라가 위쪽 메뉴 줄에 가린다. 메뉴 줄 높이(폭마다 다름)는 창을 열 때 재서 그 아래에 창을 둔다.
+// 그 안에 그리면 스크롤한 만큼 창이 같이 올라가 위쪽 메뉴 줄에 가린다. 메뉴 줄 높이(폭마다 다름)를 재서 그 아래에 창을 둔다.
 function placeBelowHeader(layer) {
   if (!layer) return
   const headerBottom = document.querySelector('.app-header')?.getBoundingClientRect().bottom ?? 0
@@ -14,9 +14,21 @@ function placeBelowHeader(layer) {
 // N-27-3 계정 잠금 사유 입력 모달 — 사유를 넣고 [잠그기]를 누르면 onConfirm(사유)를 부른다. 저장은 부르는 쪽이 한다.
 // 사용 예: <LockReasonModal target={row} pending={saving} error={lockError} onConfirm={lock} onClose={close} />   // target: 잠글 목록 한 줄 | null
 export default function LockReasonModal({ target, pending, error, onConfirm, onClose }) {
+  const layerRef = useRef(null)
+  const open = Boolean(target)
+
+  // FP-308 열려 있는 동안 창 폭이 바뀌면(메뉴 줄 높이가 폭마다 다름) 메뉴 줄 높이를 다시 잰다. 닫히면 리스너를 뗀다.
+  useLayoutEffect(() => {
+    if (!open) return undefined
+    const place = () => placeBelowHeader(layerRef.current)
+    place()
+    window.addEventListener('resize', place)
+    return () => window.removeEventListener('resize', place)
+  }, [open])
+
   if (!target) return null
   return createPortal(
-    <div ref={placeBelowHeader} className="admin-modal-layer">
+    <div ref={layerRef} className="admin-modal-layer">
       <Modal open title="계정 잠금" onClose={onClose}>
         <LockReasonBody target={target} pending={pending} error={error} onConfirm={onConfirm} onClose={onClose} />
       </Modal>
