@@ -64,6 +64,22 @@
   display: flex;
   align-items: center;
   min-height: 48px;
+  margin-left: auto; /* 5차 보완 2: 줄이 바뀌어도 줄 오른쪽 끝에 둔다 */
+}
+
+/* 5차 보완 2 — 인원 Chip은 네 자리 수 + "명"("9999명", 64px)이 들어가는 폭으로 고정해 글자 수가 바뀌어도 옆 칸이 밀리지 않는다. */
+.admin-search__count > .chip {
+  justify-content: center;
+  min-width: 64px;
+}
+
+/* 5차 보완 2 — 권한·상태·직군 Select는 가장 긴 값("급여소득자")이 들어가는 같은 고정 폭. 검색 칸이 남는 폭을 쓴다.
+   공통 규칙(.card__body:has(> form[role='search']) > .form-field)보다 우선하도록 .select까지 적는다.
+   좁은 화면(600px 미만)은 공통 규칙대로 줄을 꽉 채운다(Chip 폭이 고정이라 값이 바뀌어도 폭은 그대로다). */
+@media (min-width: 600px) {
+  .admin-search-card > .card__body > .form-field.select {
+    flex: 0 0 160px;
+  }
 }
 
 /* ===== FP-273 5차 계정 목록 표 — 열 너비·줄 높이 고정, 표 상자는 한 쪽(--admin-accounts-rows) 높이를 늘 차지 ===== */
@@ -109,14 +125,25 @@
   border-bottom: 1px solid var(--line);
 }
 
-/* 상세 패널을 연 회원 줄 — 패널이 어느 줄의 것인지 보이게 바탕을 칠한다. */
+/* 상세 패널을 연 회원 줄 — 패널이 어느 줄의 것인지 보이게 옅은 파랑을 칠한다(기본 버튼 바탕 --panel2와 겹치지 않게). */
 .admin-accounts__row--open td {
-  background: var(--panel2);
+  background: color-mix(in srgb, var(--acc) 6%, transparent);
+}
+
+/* 관리 칸 버튼은 오른쪽 끝에 맞춘다 — 열람 사유 줄의 두 버튼과 오른쪽 끝이 같다(FP-273 5차 보완). */
+.admin-accounts__table th:last-child {
+  text-align: right;
+}
+
+/* 5차 보완 2 — 상태 열은 제목과 Chip을 가운데에 둔다(Chip 안쪽 여백 때문에 왼쪽 정렬이면 제목과 어긋나 보인다). */
+.admin-accounts__table .admin-accounts__cell--center {
+  text-align: center;
 }
 
 .admin-accounts__actions {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: var(--sp-2);
 }
 
@@ -156,20 +183,22 @@
   width: 200px;
 }
 
-/* 열람 사유 줄 — 고정 줄 높이·말줄임을 풀고, 폼은 표 상자에서 보이는 폭만큼만 차지해 가로로 넘겨도 왼쪽에 붙어 있다. */
-.admin-accounts__table .admin-accounts__reason-row td {
+/* 열람 사유 줄 — 고정 줄 높이·말줄임을 풀고, 폼은 표 상자에서 보이는 폭만큼만 차지해 가로로 넘겨도 왼쪽에 붙어 있다.
+   바탕은 일반 줄과 같은 --panel로 둔다(마우스를 올려도 그대로) — --panel2를 칠하면 같은 바탕의 기본 버튼 [취소]가 글자만 남는다(5차 보완). */
+.admin-accounts__table .admin-accounts__reason-row td,
+.admin-accounts__table .admin-accounts__reason-row:hover td {
   height: auto;
   padding: var(--sp-3);
   overflow: visible;
   white-space: normal;
-  background: var(--panel2);
+  background: var(--panel);
 }
 
 .admin-accounts__reason-row .admin-reason {
   position: sticky;
   left: var(--sp-3);
   box-sizing: border-box;
-  width: calc(100cqw - var(--sp-3) * 2 - 2px);
+  width: calc(100cqw - var(--sp-3) * 2);
 }
 
 /* 불러오는 중·오류·계정 없음 — 머리 줄 아래 빈 자리 가운데에 글자만 둔다(빈 줄을 그리지 않는다). */
@@ -188,30 +217,79 @@
   opacity: 0.55;
 }
 
-/* ===== FP-273 5차 열람 사유 폼 — [사유] → [사유 남기고 열기] → [취소]를 한 줄에 48px 높이·8px 간격, 안내는 아래 한 줄 ===== */
+/* ===== FP-273 5차 열람 사유 폼 — 1줄 「열람 사유」 + 안내, 2줄 왼쪽 사유 칸 · 오른쪽 끝 [사유 남기고 열기]·[취소](48px, 8px 간격) ===== */
 .admin-reason {
   display: flex;
   flex-direction: column;
   gap: var(--sp-2);
 }
 
+.admin-reason__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--sp-2);
+}
+
+.admin-reason__head > .hint {
+  font-size: 12.5px;
+}
+
 .admin-reason__row {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
+  align-items: center;
   gap: var(--sp-2);
 }
 
 .admin-reason__row > .form-field {
+  position: relative;
   flex: 0 1 280px;
   min-width: 0;
 }
 
-/* 좁으면 두 버튼이 함께 다음 줄로 내려간다. */
+/* 칸 이름표는 1줄에 보이는 글자로 대신하고, 화면 낭독기용으로만 남긴다(공통 .sr-only와 같은 방식). */
+.admin-reason__row > .form-field > .form-field__label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* 두 버튼은 줄 오른쪽 끝에 붙이고, 좁으면 함께 다음 줄 오른쪽으로 내려간다. 높이는 사유 칸과 같은 48px. */
 .admin-reason__actions {
   display: flex;
   flex: none;
   gap: var(--sp-2);
+  margin-left: auto;
+}
+
+.admin-reason__actions > .button {
+  min-height: 48px;
+}
+
+/* [사유 남기고 열기]는 이 줄의 주 동작이라 진한 파랑 — 공통 규칙은 작은(sm) primary를 옅은 파랑으로 바꾸므로 여기서만 기본 primary 색으로 되돌린다. */
+.admin-reason__actions > .button--primary.button--sm {
+  background: var(--pri);
+  color: var(--pri-fg);
+}
+
+.admin-reason__actions > .button--primary.button--sm:hover {
+  background: var(--pri2);
+  color: var(--pri-fg);
+}
+
+/* 계정 목록 줄에 마우스를 올리면 공통 표가 칸 바탕을 --panel2로 칠해, 같은 바탕의 기본(보조) 버튼이 글자만 남는다.
+   올린 줄 안의 보조 버튼만 바탕을 --panel로 바꿔 구분되게 한다(버튼 자체에 올리면 공통과 같은 --line).
+   열람 사유 줄은 올려도 칸 바탕이 --panel 그대로라 빼 둔다(빼지 않으면 [취소]가 다시 바탕과 같아진다). */
+.admin-accounts__table tbody tr:not(.admin-accounts__reason-row):hover .button:not(.button--primary, .button--danger) {
+  background: var(--panel);
+}
+
+.admin-accounts__table tbody tr:not(.admin-accounts__reason-row):hover .button:not(.button--primary, .button--danger):hover {
+  background: var(--line);
 }
 
 /* ===== FP-273 5차 잠금 창 — body 바로 아래에 그린 창을 메뉴 줄 아래에 두고, 사유 칸 한 줄 + [잠그기]·[취소] 2칸 ===== */

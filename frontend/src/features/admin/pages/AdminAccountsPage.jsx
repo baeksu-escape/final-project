@@ -30,7 +30,8 @@ const ACCOUNT_COLUMNS = Object.freeze([
   { key: 'role', label: '권한', className: 'admin-accounts__col--role' },
   { key: 'job', label: '직군', className: 'admin-accounts__col--job' },
   { key: 'score', label: '최근 대안 점수', className: 'admin-accounts__col--score' },
-  { key: 'status', label: '상태', className: 'admin-accounts__col--status' },
+  // 상태 열은 제목과 Chip을 가운데 정렬한다(5차 보완 2, cellClassName).
+  { key: 'status', label: '상태', className: 'admin-accounts__col--status', cellClassName: 'admin-accounts__cell--center' },
   { key: 'reports', label: '작성 글 신고', className: 'admin-accounts__col--reports' },
   { key: 'joined', label: '가입일', className: 'admin-accounts__col--date' },
   { key: 'actions', label: '관리', className: 'admin-accounts__col--actions' },
@@ -214,7 +215,7 @@ export default function AdminAccountsPage() {
       </div>
 
       {/* 검색·필터 줄 — 공통 규칙(.card__body:has(> form[role='search']))으로 검색 칸·필터를 한 줄에 두고, 검색 칸과 [검색]은 admin-search로 붙인다. */}
-      <Card>
+      <Card className="admin-search-card">
         <form className="admin-search" onSubmit={handleSearch} role="search" noValidate>
           <TextInput label="아이디·닉네임 검색" value={searchText} onChange={setSearchText} placeholder="예: spam" />
           <Button type="submit">검색</Button>
@@ -253,7 +254,7 @@ export default function AdminAccountsPage() {
             <thead>
               <tr>
                 {ACCOUNT_COLUMNS.map((column) => (
-                  <th key={column.key} scope="col">
+                  <th key={column.key} scope="col" className={column.cellClassName}>
                     {column.label}
                   </th>
                 ))}
@@ -275,7 +276,7 @@ export default function AdminAccountsPage() {
                       <td>{row.role === ROLES.ADMIN ? <Chip accent>관리자</Chip> : '일반'}</td>
                       <td>{JOB_TYPE_LABELS[row.workerTypeCode] ?? EMPTY_TEXT}</td>
                       <td>{row.latestAltScore ?? EMPTY_TEXT}</td>
-                      <td>
+                      <td className="admin-accounts__cell--center">
                         <Chip>{ACCOUNT_STATUS_LABELS[row.status] ?? row.status}</Chip>
                       </td>
                       <td>{row.reportedPostCount ?? 0}</td>
