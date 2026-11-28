@@ -27,6 +27,8 @@ public final class AdminRows {
         private Integer reportedPostCount;
         private LocalDateTime createdAt;
         private LocalDateTime lastLoginAt;
+        // FP-273 ACCT-03 닉네임(가리지 않는 공개 값).
+        private String nickname;
     }
 
     // ADM-08 최근 평가(ASSESSMENT)
