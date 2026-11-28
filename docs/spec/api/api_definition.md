@@ -77,6 +77,7 @@
 | 400 | `INVALID_PASSWORD` | 비밀번호 확인 실패(MEM-02·MEM-07 등) |
 | 400 | `INVALID_VERIFICATION_CODE`, `VERIFICATION_CODE_EXPIRED`, `VERIFICATION_ATTEMPTS_EXCEEDED` | 인증번호 틀림·만료·5회 초과 |
 | 400 | `EMAIL_VERIFICATION_REQUIRED`, `SAME_EMAIL`, `SAME_PASSWORD`, `SAME_NICKNAME` | 이메일 인증 누락, 같은 값으로 변경(SAME_NICKNAME은 MEM-08, FP-222) 🆕 11/23 |
+| 400 | `SAME_JOB_TYPE` | 지금 직군과 같은 직군으로 변경(MEM-05, FP-298) 🆕 11/28 |
 | 400 | `ADMIN_CHALLENGE_INVALID`, `PASSWORD_SETUP_INVALID` | 관리자 1회용 토큰 만료·재사용 |
 | 400 | `ACCESS_REASON_REQUIRED` | ADM-08 사유 없음 |
 | 400 | `INVALID_SOCIAL_CODE`, `SOCIAL_LINK_EXPIRED` | 간편 로그인 코드·연결 키 문제 |
@@ -90,7 +91,7 @@
 | 404 | `NOT_FOUND`, `ACCOUNT_NOT_FOUND` | 대상 없음 |
 | 404 | `PRODUCT_NOT_FOUND` | 없는 대출 상품 코드(LOAN-02·04·05, 경환 FP-90) 🆕 11/20 |
 | 409 | `DUPLICATE_LOGIN_ID`, `DUPLICATE_EMAIL`, `DUPLICATE_NICKNAME`, `NICKNAME_UNAVAILABLE` | 중복 |
-| 409 | `JOB_TYPE_REQUIRED`, `JOB_TYPE_ALREADY_SELECTED`, `JOB_TYPE_LOCKED` | 직군 선택 전 저장 / 직군 재선택 / 입력 저장 뒤 직군 변경(MEM-05) 🆕 11/23 |
+| 409 | `JOB_TYPE_REQUIRED`, `JOB_TYPE_ALREADY_SELECTED` | 직군 선택 전 저장 / 직군을 바꾸는 사이 다른 요청이 먼저 바꿈(MEM-05). `JOB_TYPE_LOCKED`는 11/28부터 쓰지 않는다(저장한 회원도 변경 가능, FP-298) 🆕 11/28 |
 | 409 | `CONSENT_REQUIRED` | 동의 없이 불러오기 |
 | 409 | `CREDIT_PROFILE_IMPORTED` | 같은 기준일에 불러온 신용 정보가 있어 직접 입력 저장 불가 |
 | 409 | `SOCIAL_ALREADY_LINKED` | 이미 연결된 간편 로그인 |
@@ -158,12 +159,10 @@
 | MEM-02 | `POST /api/members/me/profile/unmask` | N-04-2 마스킹 해제 | `APP_USER` | USER | ✅ |
 | MEM-03 | `PUT /api/members/me/email` | N-04-3 계정 관리 (이메일 변경, N-02-3 재인증) | `APP_USER`, `VERIFICATION_CODE` | USER | ✅ |
 | MEM-04 | `PUT /api/members/me/password` | N-04-3 계정 관리 (비밀번호 변경) | `APP_USER` | USER 전용 | ✅ |
-| MEM-05 | `PATCH /api/members/me/job-type` | N-05-1 직군 선택 (입력 저장 전에는 다시 고를 수 있음. 같은 직군이면 200, 저장한 입력이나 평가가 있으면 409 `JOB_TYPE_LOCKED`, 그사이 다른 요청이 먼저 바꿨으면 409 `JOB_TYPE_ALREADY_SELECTED`) 🆕 11/20 | `APP_USER`, `USER_ASSET_SNAPSHOT`·`ASSESSMENT`(잠금 판단에 읽기만) | USER | ✅ |
+| MEM-05 | `PATCH /api/members/me/job-type` | N-05-1 직군 선택·N-04-8 직군 변경 (저장한 입력·평가가 있어도 바꿀 수 있고, 입력·평가 행은 그대로 둔다. 같은 직군이면 400 `SAME_JOB_TYPE`, 틀린 값이면 400 `INVALID_INPUT`, 그사이 다른 요청이 먼저 바꿨으면 409 `JOB_TYPE_ALREADY_SELECTED`. 바꾸면 `SYSTEM_LOG` INFO에 가린 아이디·직군 코드만 남긴다) 🆕 11/28 FP-298 | `APP_USER`, `SYSTEM_LOG` | USER | ✅ |
 | MEM-06 | `GET /api/members/me/diagnoses` | N-04-6 진단 내역 조회 | `ASSESSMENT` | USER | ✅ **구현됨 (FP-142, 실제 연결 확인 11/16)** (응답 상세: B팀 명세서 3-4) |
 | MEM-07 | `DELETE /api/members/me` | N-04-7 회원 탈퇴 `{ password }` — 상태 `WITHDRAWN`·개인정보 덮어쓰기, 소셜 연결·인증 기록·동의로 불러온 데이터 삭제, 직접 입력·평가는 보관. 간편 로그인 전용 계정은 토큰 발급 10분 이내로 확인(넘으면 403 `RECENT_LOGIN_REQUIRED`) | `APP_USER`, `USER_*`, `SYSTEM_LOG` | USER | ✅ |
 | MEM-08 | `PATCH /api/members/me/nickname` 🆕 11/23 | N-04-3 계정 관리 (닉네임 변경 `{ nickname }`, 규칙은 가입과 같음. 중복 확인은 AUTH-13. 같은 닉네임이면 400 `SAME_NICKNAME`, 다른 회원이 쓰면 409 `DUPLICATE_NICKNAME`) | `APP_USER` | USER | ✅ (FP-222) |
-
-- [게시판관리] 탭은 COMM-08·09(🟡, C팀 확정 대기)가 생기면 연결한다. 🆕 11/23
 
 ### 2-3. 데이터 입력 — 담당 우찬 (FP-75)
 
@@ -314,7 +313,7 @@
 | ADM-02 | `GET /api/admin/model-performance/roc?group=…&label=…` 🆕 11/20 | N-25-3 ROC 곡선 | 위와 같음 | 동주 (FP-184) 🆕 11/20 | ✅ 🆕 11/20 |
 | ADM-03 | `GET /api/admin/stats?groupBy=WORKER_TYPE\|AGE_BAND` 🆕 11/20 | N-26-1 구분 선택(직군별·연령대별), N-26-2 요약 수치(평가 고객 수·평균 기존·대안 점수·상승폭·Standard 이상 비율 기존·대안·가입 회원 수·오늘 산출), N-26-3 기존·대안 등급 분포, N-26-4 그룹별 통계 표(🆕 11/23 기존 모델 등급 값 추가). 서비스 회원이 ACTIVE 모델로 낸 최근 SCORED 평가(🆕 11/23 ACTIVE가 아닌 모델의 평가 제외), 탈퇴 회원 제외, 값마다 계산 인원 5명 미만이면 숨김(D-26·D-28 담당자 결정) | `ASSESSMENT`, `APP_USER` | 광희 (FP-161) 🆕 11/20 | ✅ 🆕 11/20 |
 | ADM-04 | `GET /api/members/me/group-comparison` 🆕 11/23 | N-26-5 비교 분석 화면 (사용자), N-26-6 직군 × 연령 격자·선택한 집단, N-26-7 직군별·연령별 비교. 전체·직군 3·연령대 4·격자 12칸과 내 평가(`me`)를 한 번에 준다. 집계 기준은 ADM-03과 같다(ACTIVE 모델 최근 SCORED 평가, 탈퇴 제외, 값마다 5명 미만 숨김, 11/23 동주 합의). 일반 회원만(Q-8 경로) | `ASSESSMENT`, `APP_USER` | 광희 (FP-164) 🆕 11/23 | ✅ 🆕 11/23 |
-| ADM-05 | `GET /api/admin/users?q&role&status&page&size` | N-27-1 계정 목록 조회·검색 (size 최대 100) | `APP_USER` | 경환·우찬 (FP-80) | ✅ |
+| ADM-05 | `GET /api/admin/users?q&role&status&workerType&page&size` 🆕 11/26 | N-27-1 계정 목록 조회·검색 (size 최대 100). 🆕 11/26 직군 조건 `workerType`(EMPLOYEE·SELF_EMPLOYED·FREELANCER, 선택, 틀리면 role·status와 같은 400 `INVALID_INPUT`), 응답 한 줄에 `nickname`(탈퇴 회원은 '탈퇴'+회원 번호 표시값) 추가 (FP-273) | `APP_USER` | 경환·우찬 (FP-80, FP-273) | ✅ |
 | ADM-06 | `PATCH /api/admin/users/{userId}/lock` | N-27-3 회원 계정 잠금 `{ locked, reason }` (잠글 때 reason 필수, 본인·탈퇴 409) | `APP_USER` | 경환·우찬 | ✅ |
 | ADM-07 | `POST /api/admin/admins` | N-27-4 관리자 계정 추가 (임시 비밀번호), `X-Step-Up-Token` 필요 | `APP_USER` | 경환·우찬 | ✅ |
 | ADM-07-1 | `POST /api/admin/admins/{userId}/temporary-password` | 관리자 임시 비밀번호 재발급 (`X-Step-Up-Token`, 본인 불가, 화면 버튼 없음) | `APP_USER` | 경환·우찬 | ✅ (새 경로) |
