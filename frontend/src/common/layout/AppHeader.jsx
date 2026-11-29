@@ -23,8 +23,7 @@ export default function AppHeader() {
 
   // 로그인 상태를 지운 뒤 메인(홍보) 첫 화면으로 보낸다(N-10). 라우터 이동 대신 페이지를 '/'로 새로 연다(11/17 확인).
   const handleLogout = async () => {
-    await logout()
-    window.location.replace(PATHS.HOME)
+    await logout({ redirectTo: PATHS.HOME })
   }
 
   const isActive = (group) => (admin ? pathname.startsWith(group.path) : currentGroup?.key === group.key)

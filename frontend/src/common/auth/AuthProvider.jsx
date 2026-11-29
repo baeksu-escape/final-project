@@ -55,7 +55,8 @@ export default function AuthProvider({ children }) {
 
   // 서버에 로그아웃을 알린 뒤 토큰을 지우고 로그아웃 상태로 바꾼다.
   // notice를 주면 로그아웃 상태와 같은 렌더에 알림을 맡겨 둔다. 그래서 가드가 로그인 화면으로 보낼 때 알림이 이미 있다(사용 예: logout({ notice: '탈퇴를 마쳤습니다.' })).
-  const logout = useCallback(async ({ notice: nextNotice } = {}) => {
+  // FP-308 redirectTo를 주면 로그인 상태를 바꾸지 않고 그 주소로 페이지를 새로 연다. 상태가 그대로라 가드가 로그인 화면을 잠깐 그리지 않는다.
+  const logout = useCallback(async ({ notice: nextNotice, redirectTo } = {}) => {
     try {
       await requestLogout()
     } catch {
@@ -64,6 +65,10 @@ export default function AuthProvider({ children }) {
     tokenStorage.clear()
     // FP-227 직접 로그아웃·탈퇴는 여러 사람이 쓰는 PC를 생각해 임시저장본(sessionDrafts.js 접두어 키)을 지운다. 회원 탈퇴도 이 logout을 거친다.
     clearSessionDrafts()
+    if (redirectTo) {
+      window.location.replace(redirectTo)
+      return
+    }
     setAuth(ANONYMOUS)
     setNotice(nextNotice ?? '')
   }, [])

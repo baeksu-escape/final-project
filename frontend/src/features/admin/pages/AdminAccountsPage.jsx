@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { useAuth } from '../../../common/auth/useAuth.js'
 import { Button, Card, Chip, Select, TextInput, Toast } from '../../../common/components/index.js'
 import { JOB_TYPE_LABELS } from '../../../common/config/jobTypes.js'
@@ -76,6 +76,20 @@ export default function AdminAccountsPage() {
   const [lockError, setLockError] = useState('')
   const [lockPending, setLockPending] = useState(false)
   const [toastMessage, setToastMessage] = useState('')
+  // FP-308 잠금·잠금 해제 뒤 포커스를 옮길 회원 userId — 저장하면 [잠금]↔[잠금 해제]가 다시 그려져 누른 버튼이 사라지므로,
+  // 다음 렌더 뒤(잠금 창이 닫힌 뒤) 그 줄의 잠금 버튼(맨 끝 버튼)으로 옮긴다. 잠그기·해제 모두 focusLockButton 하나로 맡긴다.
+  const lockFocusRef = useRef(null)
+  const focusLockButton = (userId) => {
+    lockFocusRef.current = userId
+  }
+
+  useEffect(() => {
+    const userId = lockFocusRef.current
+    if (userId === null || lockTarget) return
+    lockFocusRef.current = null
+    const row = document.querySelector(`tr[data-user-id="${CSS.escape(String(userId))}"]`)
+    row?.querySelector('.admin-accounts__actions > button:last-of-type')?.focus()
+  })
 
   // 조건이 바뀔 때마다 목록을 부른다.
   useEffect(() => {
@@ -141,10 +155,15 @@ export default function AdminAccountsPage() {
       replaceRow(updated)
       setLockTarget(null)
       setToastMessage(`${row.loginId} 계정을 ${locked ? '잠갔습니다' : '풀었습니다'}.`)
+      focusLockButton(row.userId)
     } catch (error) {
       if (await handleAdminError(error)) return
       if (locked) setLockError(adminErrorMessage(error))
-      else setToastMessage(adminErrorMessage(error))
+      else {
+        setToastMessage(adminErrorMessage(error))
+        // 해제 실패 — 버튼은 그대로지만 저장 중 disabled로 포커스가 빠졌을 수 있어 누른 [잠금 해제]로 되돌린다.
+        focusLockButton(row.userId)
+      }
     } finally {
       setLockPending(false)
     }
