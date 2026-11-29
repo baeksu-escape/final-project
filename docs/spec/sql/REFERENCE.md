@@ -23,5 +23,5 @@
 ## 테이블 결정 및 생성 코드
 
 - **상권(N-24):** 화면이 정적 JSON을 사용하기로 결정해 상권 전용 5개 테이블과 관련 FK·인덱스를 DDL에서 제거했다. 기존 DB에서는 [전용 삭제 SQL](drop_unused_market_tables.sql)을 별도로 실행한다. 다른 공공 통계 테이블은 유지한다.
-- **알림:** 결정에 따라 `USER_NOTIFICATION`은 빈 테이블만 준비한다. 시드·API·발송 로직은 추가하지 않는다. 기존 DB에는 [생성 SQL](create_user_notification.sql)을 한 번 적용한다.
+- **알림:** 11/26 팀 결정으로 알림 개발을 진행하기로 했다. 현재 `USER_NOTIFICATION`을 사용해 알림 생성·발송과 API를 구현했으며 시드는 넣지 않는다(D-23·D-25). 기존 DB에는 [생성 SQL](create_user_notification.sql)을 한 번 적용한다.
 - **생성 코드 보존:** 교육용 데이터의 생성 규칙과 검증 과정을 재현할 수 있도록 생성 코드·설계 문서·검증기를 저장소에 보존한다. 일반적인 시연 준비에서는 제공된 데이터를 사용하며 재생성 절차는 [생성 패키지 안내](../../fastapi_server/data_generation/README.md)를 따른다.

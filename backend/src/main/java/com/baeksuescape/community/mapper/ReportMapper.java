@@ -44,12 +44,6 @@ public interface ReportMapper {
             @Param("resultCode") String resultCode, @Param("handlerUserId") long handlerUserId, @Param("memo") String memo,
             @Param("now") LocalDateTime now);
 
-    // D-23 FP-301 사용 안 함(2차 개발 뒤 정리). 단일 신고 조회 메서드 이름은 유지한다.
-    long selectReporterUserId(@Param("reportId") long reportId);
-
-    // D-23 FP-301 처리 대상의 미처리 신고자 회원 ID를 중복 없이 조회한다.
-    List<Long> selectOpenReporterUserIds(@Param("targetType") String targetType, @Param("targetId") long targetId);
-
     // N-34-3 처리할 신고 번호와 알림을 받을 신고자 번호를 함께 조회한다.
     List<PendingReport> selectPendingReports(@Param("targetType") String targetType, @Param("targetId") long targetId);
 

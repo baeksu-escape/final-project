@@ -1,8 +1,8 @@
 # SSE 비동기 종료에서 보안 재디스패치 유지
 - **날짜:** 2026-11-29
-- **작성자:** Codex
-- **브랜치:** `feature-A/FP-300-notification`
-- **관련 N-ID:** N-19
+- **작성자:** kgh / Codex
+- **브랜치:** 작업 `KGH_Work`, PR `feature-A/FP-300-notification`
+- **관련 N-ID:** 알림 N-ID 미배정 (D-23)
 - **관련 결정:** D-23
 
 ## 무엇을, 왜 바꿨나
@@ -14,8 +14,7 @@
 |------|-----------------|
 | `backend/src/main/java/com/baeksuescape/global/security/SecurityConfig.java` | ASYNC 재디스패치 허용 |
 | `backend/src/test/java/com/baeksuescape/global/security/SecurityConfigTest.java` | 최초 인증 요청과 ASYNC 보안 규칙 검증 |
-| `backend/src/test/java/com/baeksuescape/notification/controller/NotificationStreamControllerTest.java` | 기존 SSE 테스트 |
-| `docs/logs/2026-11-29_codex_FP-300-sse-async-security.md` | 검증 결과와 영향 기록 |
+| `docs/logs/2026-11-29_kgh_FP-300-sse-async-security.md` | 검증 결과와 영향 기록 |
 
 ## DB·API 변경
 - DB: 없음

@@ -189,7 +189,7 @@ class AdminReportServiceTest {
                 "운영 정책에 따라 글이 삭제 처리됐어요.", "/lounge");
         verify(notificationService, never()).notifyQuietly(eq(OTHER), eq("REPORT_RESULT"), eq("신고 처리 결과가 있어요"),
                 anyString(), anyString());
-        verify(reportMapper, never()).selectReporterUserId(anyLong());
+        verify(reportMapper).selectPendingReports("POST", 1L);
         verify(reportMapper).closeOpenReport(12L, "DONE", "DELETE", ADMIN, null, NOW);
         verify(reportMapper).closeOpenReport(13L, "DONE", "DELETE", ADMIN, null, NOW);
     }

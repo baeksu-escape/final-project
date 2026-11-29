@@ -183,23 +183,6 @@ class NotificationServiceTest {
         service = new NotificationService(mapper, eventPublisher, transactionTemplate, executor, clock);
     }
 
-    @Test
-    @DisplayName("최근 20건과 전체 안 읽은 수를 반환한다")
-    void list_latestTwentyAndUnreadCount() {
-        LocalDateTime now = LocalDateTime.now();
-        NotificationRow row = row(31L, 7L, null, now);
-        given(mapper.selectLatest(7L, 20)).willReturn(List.of(row));
-        given(mapper.countUnread(7L)).willReturn(4L);
-
-        var result = service.list(7L);
-
-        assertThat(result.unreadCount()).isEqualTo(4);
-        assertThat(result.items()).hasSize(1);
-        assertThat(result.items().get(0).notificationId()).isEqualTo(31L);
-        assertThat(result.items().get(0).read()).isFalse();
-    }
-
-
     // FP-300·D-23 필터·커서 페이지 조회와 hasMore 계산을 확인한다.
     @Test
     @DisplayName("목록에 읽음·종류·커서 조건을 적용하고 다음 페이지 여부를 계산한다")
@@ -217,6 +200,7 @@ class NotificationServiceTest {
                 .containsExactly(49L, 48L);
         assertThat(result.hasMore()).isTrue();
         verify(mapper).selectFiltered(7L, true, "COMMENT_NEW", 50L, 3);
+        verify(mapper).countUnread(7L);
     }
 
     // FP-300·D-23 헤더 드롭다운 조회는 목록과 같은 문장에서 센 안 읽은 개수를 쓰고 countUnread를 따로 부르지 않는다.
