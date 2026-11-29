@@ -11,7 +11,6 @@ import com.baeksuescape.notification.dto.NotificationRow;
 /** FP-284·D-23 회원 알림의 최신 목록, 읽음 상태, 생성 기록을 다룬다. */
 @Mapper
 public interface NotificationMapper {
-    List<NotificationRow> selectLatest(@Param("userId") long userId, @Param("limit") int limit);
     // FP-300·D-23 조건별 최신 목록을 조회하며 limit에는 hasMore 확인을 위한 추가 한 건이 포함된다.
     List<NotificationRow> selectFiltered(@Param("userId") long userId, @Param("unreadOnly") boolean unreadOnly,
             @Param("typeCode") String typeCode, @Param("before") Long before, @Param("limit") int limit);

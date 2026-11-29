@@ -7,12 +7,6 @@
         NOTIFICATION_TYPE_CODE AS typeCode, TITLE AS title, CONTENT AS content,
         LINK_URL AS linkUrl, READ_AT AS readAt, CREATED_AT AS createdAt
     </sql>
-    <select id="selectLatest" resultType="com.baeksuescape.notification.dto.NotificationRow">
-        SELECT <include refid="columns"/> FROM USER_NOTIFICATION
-         WHERE USER_ID = #{userId}
-         ORDER BY CREATED_AT DESC, NOTIFICATION_ID DESC
-         FETCH FIRST #{limit} ROWS ONLY
-    </select>
     <!-- FP-300·D-23 읽음 여부·종류·커서 조건을 적용하고 다음 페이지 확인용으로 요청 수보다 한 건 더 조회한다. 커서(before)가 알림 번호라 정렬도 알림 번호 기준으로 맞춘다. -->
     <select id="selectFiltered" resultType="com.baeksuescape.notification.dto.NotificationRow">
         SELECT <include refid="columns"/> FROM USER_NOTIFICATION

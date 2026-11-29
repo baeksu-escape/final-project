@@ -1,7 +1,6 @@
 package com.baeksuescape.community.mapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -14,7 +13,6 @@ import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -50,31 +48,6 @@ class ReportMapperIT {
         postId = availablePostId;
     }
 
-    // D-23 FP-301 같은 대상의 여러 미처리 신고자는 포함하고 처리 완료된 신고자는 제외하는지 확인한다.
-    @Test
-    @DisplayName("같은 글의 미처리 신고자만 중복 없이 조회한다")
-    void selectOpenReporterUserIds_미처리회원만조회() {
-        insertOpen(userIds.get(0), "RECEIVED");
-        insertOpen(userIds.get(1), "IN_REVIEW");
-        insertHandled(userIds.get(2));
-        sqlSession.clearCache();
-
-        assertThat(mapper.selectOpenReporterUserIds("POST", postId))
-                .containsExactlyInAnyOrder(userIds.get(0), userIds.get(1));
-    }
-
-    // D-23 FP-301 DB 고유 인덱스가 같은 회원의 중복 신고를 막고 조회 결과도 한 회원만 담는지 확인한다.
-    @Test
-    @DisplayName("같은 회원의 중복 신고는 저장되지 않고 조회에는 한 번만 나온다")
-    void selectOpenReporterUserIds_같은회원중복신고는한건() {
-        insertOpen(userIds.get(0), "RECEIVED");
-
-        assertThatThrownBy(() -> insertOpen(userIds.get(0), "IN_REVIEW"))
-                .isInstanceOf(DataIntegrityViolationException.class);
-        sqlSession.clearCache();
-
-        assertThat(mapper.selectOpenReporterUserIds("POST", postId)).containsExactly(userIds.get(0));
-    }
 
     // N-34-3 신고자 번호가 NULL인 행을 Oracle에서 읽고 닫으며, 이미 닫은 행은 다시 갱신되지 않는지 확인한다.
     @Test

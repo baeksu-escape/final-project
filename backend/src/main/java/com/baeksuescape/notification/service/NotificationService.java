@@ -30,7 +30,6 @@ import com.baeksuescape.notification.mapper.NotificationMapper;
 @Service
 public class NotificationService {
     private static final Logger log = LoggerFactory.getLogger(NotificationService.class);
-    private static final int LIST_LIMIT = 20;
     private static final int MAX_LIST_LIMIT = 50;
     private static final Set<String> TYPE_CODES = Set.of("SCORE_NEW", "COMMENT_NEW", "REPORT_RESULT", "WELCOME");
 
@@ -82,14 +81,6 @@ public class NotificationService {
             log.warn("알림 생성 실패 typeCode={} userId={} exception={}", typeCode, userId, e.getClass().getSimpleName());
         }
     }
-    /** FP-284·D-23 최근 20건과 회원의 안 읽은 개수를 조회한다. */
-    @Transactional(readOnly = true)
-    public NotificationListResponse list(long userId) {
-        List<NotificationItemResponse> items = notificationMapper.selectLatest(userId, LIST_LIMIT).stream()
-                .map(NotificationService::toResponse).toList();
-        return new NotificationListResponse(notificationMapper.countUnread(userId), items);
-    }
-
     // FP-300·D-23 기본 목록은 유지하면서 읽지 않음·종류·커서 조건을 적용하고 다음 페이지 유무를 계산한다.
     @Transactional(readOnly = true)
     public NotificationListResponse list(long userId, boolean unreadOnly, String typeCode, Long before, int size) {
@@ -111,7 +102,7 @@ public class NotificationService {
         return new NotificationListResponse(unreadCount, items, hasMore);
     }
 
-    /** FP-284·D-23 본인 알림만 읽음 처리하고, 이미 읽었거나 존재하지 않으면 404로 응답한다. */
+    /** FP-284·D-23 본인 알림을 읽음 처리한다. 정상 갱신 또는 이미 읽은 본인 알림은 성공하고, 본인 소유 행이 없으면 404로 응답한다. */
     @Transactional
     public void markRead(long userId, long notificationId) {
         if (notificationMapper.markRead(userId, notificationId, LocalDateTime.now(clock)) == 0
