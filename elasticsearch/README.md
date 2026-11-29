@@ -53,6 +53,7 @@ PowerShell에서는 `curl.exe`로 쓴다.
 2. 백엔드를 켜면 로그에 다음이 나온다.
    - `Elasticsearch 8.10.4 연결 (http://localhost:9200)`
    - `Elasticsearch 색인 lounge_posts 만듦` (다음부터는 `있음`)
+   - `라운지 검색 색인 lounge_posts을(를) 다시 만들었습니다. 글 N건` (아래 5장)
 3. 한글 분석 확인
    ```
    curl -X POST http://localhost:9200/lounge_posts/_analyze -H "Content-Type: application/json" -d "{\"analyzer\":\"lounge_korean\",\"text\":\"대출이 어렵나요\"}"
@@ -65,6 +66,23 @@ Elasticsearch가 꺼져 있거나 주소가 틀리면 백엔드는 그대로 켜
 |---|---|---|
 | `lounge_posts` | `backend/src/main/resources/search/lounge-posts.json` | 신용 라운지 글 검색 (FP-304) |
 
-- 색인이 **없을 때만** 백엔드가 켜질 때 만든다. 정의 파일을 바꿨으면 색인을 지우고(`curl -X DELETE http://localhost:9200/lounge_posts`) 백엔드를 다시 켠다.
-- 다른 기능이 검색을 쓰려면 정의 파일 하나와 `SearchIndexDefinition` 빈 하나를 더한다(예: `backend/.../community/service/LoungeSearchIndex.java`). 연결 코드는 `backend/.../global/search/`에 있다.
-- 글을 색인에 넣고 지우는 일과 라운지 검색을 바꾸는 일은 FP-306에서 한다.
+- 다른 기능이 검색을 쓰려면 정의 파일 하나와 `SearchIndexDefinition` 빈 하나를 더한다(예: `backend/.../community/service/LoungeSearchIndex.java`). 공통 색인 준비(`SearchIndexInitializer`)는 색인이 **없을 때만** 만든다. 연결 코드는 `backend/.../global/search/`에 있다.
+
+## 5. 라운지 검색이 동작하는 방식 (FP-306)
+**DB(Oracle)가 원본이고, Elasticsearch 색인은 검색용 사본이다.** 사본이 틀어져도 백엔드를 다시 켜면 맞춰진다.
+
+| 언제 | 무엇을 | 코드 |
+|---|---|---|
+| 백엔드를 켤 때 | `lounge_posts`를 지우고 정의 파일로 다시 만든 뒤, DB의 **보이는 글 전부**를 한 번에 넣는다. 로그: `라운지 검색 색인 lounge_posts을(를) 다시 만들었습니다. 글 N건` | `LoungeSearchIndexer.onReady` |
+| 글 작성·수정·삭제, 신고 자동 숨김, 관리자 삭제·반려 | 저장이 끝난(커밋) 뒤 DB에서 그 글을 다시 읽어 **보이는 글이면 넣고, 아니면 지운다** | `LoungeSearchIndexer.onPostChanged` |
+| 라운지에서 검색어를 넣을 때 | ES에서 글 번호·건수를 받고 → DB에서 그 글들을 읽어 **관련도순**으로 보여 준다. DB에서 이미 숨겨진 글은 뺀다 | `BoardService.list` → `LoungeSearchService` |
+| 검색 서버가 꺼져 있거나 실패할 때 | 경고 로그만 남기고 기존 Oracle 검색(최신순)으로 대신한다 | 같음 |
+
+**관련도순:** 낱말이 하나라도 들어간 글을 찾고, 낱말이 **모두** 들어간 글 → 낱말이 **그대로 이어진** 글일수록 위로 올린다. 제목에 나온 낱말은 본문보다 2배로 친다. 점수가 같으면 최신순.
+
+**직접 확인** (백엔드를 켠 뒤)
+```
+curl http://localhost:9200/lounge_posts/_count                       # 보이는 글 수와 같아야 한다
+curl -X POST http://localhost:9200/lounge_posts/_search -H "Content-Type: application/json" -d "{\"query\":{\"match\":{\"title\":\"대출\"}}}"
+```
+화면에서는 신용 라운지 검색칸에 낱말을 넣어 본다(프론트 `VITE_USE_MOCK=false`). 검색어가 없는 목록과 '내가 쓴 댓글' 검색은 지금처럼 Oracle이다.

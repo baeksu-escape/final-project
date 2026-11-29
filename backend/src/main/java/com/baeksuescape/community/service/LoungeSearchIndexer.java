@@ -1,0 +1,96 @@
+package com.baeksuescape.community.service;
+
+import static com.baeksuescape.community.service.CommunityCodes.VISIBLE;
+
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.event.TransactionPhase;
+import org.springframework.transaction.event.TransactionalEventListener;
+
+import com.baeksuescape.community.dto.PostRow;
+import com.baeksuescape.community.mapper.BoardMapper;
+import com.baeksuescape.global.search.SearchClient;
+import com.baeksuescape.global.search.SearchIndexDefinition;
+
+/**
+ * FP-306 신용 라운지 검색 색인 동기화(2차 FP-304). 설정이 꺼져 있으면 아무것도 하지 않는다.
+ * - 글이 바뀌면(작성·수정·삭제·숨김·복구) 커밋 뒤에 DB에서 그 글을 다시 읽어, 보이는 글이면 색인에 넣고 아니면 지운다.
+ * - 서버를 켤 때 색인을 지우고 DB의 보이는 글로 다시 만든다(DB가 원본이라 꺼진 동안 틀어진 색인도 맞춰진다).
+ * Elasticsearch나 DB 조회가 실패해도 글 저장·서버 시작은 그대로 성공하고 경고만 남긴다.
+ */
+@Component
+public class LoungeSearchIndexer {
+
+    private static final Logger log = LoggerFactory.getLogger(LoungeSearchIndexer.class);
+
+    private final LoungeSearchService search;
+    private final SearchClient client;
+    private final BoardMapper boardMapper;
+    private final SearchIndexDefinition definition;
+
+    public LoungeSearchIndexer(LoungeSearchService search, SearchClient client, BoardMapper boardMapper) {
+        this.search = search;
+        this.client = client;
+        this.boardMapper = boardMapper;
+        this.definition = new LoungeSearchIndex().loungePostsIndex();
+    }
+
+    // 글 한 건을 DB와 같게 맞춘다. 롤백된 변경이 색인에 들어가지 않게 커밋 뒤에 한다.
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
+    public void onPostChanged(LoungePostChangedEvent event) {
+        if (!search.enabled()) {
+            return;
+        }
+        String id = String.valueOf(event.postId());
+        try {
+            PostRow post = boardMapper.selectPost(event.postId());
+            if (post != null && VISIBLE.equals(post.getStatusCode())) {
+                client.indexDocument(LoungeSearchIndex.INDEX_NAME, id, LoungeSearchService.document(post));
+            } else {
+                client.deleteDocument(LoungeSearchIndex.INDEX_NAME, id);
+            }
+        } catch (RuntimeException e) {
+            // ES뿐 아니라 DB 오류도 여기서 멈춘다. 커밋 뒤 처리의 예외가 밖으로 나가면 이미 저장된 글이 화면에는 오류로 보인다.
+            log.warn("라운지 글 {} 검색 색인을 맞추지 못했습니다({}). 서버를 다시 켜면 색인을 새로 만듭니다.", id, e.getClass().getSimpleName());
+        }
+    }
+
+    // 서버가 다 켜진 뒤 전체 다시 만들기. 공통 색인 준비(SearchIndexInitializer)보다 뒤에 돈다.
+    @EventListener(ApplicationReadyEvent.class)
+    @Order(Ordered.LOWEST_PRECEDENCE)
+    public void onReady() {
+        if (!search.enabled()) {
+            return;
+        }
+        try {
+            int count = rebuild();
+            log.info("라운지 검색 색인 {}을(를) 다시 만들었습니다. 글 {}건", LoungeSearchIndex.INDEX_NAME, count);
+        } catch (RuntimeException e) {
+            // ES·DB·설정 파일 어느 쪽이 실패해도 서버 시작은 멈추지 않는다
+            log.warn("라운지 검색 색인을 다시 만들지 못했습니다({}). 라운지 검색은 기존 방식으로 동작합니다(elasticsearch/README.md).",
+                    e.getClass().getSimpleName());
+        }
+    }
+
+    // 색인 지우기 → 정의 파일로 다시 만들기 → 보이는 글 전부 한꺼번에 넣기. 넣은 글 수를 돌려준다.
+    int rebuild() {
+        List<PostRow> posts = boardMapper.selectVisiblePostsForSearch();
+        client.deleteIndex(LoungeSearchIndex.INDEX_NAME);
+        client.createIndex(LoungeSearchIndex.INDEX_NAME, definition.readJson());
+        Map<String, Map<String, Object>> documents = new LinkedHashMap<>();
+        for (PostRow post : posts) {
+            documents.put(String.valueOf(post.getPostId()), LoungeSearchService.document(post));
+        }
+        client.bulkIndex(LoungeSearchIndex.INDEX_NAME, documents);
+        return documents.size();
+    }
+}

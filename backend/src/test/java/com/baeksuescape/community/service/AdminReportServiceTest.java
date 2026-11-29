@@ -52,7 +52,7 @@ class AdminReportServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new AdminReportService(reportMapper, new ContentStatusService(boardMapper), settings, CLOCK);
+        service = new AdminReportService(reportMapper, new ContentStatusService(boardMapper, event -> { }), settings, CLOCK);
         given(settings.intValue("REPORT_AUTO_HIDE_COUNT", 5)).willReturn(5);
     }
 
