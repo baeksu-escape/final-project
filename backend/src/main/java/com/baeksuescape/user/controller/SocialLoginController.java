@@ -6,6 +6,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.baeksuescape.user.dto.AuthRequests;
@@ -33,9 +34,11 @@ public class SocialLoginController {
 
     // N-01-6 시작 주소 — DEV는 프론트 콜백(/oauth/callback?code=…)으로 바로 돌려보내고 외부 제공자로 나가지 않는다.
     // FP-291 REAL은 제공자 인증 주소(state 포함)로 보내고, 제공자가 프론트 콜백(?code=…&state=…)으로 돌려보낸다.
+    // FP-291 nonce: 프론트가 시작할 때 만든 일회용 값(sessionStorage). REAL에서 state와 묶어 로그인 CSRF를 막는다. DEV는 보지 않는다.
     @GetMapping("/oauth2/authorization/{provider}")
-    public ResponseEntity<Void> start(@PathVariable("provider") String provider) {
-        return ResponseEntity.status(HttpStatus.FOUND).location(socialLoginService.authorizationRedirect(provider)).build();
+    public ResponseEntity<Void> start(@PathVariable("provider") String provider,
+            @RequestParam(name = "nonce", required = false) String nonce) {
+        return ResponseEntity.status(HttpStatus.FOUND).location(socialLoginService.authorizationRedirect(provider, nonce)).build();
     }
 
     // AUTH-04 일회용 코드 교환

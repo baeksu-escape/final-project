@@ -1,6 +1,10 @@
 package com.baeksuescape.user.service.social;
 
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.Base64;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
@@ -25,7 +29,7 @@ import com.baeksuescape.user.service.AuthService;
 //   시작 주소 → 프론트 콜백(?code) → 교환: 연결된 계정이면 바로 로그인, 처음이면 LINK_REQUIRED(기존 계정 연결 또는 가입).
 //   제공자마다 가짜 사용자가 하나라서, DEV에서는 먼저 연결한 계정 하나로만 그 제공자 로그인이 된다.
 // FP-291 avenue.auth.social.mode=REAL이면 시작 주소가 실제 제공자(지금은 Google, SocialOAuthClient 구현)로 보내고,
-//   교환이 state(10분·1회용·시작한 제공자와 묶음)를 확인한 뒤 code를 제공자 토큰·사용자 정보로 바꿔 같은 처리(연결 로그인 / LINK_REQUIRED)로 넘긴다.
+//   교환이 state(10분·1회용·시작한 제공자와 시작한 브라우저의 nonce 해시에 묶음)를 확인한 뒤 code를 제공자 토큰·사용자 정보로 바꿔 같은 처리(연결 로그인 / LINK_REQUIRED)로 넘긴다.
 //   클라이언트 ID·시크릿은 환경변수로만 받는다(AvenueProperties.Social). 키가 없는 제공자는 프론트 콜백에 error를 붙여 돌려보낸다.
 @Service
 public class SocialLoginService {
@@ -37,6 +41,10 @@ public class SocialLoginService {
     static final String INVALID_PROVIDER_ERROR = "invalid_provider";
     static final String PROVIDER_NOT_CONFIGURED_ERROR = "social_provider_not_configured";
     static final String BUSY_ERROR = "social_busy";
+    // FP-291 REAL 시작에 브라우저 nonce가 없거나 길이가 틀림(프론트는 32바이트 Base64URL = 43자를 만든다)
+    static final String NONCE_MISSING_ERROR = "social_nonce_missing";
+    static final int NONCE_MIN = 16;
+    static final int NONCE_MAX = 128;
 
     private final AvenueProperties properties;
     private final DevSocialStore store;
@@ -62,9 +70,14 @@ public class SocialLoginService {
         oauthClients.forEach(client -> clients.put(client.provider(), client));
     }
 
-    // 시작 주소(GET /oauth2/authorization/{provider}) — DEV면 일회용 코드를 붙인 프론트 콜백 주소.
-    // FP-291 REAL이면 state를 만들어 제공자 인증 주소로 보낸다. 모르는 제공자·키 없음·state 상한이면 error를 붙인 콜백 주소(서버는 멈추지 않는다).
     public URI authorizationRedirect(String providerKey) {
+        return authorizationRedirect(providerKey, null);
+    }
+
+    // 시작 주소(GET /oauth2/authorization/{provider}) — DEV면 일회용 코드를 붙인 프론트 콜백 주소(nonce는 보지 않는다, state와 같은 기준).
+    // FP-291 REAL이면 state를 만들어 제공자 인증 주소로 보낸다. 모르는 제공자·키 없음·state 상한이면 error를 붙인 콜백 주소(서버는 멈추지 않는다).
+    //   nonce: 시작한 브라우저가 sessionStorage에 둔 일회용 값. 해시만 state와 묶어 두고, 없거나 길이가 틀리면 Google로 보내지 않는다(로그인 CSRF 막기).
+    public URI authorizationRedirect(String providerKey, String nonce) {
         UriComponentsBuilder callback = UriComponentsBuilder.fromUriString(callbackUrl());
         SocialProvider provider = SocialProvider.fromKey(providerKey).orElse(null);
         if (provider == null) return callback.queryParam("error", INVALID_PROVIDER_ERROR).build().toUri();
@@ -75,14 +88,18 @@ public class SocialLoginService {
         if (client == null || keys == null || !keys.configured()) {
             return callback.queryParam("error", PROVIDER_NOT_CONFIGURED_ERROR).build().toUri();
         }
-        return store.issueState(provider)
+        if (nonce == null || nonce.length() < NONCE_MIN || nonce.length() > NONCE_MAX) {
+            return callback.queryParam("error", NONCE_MISSING_ERROR).build().toUri();
+        }
+        return store.issueState(provider, nonceHash(nonce))
                 .map(state -> client.authorizationUri(keys, callbackUrl(), state))
                 .orElseGet(() -> callback.queryParam("error", BUSY_ERROR).build().toUri());
     }
 
     // AUTH-04 일회용 코드 교환.
     // FP-258 트랜잭션을 걸지 않는다 — 조회만 하고, 성공 처리는 confirmLogin이 계정 행 잠금 안(자기 트랜잭션)에서 한 뒤 로그를 남긴다.
-    // FP-291 REAL이면 state를 먼저 확인한다(없음·틀림·재사용·만료는 제공자를 부르지 않고 400). 외부 호출 중에는 DB 커넥션을 쥐지 않는다.
+    // FP-291 REAL이면 state와 그 state에 묶인 nonce를 먼저 확인한다(없음·틀림·재사용·만료·다른 브라우저는 제공자를 부르지 않고 400).
+    //   외부 호출 중에는 DB 커넥션을 쥐지 않는다.
     public AuthResponses.SocialExchange exchange(AuthRequests.SocialExchange request) {
         if (!isDevMode()) return exchangeReal(request);
         SocialProvider provider = store.takeCode(request.code()).orElseThrow(SocialLoginService::invalidCode);
@@ -90,8 +107,13 @@ public class SocialLoginService {
     }
 
     private AuthResponses.SocialExchange exchangeReal(AuthRequests.SocialExchange request) {
-        SocialProvider provider = store.takeState(request.state())
-                .orElseThrow(() -> new ApiException(HttpStatus.BAD_REQUEST, "INVALID_SOCIAL_STATE", "간편 로그인을 처음부터 다시 시도해 주세요."));
+        DevSocialStore.PendingState pending = store.takeState(request.state()).orElseThrow(SocialLoginService::invalidState);
+        // 시작한 브라우저가 아니면(nonce 없음·다름) 같은 거절. state는 이미 꺼내 지웠으므로 다시 쓸 수 없다.
+        if (request.nonce() == null || !MessageDigest.isEqual(
+                nonceHash(request.nonce()).getBytes(StandardCharsets.US_ASCII), pending.nonceHash().getBytes(StandardCharsets.US_ASCII))) {
+            throw invalidState();
+        }
+        SocialProvider provider = pending.provider();
         SocialOAuthClient client = clients.get(provider);
         AvenueProperties.ProviderKeys keys = keysFor(provider);
         if (client == null || keys == null || !keys.configured()) {
@@ -150,6 +172,20 @@ public class SocialLoginService {
             case GOOGLE -> properties.getAuth().getSocial().getGoogle();
             default -> null;
         };
+    }
+
+    private static ApiException invalidState() {
+        return new ApiException(HttpStatus.BAD_REQUEST, "INVALID_SOCIAL_STATE", "간편 로그인을 처음부터 다시 시도해 주세요.");
+    }
+
+    // FP-291 nonce는 원문 대신 SHA-256(Base64URL)으로만 메모리에 둔다.
+    static String nonceHash(String nonce) {
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256").digest(nonce.getBytes(StandardCharsets.UTF_8));
+            return Base64.getUrlEncoder().withoutPadding().encodeToString(digest);
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256을 쓸 수 없습니다", e);
+        }
     }
 
     private static ApiException invalidCode() {

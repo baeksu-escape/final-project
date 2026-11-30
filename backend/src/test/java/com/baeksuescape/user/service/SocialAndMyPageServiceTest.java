@@ -159,6 +159,19 @@ class SocialAndMyPageServiceTest {
         assertThat(codeOf(() -> social.link(new AuthRequests.SocialLink(key, "employee", PASSWORD)))).isEqualTo("400 SOCIAL_LINK_EXPIRED");
     }
 
+    // FP-291 DEV는 브라우저 nonce를 보지 않는다(DEV가 state를 보지 않는 것과 같은 기준) — mock·DEV 흐름은 그대로다.
+    @Test
+    void DEV는_nonce가_없거나_달라도_지금처럼_코드를_교환한다() {
+        String location = social.authorizationRedirect("google", null).toString();
+        assertThat(location).startsWith("http://localhost:5173/oauth/callback?code=");
+        String code = location.substring(location.indexOf("code=") + 5);
+        assertThat(social.exchange(new AuthRequests.SocialExchange(code, null, "any-nonce")).result()).isEqualTo("LINK_REQUIRED");
+
+        String other = social.authorizationRedirect("google", "browser-nonce-abcdefgh").toString();
+        String code2 = other.substring(other.indexOf("code=") + 5);
+        assertThat(social.exchange(new AuthRequests.SocialExchange(code2)).result()).isEqualTo("LINK_REQUIRED");
+    }
+
     // FP-291 REAL을 지원하면서 바뀐 시험(예전: 501 SOCIAL_MODE_NOT_SUPPORTED). 제공자 구현·키가 없으면 서버는 멈추지 않고 콜백 error·400이다.
     // 키가 있는 REAL 흐름은 SocialLoginRealModeTest가 흉내 낸 Google로 본다.
     @Test

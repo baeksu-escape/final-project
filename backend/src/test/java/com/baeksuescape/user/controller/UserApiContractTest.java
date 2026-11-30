@@ -242,10 +242,17 @@ class UserApiContractTest {
 
     @Test
     void 시작_주소는_프론트_콜백으로_보낸다() throws Exception {
-        given(socialLoginService.authorizationRedirect("google")).willReturn(URI.create("http://localhost:5173/oauth/callback?code=c1"));
+        given(socialLoginService.authorizationRedirect("google", null)).willReturn(URI.create("http://localhost:5173/oauth/callback?code=c1"));
         mvc.perform(get("/oauth2/authorization/google"))
                 .andExpect(status().isFound())
                 .andExpect(header().string(HttpHeaders.LOCATION, startsWith("http://localhost:5173/oauth/callback?code=")));
+
+        // FP-291 프론트가 붙인 브라우저 nonce는 그대로 서비스로 넘어간다
+        given(socialLoginService.authorizationRedirect("google", "browser-nonce-1234567890"))
+                .willReturn(URI.create("https://accounts.google.com/o/oauth2/v2/auth?state=s-1"));
+        mvc.perform(get("/oauth2/authorization/google").param("nonce", "browser-nonce-1234567890"))
+                .andExpect(status().isFound())
+                .andExpect(header().string(HttpHeaders.LOCATION, startsWith("https://accounts.google.com/")));
     }
 
     @Test
@@ -282,14 +289,15 @@ class UserApiContractTest {
         org.mockito.ArgumentCaptor<AuthRequests.SocialExchange> captor = org.mockito.ArgumentCaptor.forClass(AuthRequests.SocialExchange.class);
         given(socialLoginService.exchange(captor.capture())).willReturn(AuthResponses.SocialExchange.linkRequired("link-9", "google",
                 new AuthResponses.SocialProfile("구글 시험", null), false));
-        mvc.perform(json(post("/api/auth/social/exchange"), "{\"code\":\"g-code\",\"state\":\"s-1\"}"))
+        mvc.perform(json(post("/api/auth/social/exchange"), "{\"code\":\"g-code\",\"state\":\"s-1\",\"nonce\":\"n-browser-1\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.result").value("LINK_REQUIRED"))
                 .andExpect(jsonPath("$.devMode").value(false))
                 .andExpect(jsonPath("$.profile.name").value("구글 시험"));
         assertThat(captor.getValue().code()).isEqualTo("g-code");
         assertThat(captor.getValue().state()).isEqualTo("s-1");
-        assertThat(captor.getValue().toString()).doesNotContain("g-code", "s-1");
+        assertThat(captor.getValue().nonce()).isEqualTo("n-browser-1");
+        assertThat(captor.getValue().toString()).doesNotContain("g-code", "s-1", "n-browser-1");
 
         given(socialLoginService.exchange(any())).willThrow(new ApiException(org.springframework.http.HttpStatus.BAD_GATEWAY, "SOCIAL_PROVIDER_FAILED",
                 "간편 로그인에 실패했습니다. 다시 시도해 주세요."));

@@ -32,7 +32,11 @@ public class DevSocialStore {
 
     private final Map<String, Entry<SocialProvider>> codes = new ConcurrentHashMap<>();
     private final Map<String, Entry<PendingLink>> linkKeys = new ConcurrentHashMap<>();
-    private final Map<String, Entry<SocialProvider>> states = new ConcurrentHashMap<>();
+    private final Map<String, Entry<PendingState>> states = new ConcurrentHashMap<>();
+
+    // FP-291 REAL 시작 때 만든 state 하나 — 시작한 제공자와, 시작한 브라우저가 가진 nonce의 해시(SHA-256, 원문은 두지 않는다).
+    public record PendingState(SocialProvider provider, String nonceHash) {
+    }
     private final SecureRandom random = new SecureRandom();
     private final Clock clock;
 
@@ -54,20 +58,21 @@ public class DevSocialStore {
         return entry != null && entry.expiresAt().isAfter(clock.instant()) ? Optional.of(entry.value()) : Optional.empty();
     }
 
-    // FP-291 REAL 시작 주소에서 제공자로 넘길 state. 만료된 것을 먼저 지우고, 그래도 상한이면 빈 값(시작 거절).
-    public Optional<String> issueState(SocialProvider provider) {
+    // FP-291 REAL 시작 주소에서 제공자로 넘길 state. 시작한 브라우저의 nonce 해시와 묶어 둔다.
+    // 만료된 것을 먼저 지우고, 그래도 상한이면 빈 값(시작 거절).
+    public Optional<String> issueState(SocialProvider provider, String nonceHash) {
         Instant now = clock.instant();
         states.values().removeIf(entry -> !entry.expiresAt().isAfter(now));
         if (states.size() >= STATE_MAX) return Optional.empty();
         String state = randomKey();
-        states.put(state, new Entry<>(provider, now.plus(STATE_LIFETIME)));
+        states.put(state, new Entry<>(new PendingState(provider, nonceHash), now.plus(STATE_LIFETIME)));
         return Optional.of(state);
     }
 
-    // FP-291 state를 꺼내고 바로 지운다(한 번만 사용). 없거나 만료면 빈 값. 돌려주는 값은 그 state로 시작한 제공자.
-    public Optional<SocialProvider> takeState(String state) {
+    // FP-291 state를 꺼내고 바로 지운다(한 번만 사용 — nonce가 틀려도 그 state는 끝난다). 없거나 만료면 빈 값.
+    public Optional<PendingState> takeState(String state) {
         if (state == null) return Optional.empty();
-        Entry<SocialProvider> entry = states.remove(state);
+        Entry<PendingState> entry = states.remove(state);
         return entry != null && entry.expiresAt().isAfter(clock.instant()) ? Optional.of(entry.value()) : Optional.empty();
     }
 

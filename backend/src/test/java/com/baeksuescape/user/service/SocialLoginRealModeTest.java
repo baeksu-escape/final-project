@@ -69,6 +69,8 @@ class SocialLoginRealModeTest {
     private static final String CODE = "test-google-code-4/0Xyz";
     private static final String ACCESS_TOKEN = "test-access-token-ya29-6604";
     private static final String CALLBACK = "http://localhost:5173/oauth/callback";
+    // FP-291 시작한 브라우저가 sessionStorage에 두는 일회용 값(프론트는 32바이트 Base64URL 43자)
+    private static final String NONCE = "test-browser-nonce-Q2hlY2tNZUluVGhlTG9ncw";
 
     @Mock
     private UserAccountMapper userMapper;
@@ -138,7 +140,7 @@ class SocialLoginRealModeTest {
         try {
             action.run();
         } catch (ApiException e) {
-            assertThat(e.getMessage()).doesNotContain(CLIENT_SECRET, CODE, ACCESS_TOKEN);
+            assertThat(e.getMessage()).doesNotContain(CLIENT_SECRET, CODE, ACCESS_TOKEN, NONCE);
             return e.getStatus().value() + " " + e.getCode();
         }
         return "no error";
@@ -146,12 +148,16 @@ class SocialLoginRealModeTest {
 
     // 시작 주소를 부르고 Google 인증 주소인지 본 뒤 state를 꺼낸다.
     private String startGoogle() {
-        String location = social.authorizationRedirect("google").toString();
+        return startGoogle(NONCE);
+    }
+
+    private String startGoogle(String nonce) {
+        String location = social.authorizationRedirect("google", nonce).toString();
         assertThat(location).startsWith(GoogleOAuthTestSupport.AUTHORIZATION_URI + "?");
         Map<String, String> query = UriComponentsBuilder.fromUriString(location).build().getQueryParams().toSingleValueMap();
         assertThat(query).containsEntry("client_id", CLIENT_ID).containsEntry("redirect_uri", CALLBACK)
                 .containsEntry("response_type", "code").containsEntry("scope", "openid%20email%20profile").containsKey("state");
-        assertThat(location).doesNotContain(CLIENT_SECRET);
+        assertThat(location).doesNotContain(CLIENT_SECRET).doesNotContain(nonce);
         return query.get("state");
     }
 
@@ -169,7 +175,7 @@ class SocialLoginRealModeTest {
         newGoogle();
         String state = startGoogle();
         expectGoogle(sub, emailVerified);
-        AuthResponses.SocialExchange result = social.exchange(new AuthRequests.SocialExchange(CODE, state));
+        AuthResponses.SocialExchange result = social.exchange(new AuthRequests.SocialExchange(CODE, state, NONCE));
         google.verify();
         return result;
     }
@@ -185,14 +191,14 @@ class SocialLoginRealModeTest {
         String state = startGoogle();
         expectGoogle("g-sub-linked", true);
 
-        AuthResponses.SocialExchange result = social.exchange(new AuthRequests.SocialExchange(CODE, state));
+        AuthResponses.SocialExchange result = social.exchange(new AuthRequests.SocialExchange(CODE, state, NONCE));
 
         google.verify();
         assertThat(result.result()).isEqualTo("LINKED");
         assertThat(result.devMode()).isFalse();
         assertThat(tokenProvider.parse(result.accessToken())).isPresent();
         // 같은 state는 다시 쓸 수 없고, 그때 Google을 부르지 않는다(기대하지 않은 호출이면 MockRestServiceServer가 실패시킨다).
-        assertThat(codeOf(() -> social.exchange(new AuthRequests.SocialExchange(CODE, state)))).isEqualTo("400 INVALID_SOCIAL_STATE");
+        assertThat(codeOf(() -> social.exchange(new AuthRequests.SocialExchange(CODE, state, NONCE)))).isEqualTo("400 INVALID_SOCIAL_STATE");
     }
 
     @Test
@@ -217,12 +223,12 @@ class SocialLoginRealModeTest {
 
         String expired = startGoogle();
         storeClock.advance(Duration.ofMinutes(10));
-        assertThat(codeOf(() -> social.exchange(new AuthRequests.SocialExchange(CODE, expired)))).isEqualTo("400 INVALID_SOCIAL_STATE");
+        assertThat(codeOf(() -> social.exchange(new AuthRequests.SocialExchange(CODE, expired, NONCE)))).isEqualTo("400 INVALID_SOCIAL_STATE");
 
         // code가 비었으면 state는 쓰이고 Google은 부르지 않는다.
         String state = startGoogle();
-        assertThat(codeOf(() -> social.exchange(new AuthRequests.SocialExchange(" ", state)))).isEqualTo("400 INVALID_SOCIAL_CODE");
-        assertThat(codeOf(() -> social.exchange(new AuthRequests.SocialExchange(CODE, state)))).isEqualTo("400 INVALID_SOCIAL_STATE");
+        assertThat(codeOf(() -> social.exchange(new AuthRequests.SocialExchange(" ", state, NONCE)))).isEqualTo("400 INVALID_SOCIAL_CODE");
+        assertThat(codeOf(() -> social.exchange(new AuthRequests.SocialExchange(CODE, state, NONCE)))).isEqualTo("400 INVALID_SOCIAL_STATE");
         google.verify();
     }
 
@@ -236,7 +242,7 @@ class SocialLoginRealModeTest {
         properties.getAuth().getSocial().getGoogle().setClientSecret(" ");
         assertThat(social.authorizationRedirect("google").toString()).isEqualTo(CALLBACK + "?error=social_provider_not_configured");
         // 시작한 뒤 키가 빠졌으면 교환도 Google을 부르지 않고 400
-        assertThat(codeOf(() -> social.exchange(new AuthRequests.SocialExchange(CODE, state)))).isEqualTo("400 SOCIAL_PROVIDER_NOT_CONFIGURED");
+        assertThat(codeOf(() -> social.exchange(new AuthRequests.SocialExchange(CODE, state, NONCE)))).isEqualTo("400 SOCIAL_PROVIDER_NOT_CONFIGURED");
 
         properties.getAuth().getSocial().getGoogle().setClientId(null);
         properties.getAuth().getSocial().getGoogle().setClientSecret(null);
@@ -247,7 +253,7 @@ class SocialLoginRealModeTest {
     @Test
     void state가_상한까지_쌓이면_시작을_잠시_거절한다() {
         for (int i = 0; i < 10_000; i++) startGoogle();
-        assertThat(social.authorizationRedirect("google").toString()).isEqualTo(CALLBACK + "?error=social_busy");
+        assertThat(social.authorizationRedirect("google", NONCE).toString()).isEqualTo(CALLBACK + "?error=social_busy");
         // 10분이 지나 만료된 state가 지워지면 다시 시작된다.
         storeClock.advance(Duration.ofMinutes(10));
         startGoogle();
@@ -264,12 +270,12 @@ class SocialLoginRealModeTest {
             newGoogle();
             String state = startGoogle();
             google.expect(requestTo(GoogleOAuthTestSupport.TOKEN_URI)).andRespond(tokenResponse);
-            assertThat(codeOf(() -> social.exchange(new AuthRequests.SocialExchange(CODE, state)))).isEqualTo("502 SOCIAL_PROVIDER_FAILED");
+            assertThat(codeOf(() -> social.exchange(new AuthRequests.SocialExchange(CODE, state, NONCE)))).isEqualTo("502 SOCIAL_PROVIDER_FAILED");
             google.verify();
             // 실패한 state도 다시 쓸 수 없다(처음부터 다시 시도).
-            assertThat(codeOf(() -> social.exchange(new AuthRequests.SocialExchange(CODE, state)))).isEqualTo("400 INVALID_SOCIAL_STATE");
+            assertThat(codeOf(() -> social.exchange(new AuthRequests.SocialExchange(CODE, state, NONCE)))).isEqualTo("400 INVALID_SOCIAL_STATE");
         }
-        assertThat(output.getAll()).contains("간편 로그인 Google token").doesNotContain(CLIENT_SECRET, CODE, ACCESS_TOKEN);
+        assertThat(output.getAll()).contains("간편 로그인 Google token").doesNotContain(CLIENT_SECRET, CODE, ACCESS_TOKEN, NONCE);
     }
 
     @Test
@@ -305,5 +311,53 @@ class SocialLoginRealModeTest {
         assertThat(tokenProvider.parse(login.accessToken())).isPresent();
         verify(socialMapper).insertLink(7L, "GOOGLE", "g-sub-link");
         assertThat(store.findLinkKey(linkKey)).isEmpty();
+    }
+
+    // ---- FP-291 로그인 CSRF 막기: state는 시작한 브라우저의 nonce와 묶인다 ----
+
+    @Test
+    void 시작한_브라우저의_nonce가_맞을_때만_교환하고_다르거나_없으면_Google을_부르지_않는다(CapturedOutput output) {
+        given(socialMapper.selectUserId("GOOGLE", "g-sub-csrf")).willReturn(7L);
+        given(userMapper.selectById(7L)).willReturn(UserFixtures.user(7L, "employee"));
+
+        // 다른 nonce(공격자가 시작한 콜백을 피해자 브라우저가 연 경우) — 400, Google 호출 없음, 그 state는 맞는 nonce로도 다시 못 쓴다
+        String attackerState = startGoogle("attacker-browser-nonce-0001");
+        assertThat(codeOf(() -> social.exchange(new AuthRequests.SocialExchange(CODE, attackerState, NONCE)))).isEqualTo("400 INVALID_SOCIAL_STATE");
+        assertThat(codeOf(() -> social.exchange(new AuthRequests.SocialExchange(CODE, attackerState, "attacker-browser-nonce-0001"))))
+                .isEqualTo("400 INVALID_SOCIAL_STATE");
+
+        // 다른 브라우저(sessionStorage에 값 없음)로 연 콜백 — 400
+        String otherBrowser = startGoogle();
+        assertThat(codeOf(() -> social.exchange(new AuthRequests.SocialExchange(CODE, otherBrowser, null)))).isEqualTo("400 INVALID_SOCIAL_STATE");
+        String emptyNonce = startGoogle();
+        assertThat(codeOf(() -> social.exchange(new AuthRequests.SocialExchange(CODE, emptyNonce, "")))).isEqualTo("400 INVALID_SOCIAL_STATE");
+        google.verify();
+
+        // 같은 브라우저(nonce 일치) — 로그인, 그 뒤 같은 state·nonce 재사용은 400
+        String state = startGoogle();
+        expectGoogle("g-sub-csrf", true);
+        assertThat(social.exchange(new AuthRequests.SocialExchange(CODE, state, NONCE)).result()).isEqualTo("LINKED");
+        google.verify();
+        assertThat(codeOf(() -> social.exchange(new AuthRequests.SocialExchange(CODE, state, NONCE)))).isEqualTo("400 INVALID_SOCIAL_STATE");
+
+        // nonce 원문은 로그·요청 toString에 나오지 않는다
+        assertThat(output.getAll()).doesNotContain(NONCE, "attacker-browser-nonce-0001");
+        assertThat(new AuthRequests.SocialExchange(CODE, state, NONCE).toString()).doesNotContain(NONCE, CODE, state);
+    }
+
+    @Test
+    void 시작에_nonce가_없거나_길이가_틀리면_Google로_보내지_않는다() {
+        for (String nonce : new String[] { null, "", "short-nonce", "x".repeat(129) }) {
+            assertThat(social.authorizationRedirect("google", nonce).toString()).as("nonce=" + nonce)
+                    .isEqualTo(CALLBACK + "?error=social_nonce_missing");
+        }
+        // 1개짜리(예전 호출)도 nonce 없음과 같다
+        assertThat(social.authorizationRedirect("google").toString()).isEqualTo(CALLBACK + "?error=social_nonce_missing");
+        // 키 없음·모르는 제공자 안내가 nonce 안내보다 먼저다
+        assertThat(social.authorizationRedirect("kakao", null).toString()).isEqualTo(CALLBACK + "?error=social_provider_not_configured");
+        assertThat(social.authorizationRedirect("facebook", null).toString()).isEqualTo(CALLBACK + "?error=invalid_provider");
+        // 16자·128자는 받는다
+        startGoogle("n".repeat(16));
+        startGoogle("n".repeat(128));
     }
 }
