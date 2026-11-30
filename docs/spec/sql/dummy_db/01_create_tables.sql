@@ -98,6 +98,8 @@
 --     5분 제한을 UPDATED_AT 대신 이 시각으로 잰다. 기존 DB는 alter_app_user_last_login_fail_at.sql(이미 있는 행은 NULL).
 --     LOGIN_FAIL_COUNT 열 주석도 지금 동작(5회째 5분 제한, 누적 10회 잠금)으로 고쳤다(기존 DB는 같은 alter 끝의 COMMENT ON COLUMN).
 --     ACCOUNT_STATUS_CODE 열 주석의 자동 잠금 횟수도 5회 → 10회로 바로잡았다(PR #173 검수, 주석만, 기존 DB는 같은 alter 끝의 COMMENT ON COLUMN).
+--  C19 [2026-11-27 · FP-300 알림 검수] USER_NOTIFICATION (USER_ID, NOTIFICATION_ID) 인덱스 추가. 기존 DB는 add_index_user_notification_id.sql.
+--  C20 [2026-11-30 · FP-300 알림 검수] USER_NOTIFICATION.NOTIFICATION_TYPE_CODE 컬럼 주석을 허용 종류 4가지로 정리(주석만 변경, 표·열 구조 변경 없음). 기존 DB는 COMMENT ON COLUMN 한 줄(선택).
 -- ====================================================================
 
 
@@ -1266,7 +1268,7 @@ CREATE TABLE USER_NOTIFICATION (
 COMMENT ON TABLE USER_NOTIFICATION IS '회원별 헤더 알림. 빈 테이블만 준비하며 생성·발송 규칙은 별도 구현';
 COMMENT ON COLUMN USER_NOTIFICATION.NOTIFICATION_ID IS '알림 번호';
 COMMENT ON COLUMN USER_NOTIFICATION.USER_ID IS '알림 수신 회원';
-COMMENT ON COLUMN USER_NOTIFICATION.NOTIFICATION_TYPE_CODE IS '알림 종류 코드. 허용 종류는 구현 시 확정';
+COMMENT ON COLUMN USER_NOTIFICATION.NOTIFICATION_TYPE_CODE IS '알림 종류 코드. SCORE_NEW(새 점수)·COMMENT_NEW(내 글 새 댓글)·REPORT_RESULT(신고 처리 결과)·WELCOME(가입 환영)이며 허용 종류는 서버가 검사한다';
 COMMENT ON COLUMN USER_NOTIFICATION.TITLE IS '알림 제목. 개인정보 원문을 넣지 않는다';
 COMMENT ON COLUMN USER_NOTIFICATION.CONTENT IS '알림 내용. 개인정보 원문을 넣지 않는다';
 COMMENT ON COLUMN USER_NOTIFICATION.LINK_URL IS '서비스 내부 이동 경로. 외부 URL은 저장하지 않는다';
@@ -1274,6 +1276,8 @@ COMMENT ON COLUMN USER_NOTIFICATION.READ_AT IS '읽은 시각. NULL이면 안 �
 COMMENT ON COLUMN USER_NOTIFICATION.CREATED_AT IS '알림 생성 시각';
 -- D-23 회원별 최신 알림 목록 조회를 위한 인덱스.
 CREATE INDEX IX_UNT_USER_CREATED ON USER_NOTIFICATION (USER_ID, CREATED_AT);
+-- v0.3.2 (C19) 회원별 알림 번호 커서 페이지 조회용 인덱스
+CREATE INDEX IX_UNT_USER_NOTI_ID ON USER_NOTIFICATION (USER_ID, NOTIFICATION_ID);
 
 -- 설정값 (신고 자동 숨김 기준·하루 신고 횟수·챗봇 하루 질문 횟수 등).
 CREATE TABLE APP_SETTING (
