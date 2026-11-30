@@ -152,35 +152,37 @@
 }
 
 .admin-accounts__col--name {
-  width: 104px;
+  width: 98px;
 }
 
 .admin-accounts__col--role {
-  width: 84px;
+  width: 82px;
 }
 
 .admin-accounts__col--job {
-  width: 92px;
+  width: 86px;
 }
 
 .admin-accounts__col--score {
-  width: 112px;
-}
-
-.admin-accounts__col--status {
-  width: 80px;
-}
-
-.admin-accounts__col--reports {
   width: 100px;
 }
 
+/* FP-297 "잠김(10회 실패)" Chip(약 102px)이 칸 안쪽(좌우 여백 24px 뺀 너비)에 한 줄로 들어가게 80px → 128px.
+   늘린 48px는 다른 고정 열의 남는 폭(1280px 화면 실측, 열마다 3px 이상 남김)에서 덜어 고정 열 합계(880px)와 아이디·닉네임 열 폭은 그대로다. */
+.admin-accounts__col--status {
+  width: 128px;
+}
+
+.admin-accounts__col--reports {
+  width: 88px;
+}
+
 .admin-accounts__col--date {
-  width: 108px;
+  width: 104px;
 }
 
 .admin-accounts__col--actions {
-  width: 200px;
+  width: 194px;
 }
 
 /* 열람 사유 줄 — 고정 줄 높이·말줄임을 풀고, 폼은 표 상자에서 보이는 폭만큼만 차지해 가로로 넘겨도 왼쪽에 붙어 있다.
