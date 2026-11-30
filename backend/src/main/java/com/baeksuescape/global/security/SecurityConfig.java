@@ -1,5 +1,6 @@
 package com.baeksuescape.global.security;
 
+import jakarta.servlet.DispatcherType;
 import java.util.List;
 
 import org.springframework.context.annotation.Bean;
@@ -59,6 +60,8 @@ public class SecurityConfig {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .exceptionHandling(handling -> handling.authenticationEntryPoint(jsonErrorWriter).accessDeniedHandler(jsonErrorWriter))
                 .authorizeHttpRequests(auth -> {
+                    // ASYNC 디스패치는 기존 응답의 비동기 완료를 처리한다. 사용자 인증 여부와 무관하게 허용하고 최초 REQUEST는 기존 규칙으로 검사한다.
+                    auth.dispatcherTypeMatchers(DispatcherType.ASYNC).permitAll();
                     auth.requestMatchers(HttpMethod.OPTIONS, "/**").permitAll();
                     auth.requestMatchers(HttpMethod.POST, PUBLIC_AUTH_POST_PATHS).permitAll();
                     if (temporaryOpenPaths.length > 0) auth.requestMatchers(temporaryOpenPaths).permitAll();
