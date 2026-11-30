@@ -82,7 +82,7 @@ class AuthServiceTest {
         service = new AuthService(userMapper, consentMapper, socialMapper, emailVerification, phoneVerification, socialStore,
                 new UserViewFactory(userMapper, CRYPTO), tokenProvider, ENCODER, CRYPTO, HMAC, CLOCK, adminAuth,
                 new SystemLogService(systemLogMapper, TransactionOperations.withoutTransaction(), CLOCK),
-                new LoginAttemptService(userMapper, ENCODER, CLOCK), notificationService);
+                new LoginAttemptService(userMapper, ENCODER, CLOCK), notificationService, new AuthEventLog(new SystemLogService(systemLogMapper, TransactionOperations.withoutTransaction(), CLOCK), TransactionOperations.withoutTransaction()));
     }
 
     private static String codeOf(Runnable action) {
@@ -639,6 +639,83 @@ class AuthServiceTest {
                 "내 정보를 입력하고 재무 진단을 시작해 보세요.", "/data-input");
         assertThat(socialStore.findLinkKey(key)).isEmpty();
         assertThat(codeOf(() -> service.signup(signup("새닉네임", 1990, PHONE, true, "unknown-key")))).isEqualTo("400 SOCIAL_LINK_EXPIRED");
+    }
+
+    // ---- FP-299 N-28-1 찾기·재설정·간편 로그인 연결 시스템 로그 ----
+
+    // 지금까지 남긴 시스템 로그를 "구분|글|관련 회원" 줄로 꺼낸다.
+    private List<String> systemLogs() {
+        return SystemLogAssertions.lines(systemLogMapper);
+    }
+
+    @Test
+    void 아이디_찾기는_성공과_정보_불일치를_가린_아이디로만_남긴다() {
+        given(userMapper.selectUsersByPhoneHmac(HMAC.phone("01012345678"))).willReturn(List.of(UserFixtures.user(7L, "jwc1226")));
+        service.findId(new AuthRequests.FindId("홍길동", "010-1234-5678", "PHONE", null, "phone-token"));
+        given(userMapper.selectUserByEmailHmac(HMAC.email("jwc1226@example.com"))).willReturn(UserFixtures.user(7L, "jwc1226"));
+        assertThat(codeOf(() -> service.findId(new AuthRequests.FindId("김철수", null, "EMAIL", "jwc1226@example.com", "email-token"))))
+                .isEqualTo("404 ACCOUNT_NOT_FOUND");
+        // 인증을 거치지 않은 400(방법 없음)은 남기지 않는다.
+        assertThat(fieldOf(() -> service.findId(new AuthRequests.FindId("홍길동", "010-1234-5678", null, null, "token")))).isEqualTo("method");
+
+        assertThat(systemLogs()).containsExactly("AUTH|아이디 찾기 (휴대폰, jw***)|7", "WARN|아이디 찾기 정보 불일치 (이메일)|null");
+        SystemLogAssertions.assertNoPersonalData(systemLogMapper, "홍길동", "김철수", "jwc1226", "01012345678", "010-1234", "@", "token");
+    }
+
+    @Test
+    void 비밀번호_재설정은_완료_잠금_해제_관리자_잠금_거절을_남기고_토큰_전_정보_불일치는_남기지_않는다() {
+        given(userMapper.selectUserByLoginIdAndEmailHmac("employee", HMAC.email("employee@example.com"))).willReturn(UserFixtures.user(7L, "employee"));
+        service.resetPassword(new AuthRequests.PasswordReset("employee", "employee@example.com", "token", "newpass99", "홍길동"));
+
+        UserAccount autoLocked = UserFixtures.account(7L, "employee", UserAccount.ROLE_USER, UserAccount.LOCKED);
+        autoLocked.setLockTypeCode(UserAccount.LOCK_AUTO_FAIL);
+        given(userMapper.selectUserByLoginIdAndEmailHmac("employee", HMAC.email("employee@example.com"))).willReturn(autoLocked);
+        given(userMapper.updatePasswordAndUnlock(eq(7L), anyString(), any())).willReturn(1);
+        service.resetPassword(new AuthRequests.PasswordReset("employee", "employee@example.com", "token", "newpass99", "홍길동"));
+
+        UserAccount adminLocked = UserFixtures.account(7L, "employee", UserAccount.ROLE_USER, UserAccount.LOCKED);
+        adminLocked.setLockTypeCode(UserAccount.LOCK_ADMIN);
+        given(userMapper.selectUserByLoginIdAndEmailHmac("employee", HMAC.email("employee@example.com"))).willReturn(adminLocked);
+        assertThat(codeOf(() -> service.resetPassword(new AuthRequests.PasswordReset("employee", "employee@example.com", "token", "newpass99", "홍길동"))))
+                .isEqualTo("423 ACCOUNT_LOCKED_BY_ADMIN");
+        // 토큰을 보기 전의 정보 불일치(404)는 토큰 없이 대량으로 보낼 수 있어 남기지 않는다(인증코드 확인 단계에서 남긴다).
+        assertThat(codeOf(() -> service.resetPassword(new AuthRequests.PasswordReset("nobody", "employee@example.com", "token", "newpass99", "홍길동"))))
+                .isEqualTo("404 ACCOUNT_NOT_FOUND");
+
+        assertThat(systemLogs()).containsExactly(
+                "AUTH|비밀번호 재설정 (em***)|7",
+                "AUTH|비밀번호 재설정, 10회 실패 잠금 해제 (em***)|7",
+                "WARN|비밀번호 재설정 거절 — 관리자 잠금 계정 (em***)|7");
+        SystemLogAssertions.assertNoPersonalData(systemLogMapper, "홍길동", "employee", "newpass99", "@", "token");
+    }
+
+    @Test
+    void 간편_로그인_키로_가입하면_연결_로그를_남기고_일반_가입은_남기지_않는다() {
+        givenInsertReturnsId(100L);
+        service.signup(signup("새닉네임", 1990, PHONE, true, null));
+        String key = socialStore.issueLinkKey(new DevSocialStore.PendingLink("GOOGLE", "dev-google-user"));
+        service.signup(signup("새닉네임", 1990, PHONE, true, key));
+        assertThat(systemLogs()).containsExactly("AUTH|간편 로그인 연결 — 가입 (GOOGLE, ne***)|100");
+        SystemLogAssertions.assertNoPersonalData(systemLogMapper, "newbie01", "dev-google-user", "홍길동", "@");
+    }
+
+    // 로그 저장이 실패해도(SystemLogService가 예외를 삼킴) 찾기·재설정의 성공·오류 응답은 그대로다.
+    @Test
+    void 로그_저장이_실패해도_찾기와_재설정_응답은_그대로다() {
+        given(systemLogMapper.insertLog(anyString(), anyString(), anyString(), any(), any())).willThrow(new IllegalStateException("db down"));
+        given(userMapper.selectUsersByPhoneHmac(HMAC.phone("01012345678"))).willReturn(List.of(UserFixtures.user(7L, "jwc1226")));
+        assertThat(service.findId(new AuthRequests.FindId("홍길동", "010-1234-5678", "PHONE", null, "phone-token")).loginId()).isEqualTo("jwc1226");
+        assertThat(codeOf(() -> service.findId(new AuthRequests.FindId("김철수", "010-1234-5678", "PHONE", null, "phone-token"))))
+                .isEqualTo("404 ACCOUNT_NOT_FOUND");
+
+        given(userMapper.selectUserByLoginIdAndEmailHmac("employee", HMAC.email("employee@example.com"))).willReturn(UserFixtures.user(7L, "employee"));
+        service.resetPassword(new AuthRequests.PasswordReset("employee", "employee@example.com", "token", "newpass99", "홍길동"));
+        verify(userMapper).updatePasswordAndUnlock(eq(7L), anyString(), any());
+        UserAccount adminLocked = UserFixtures.account(7L, "employee", UserAccount.ROLE_USER, UserAccount.LOCKED);
+        adminLocked.setLockTypeCode(UserAccount.LOCK_ADMIN);
+        given(userMapper.selectUserByLoginIdAndEmailHmac("employee", HMAC.email("employee@example.com"))).willReturn(adminLocked);
+        assertThat(codeOf(() -> service.resetPassword(new AuthRequests.PasswordReset("employee", "employee@example.com", "token", "newpass99", "홍길동"))))
+                .isEqualTo("423 ACCOUNT_LOCKED_BY_ADMIN");
     }
 
     private static String fieldOf(Runnable action) {

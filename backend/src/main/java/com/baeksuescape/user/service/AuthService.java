@@ -9,7 +9,6 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import com.baeksuescape.admin.service.AdminAuthService;
 import com.baeksuescape.global.exception.ApiException;
@@ -60,12 +59,14 @@ public class AuthService {
     private final SystemLogService systemLog;
     private final LoginAttemptService loginAttempts;
     private final NotificationService notificationService;
+    // FP-299 N-28-1 찾기·재설정·간편 로그인 연결 로그를 트랜잭션이 끝난 뒤 남긴다.
+    private final AuthEventLog authLog;
 
     public AuthService(UserAccountMapper userMapper, UserConsentMapper consentMapper, UserSocialAccountMapper socialMapper,
             EmailVerificationService emailVerification, PhoneVerificationService phoneVerification, DevSocialStore socialStore,
             UserViewFactory userViews, JwtTokenProvider tokenProvider, PasswordEncoder passwordEncoder, PiiCrypto crypto, PiiHmac hmac, Clock clock,
             AdminAuthService adminAuth, SystemLogService systemLog, LoginAttemptService loginAttempts,
-            NotificationService notificationService) {
+            NotificationService notificationService, AuthEventLog authLog) {
         this.userMapper = userMapper;
         this.consentMapper = consentMapper;
         this.socialMapper = socialMapper;
@@ -82,6 +83,7 @@ public class AuthService {
         this.systemLog = systemLog;
         this.loginAttempts = loginAttempts;
         this.notificationService = notificationService;
+        this.authLog = authLog;
     }
 
     // AUTH-01 로그인. 일반 사용자는 토큰을 준다(응답 그대로).
@@ -195,8 +197,12 @@ public class AuthService {
     }
 
     // AUTH-06 회원가입 — 칸 검사 → 중복(아이디·이메일·닉네임 순) → 간편 로그인 키 → 이메일·휴대폰 인증 토큰 사용 → 계정·동의·간편 로그인 연결 저장을 한 트랜잭션으로 한다.
-    @Transactional
+    // FP-299 간편 로그인을 연결하며 가입했으면 트랜잭션이 끝난 뒤 AUTH "간편 로그인 연결 — 가입 (KAKAO, ab***)"를 남긴다.
     public AuthResponses.Signup signup(AuthRequests.Signup request) {
+        return authLog.run(draft -> signupInTransaction(request, draft));
+    }
+
+    private AuthResponses.Signup signupInTransaction(AuthRequests.Signup request, AuthEventLog.Draft draft) {
         LocalDateTime now = LocalDateTime.now(clock);
         validateSignup(request, now.getYear());
 
@@ -239,6 +245,8 @@ public class AuthService {
         if (socialLink != null) {
             socialMapper.insertLink(account.getUserId(), socialLink.providerCode(), socialLink.providerUserId());
             socialStore.removeLinkKey(request.socialLinkKey());
+            draft.set(SystemLogService.Type.AUTH, LOG_SOURCE,
+                    "간편 로그인 연결 — 가입 (" + socialLink.providerCode() + ", " + SystemLogService.maskLoginId(loginId) + ")", account.getUserId());
         }
         // D-23 일반·소셜 가입이 모두 끝난 뒤 환영 알림을 보낸다.
         notificationService.notifyQuietly(account.getUserId(), "WELCOME", "Avenue에 오신 것을 환영해요",
@@ -297,8 +305,13 @@ public class AuthService {
 
     // AUTH-09 N-03-1 아이디 찾기(FP-258) — 이름 + 휴대폰 또는 이메일 인증(FIND_ID 토큰)으로 찾은 일반 회원의 아이디를 가리지 않고 준다.
     // 일치하는 계정이 없으면 404이고 트랜잭션이 되돌아가 토큰은 다시 쓸 수 있다. 탈퇴·관리자 계정은 찾지 않는다.
-    @Transactional
+    // FP-299 N-28-1 트랜잭션이 끝난 뒤 로그 한 줄: 찾으면 AUTH "아이디 찾기 (휴대폰, ab***)", 인증은 맞았지만 이름이 맞는 회원이 없으면
+    //   WARN "아이디 찾기 정보 불일치 (휴대폰)"(누구인지 모르므로 아이디 없이). 이름·방법·토큰이 없는 400은 남기지 않는다(인증을 거친 요청만).
     public AuthResponses.FoundId findId(AuthRequests.FindId request) {
+        return authLog.run(draft -> findIdInTransaction(request, draft));
+    }
+
+    private AuthResponses.FoundId findIdInTransaction(AuthRequests.FindId request, AuthEventLog.Draft draft) {
         // 이름은 빈 값·최대 길이만 먼저 본다(틀리면 400 name 칸, 토큰은 쓰지 않음). FP-297 가입 형식은 보지 않고 저장된 이름과 같은지만 비교한다.
         AuthErrors.requireFindName(request.name());
         String method = request.method() == null ? "" : request.method().strip();
@@ -318,11 +331,18 @@ public class AuthService {
             UserAccount account = userMapper.selectUserByEmailHmac(hmac.email(email));
             candidates = account == null ? List.of() : List.of(account);
         }
-        return candidates.stream()
+        String channel = FIND_ID_PHONE.equals(method) ? "휴대폰" : "이메일";
+        UserAccount found = candidates.stream()
                 .filter(account -> AccountRules.nameMatches(request.name(), crypto.decrypt(account.getNameEnc())))
                 .findFirst()
-                .map(account -> new AuthResponses.FoundId(AccountRules.maskLoginId(account.getLoginId()), account.getLoginId()))
-                .orElseThrow(AuthErrors::accountNotFound);
+                .orElse(null);
+        if (found == null) {
+            draft.set(SystemLogService.Type.WARN, LOG_SOURCE, "아이디 찾기 정보 불일치 (" + channel + ")", null);
+            throw AuthErrors.accountNotFound();
+        }
+        draft.set(SystemLogService.Type.AUTH, LOG_SOURCE, "아이디 찾기 (" + channel + ", " + SystemLogService.maskLoginId(found.getLoginId()) + ")",
+                found.getUserId());
+        return new AuthResponses.FoundId(AccountRules.maskLoginId(found.getLoginId()), found.getLoginId());
     }
 
     // AUTH-10 비밀번호 재설정 — 이메일 인증 토큰(재설정 목적, 확인 때 찾은 계정)을 한 번 쓰고 새 비밀번호로 바꾼다. 잠긴 계정은 풀린다.
@@ -331,8 +351,17 @@ public class AuthService {
     // FP-297 관리자가 잠근 회원(잠금 종류 ADMIN)은 토큰을 쓰기 전에 423 ACCOUNT_LOCKED_BY_ADMIN(재설정으로 풀 수 없다). 10회 실패 잠금(AUTO_FAIL)은 풀린다.
     //   그다음 새 비밀번호가 지금과 같으면 400 SAME_PASSWORD(마이페이지 변경과 같음) — 잠금은 그대로 남는다.
     //   확인 뒤 그사이 관리자가 잠가 SQL이 0행이면(updatePasswordAndUnlock이 ADMIN 잠금을 바꾸지 않음) 같은 423이고, 트랜잭션이 되돌아가 토큰도 그대로다.
-    @Transactional
+    // FP-299 N-28-1 트랜잭션이 끝난 뒤 로그 한 줄: 완료면 AUTH "비밀번호 재설정 (ab***)"(10회 실패 잠금이 풀렸으면 ", 10회 실패 잠금 해제"를 붙임),
+    //   관리자가 잠근 계정이면 WARN "비밀번호 재설정 거절 — 관리자 잠금 계정 (ab***)". 정보 불일치 404는 인증 토큰을 보기 전이라 남기지 않는다
+    //   (토큰 없이 대량으로 보낼 수 있어서다. 비밀번호 찾기의 정보 불일치는 코드를 맞힌 뒤인 인증코드 확인(EmailVerificationService.verify)에서 남긴다).
     public void resetPassword(AuthRequests.PasswordReset request) {
+        authLog.run(draft -> {
+            resetPasswordInTransaction(request, draft);
+            return null;
+        });
+    }
+
+    private void resetPasswordInTransaction(AuthRequests.PasswordReset request, AuthEventLog.Draft draft) {
         // 이름은 빈 값·최대 길이만 먼저 본다(FP-297 가입 형식은 보지 않는다).
         AuthErrors.requireFindName(request.name());
         String passwordError = AccountRules.newPasswordError(request.newPassword(), "비밀번호 규칙을 지켜 주세요.");
@@ -340,15 +369,30 @@ public class AuthService {
         String email = AccountRules.normalizeEmail(request.email());
         UserAccount account = userMapper.selectUserByLoginIdAndEmailHmac(AccountRules.normalizeLoginId(request.loginId()), hmac.email(email));
         if (account == null || !AccountRules.nameMatches(request.name(), crypto.decrypt(account.getNameEnc()))) throw AuthErrors.accountNotFound();
-        if (account.isLockedByAdmin()) throw AuthErrors.accountLockedByAdmin();
+        if (account.isLockedByAdmin()) {
+            draft.set(SystemLogService.Type.WARN, LOG_SOURCE, resetRefusedLog(account), account.getUserId());
+            throw AuthErrors.accountLockedByAdmin();
+        }
         // FP-297 지금 비밀번호와 같으면 마이페이지 변경(MEM-04)과 같은 400 SAME_PASSWORD(newPassword 칸). 토큰을 쓰기 전이라 잠금·비밀번호·토큰 모두 그대로다.
         if (account.getPasswordHash() != null && passwordEncoder.matches(request.newPassword(), account.getPasswordHash())) throw AuthErrors.samePassword();
         emailVerification.consume(request.emailVerificationToken(), EmailPurpose.RESET_PASSWORD, email, account.getUserId());
         int changed = userMapper.updatePasswordAndUnlock(account.getUserId(), passwordEncoder.encode(request.newPassword()), LocalDateTime.now(clock));
         if (changed == 0) {
             UserAccount current = userMapper.selectById(account.getUserId());
-            if (current != null && current.isLockedByAdmin()) throw AuthErrors.accountLockedByAdmin();
+            if (current != null && current.isLockedByAdmin()) {
+                draft.set(SystemLogService.Type.WARN, LOG_SOURCE, resetRefusedLog(account), account.getUserId());
+                throw AuthErrors.accountLockedByAdmin();
+            }
         }
+        // 관리자 잠금은 위에서 막았으므로 여기서 잠겨 있던 계정은 10회 실패 잠금(AUTO_FAIL)이고, 이번 재설정으로 풀렸다.
+        String unlocked = account.isLocked() ? ", 10회 실패 잠금 해제" : "";
+        draft.set(SystemLogService.Type.AUTH, LOG_SOURCE, "비밀번호 재설정" + unlocked + " (" + SystemLogService.maskLoginId(account.getLoginId()) + ")",
+                account.getUserId());
+    }
+
+    // FP-299 관리자가 잠근 계정의 재설정 거절 로그 글(아이디는 가린 값).
+    private static String resetRefusedLog(UserAccount account) {
+        return "비밀번호 재설정 거절 — 관리자 잠금 계정 (" + SystemLogService.maskLoginId(account.getLoginId()) + ")";
     }
 
     private static boolean isBlank(String value) {
