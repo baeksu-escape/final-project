@@ -162,12 +162,13 @@ export default function GlossaryHelperDialog() {
   }
 
   // 질문 버튼을 누를 때마다(같은 질문을 다시 눌러도) 답 상자가 보이게 패널 안에서 스크롤한다(낮은 화면 1366×768, PR #176 리뷰).
-  // 누른 횟수를 의존성으로 써서 남은 표시 없이 그때 한 번만 움직인다.
+  // 누른 횟수만 의존성으로 둔다 — 패널을 닫았다 열 때는 움직이지 않는다(open을 넣으면 열 때마다 다시 스크롤됨, 후속 PR 리뷰).
+  // 말풍선으로 열 때도 setOpen(true)와 같은 렌더에 반영되므로, 이 effect가 돌 때 패널은 이미 보인다.
   const answerRef = useRef(null)
   const [revealCount, setRevealCount] = useState(0)
   useEffect(() => {
-    if (open && revealCount > 0) answerRef.current?.scrollIntoView({ block: 'nearest' })
-  }, [open, revealCount])
+    if (revealCount > 0) answerRef.current?.scrollIntoView({ block: 'nearest' })
+  }, [revealCount])
 
   // 닫힌 상태 말풍선 — 질문 버튼 중 글자가 짧은 2개(표시 순서는 그대로). 누르면 패널을 열고 그 답을 바로 보여 준다.
   const teaserChips = [...presets.items]
