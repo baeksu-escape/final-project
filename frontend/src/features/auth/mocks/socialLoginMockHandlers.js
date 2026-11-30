@@ -10,9 +10,9 @@ import {
   SOCIAL_EXCHANGE_RESULTS,
   SOCIAL_PATHS,
 } from '../socialLoginConfig.js'
-import { authenticateMockAccount, findMockAccountByUserId, lockedAccountError } from './authMockHandlers.js'
+import { addMockAuthLog, authenticateMockAccount, findMockAccountByUserId, lockedAccountError, maskLogLoginId } from './authMockHandlers.js'
 import { countMockFailures } from './authMockRateLimits.js'
-import { MOCK_SOCIAL_PROFILE, mockLinkKeys, mockSocialLinks, mockSocialSettings } from './socialLoginMockData.js'
+import { MOCK_SOCIAL_PROFILE, mockLinkKeyProviders, mockLinkKeys, mockSocialLinks, mockSocialSettings } from './socialLoginMockData.js'
 
 // 내준 일회용 코드 → 제공자 key. 교환하면 지운다.
 const issuedCodes = new Map()
@@ -32,6 +32,7 @@ function linkRequiredResponse(provider) {
   sequence += 1
   const linkKey = `mock-link-${sequence}`
   mockLinkKeys.add(linkKey)
+  mockLinkKeyProviders.set(linkKey, String(provider).toUpperCase())
   return { result: SOCIAL_EXCHANGE_RESULTS.LINK_REQUIRED, linkKey, provider, profile: { ...MOCK_SOCIAL_PROFILE } }
 }
 
@@ -79,7 +80,10 @@ registerMockHandlers({
     if (account.user.role === ROLES.ADMIN) throw adminBlockedError()
     account.loginFailCount = 0
     account.lastLoginFailureAt = null
+    // FP-299 N-28-1 서버 SocialLoginService.link와 같은 연결 로그(제공자·가린 아이디)
+    addMockAuthLog('AUTH', 'auth-service', `간편 로그인 연결 (${mockLinkKeyProviders.get(body.linkKey)}, ${maskLogLoginId(account.loginId)})`)
     mockLinkKeys.delete(body.linkKey)
+    mockLinkKeyProviders.delete(body.linkKey)
     return toLoginResponse(account)
   },
 })

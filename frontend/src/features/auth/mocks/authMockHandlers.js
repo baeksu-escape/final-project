@@ -43,7 +43,8 @@ import {
   MOCK_PHONE_CODE_TTL_SECONDS,
 } from './authMockData.js'
 import { countMockDailySend, countMockFailures, hitMockRate } from './authMockRateLimits.js'
-import { mockLinkKeys } from './socialLoginMockData.js'
+import { mockLinkKeyProviders, mockLinkKeys } from './socialLoginMockData.js'
+import { maskLogLoginId } from '../../admin/mocks/adminMockMasking.js'
 import { startAdminLoginChallenge } from '../../admin/mocks/adminLoginChallenges.js'
 
 // N-01~N-03 mock 계정 목록 — 메모리에만 있어 새로고침하면 가입자는 사라진다. password가 null이면 비밀번호를 비교하지 않는다(데모 계정).
@@ -56,6 +57,24 @@ const verifications = new Map() // 인증 토큰 → { purpose, email, loginId }
 const sentPhoneCodes = new Map() // '목적:휴대폰(숫자만)' → 만료 시각
 const phoneVerifications = new Map() // 휴대폰 인증 토큰 → { purpose, phone }
 let sequence = 0
+
+// FP-299 N-28-1 인증·회원 mock 시스템 로그 — 서버(AuthEventLog)와 같은 구분·글을 낸다. 관리자 mock(adminMockShared)이 받아 시스템 로그 탭에 쌓는다.
+// 관리자 mock이 이 파일을 이미 가져오므로, 거꾸로 가져오지 않고 받는 쪽이 onMockAuthLog로 등록한다(가져오기 순환을 피함).
+const authLogListeners = []
+export function onMockAuthLog(listener) {
+  authLogListeners.push(listener)
+}
+export function addMockAuthLog(type, source, message) {
+  authLogListeners.forEach((listener) => listener(type, source, message))
+}
+export { maskLogLoginId }
+// 로그에 쓰는 인증 목적 이름(서버 EmailVerificationService.purposeLabel과 같음).
+const PURPOSE_LOG_LABELS = Object.freeze({
+  [EMAIL_PURPOSES.SIGNUP]: '가입',
+  [EMAIL_PURPOSES.FIND_ID]: '아이디 찾기',
+  [EMAIL_PURPOSES.RESET_PASSWORD]: '비밀번호 찾기',
+  [EMAIL_PURPOSES.CHANGE_EMAIL]: '이메일 변경',
+})
 
 // 칸 하나의 400 오류(서버와 같은 모양: data.fieldErrors [{ field, message }]).
 function fieldError(field, message) {
@@ -295,6 +314,7 @@ registerMockHandlers({
     if (blocksUsedEmail && accounts.some((item) => item.email === email)) throw duplicateEmailError()
     countMockDailySend('EMAIL', email, '이메일')
     sentCodes.set(`${body.purpose}:${email}`, Date.now() + MOCK_EMAIL_CODE_TTL_SECONDS * 1000)
+    addMockAuthLog('INFO', 'auth-service', `인증코드 발송 (이메일·${PURPOSE_LOG_LABELS[body.purpose]})`)
     return { expiresInSeconds: MOCK_EMAIL_CODE_TTL_SECONDS }
   },
 
@@ -312,8 +332,14 @@ registerMockHandlers({
     }
     if (body.purpose === EMAIL_PURPOSES.RESET_PASSWORD) {
       const found = accounts.find((item) => item.loginId === loginId && item.email === email && nameMatches(item, body.name))
-      if (!found) throw new ApiError(404, NO_MATCH_MESSAGE)
-      if (isLockedByAdmin(found)) throw lockedByAdminError()
+      if (!found) {
+        addMockAuthLog('WARN', 'auth-service', `비밀번호 찾기 정보 불일치 (${maskLogLoginId(loginId)})`)
+        throw new ApiError(404, NO_MATCH_MESSAGE)
+      }
+      if (isLockedByAdmin(found)) {
+        addMockAuthLog('WARN', 'auth-service', `비밀번호 찾기 거절 — 관리자 잠금 계정 (${maskLogLoginId(found.loginId)})`)
+        throw lockedByAdminError()
+      }
     }
     sentCodes.delete(key)
     sequence += 1
@@ -348,6 +374,7 @@ registerMockHandlers({
     if (!Object.values(PHONE_PURPOSES).includes(body.purpose)) throw fieldError('purpose', '인증 목적이 올바르지 않습니다.')
     countMockDailySend('PHONE', phone, '번호')
     sentPhoneCodes.set(`${body.purpose}:${phone}`, Date.now() + MOCK_PHONE_CODE_TTL_SECONDS * 1000)
+    addMockAuthLog('INFO', 'auth-service', `인증코드 발송 (휴대폰·${body.purpose === PHONE_PURPOSES.FIND_ID ? '아이디 찾기' : '가입'})`)
     return { expiresInSeconds: MOCK_PHONE_CODE_TTL_SECONDS }
   },
 
@@ -402,6 +429,8 @@ registerMockHandlers({
     consumeVerification(body.emailVerificationToken, { purpose: EMAIL_PURPOSES.SIGNUP, email })
     phoneVerifications.delete(body.phoneVerificationToken)
     mockLinkKeys.delete(body.socialLinkKey)
+    const linkedProvider = body.socialLinkKey === undefined ? null : mockLinkKeyProviders.get(body.socialLinkKey)
+    mockLinkKeyProviders.delete(body.socialLinkKey)
     const userId = createMockUserId(body.loginId)
     accounts.push({
       loginId: body.loginId,
@@ -415,6 +444,8 @@ registerMockHandlers({
       nickname,
       user: { userId, name: body.name, role: ROLES.USER, jobType: null, hasScore: false },
     })
+    // FP-299 간편 로그인을 연결하며 가입했으면 서버와 같은 연결 로그
+    if (linkedProvider) addMockAuthLog('AUTH', 'auth-service', `간편 로그인 연결 — 가입 (${linkedProvider}, ${maskLogLoginId(body.loginId)})`)
     return { userId }
   },
 
@@ -439,9 +470,14 @@ registerMockHandlers({
       if (!saved || saved.purpose !== EMAIL_PURPOSES.FIND_ID || saved.email !== email) throw emailVerificationRequired()
       account = findUser((item) => item.email === email)
     }
-    if (!account) throw new ApiError(404, NO_MATCH_MESSAGE)
+    const channel = body.method === FIND_ID_METHODS.PHONE ? '휴대폰' : '이메일'
+    if (!account) {
+      addMockAuthLog('WARN', 'auth-service', `아이디 찾기 정보 불일치 (${channel})`)
+      throw new ApiError(404, NO_MATCH_MESSAGE)
+    }
     phoneVerifications.delete(token)
     verifications.delete(token)
+    addMockAuthLog('AUTH', 'auth-service', `아이디 찾기 (${channel}, ${maskLogLoginId(account.loginId)})`)
     return { maskedLoginId: maskLoginId(account.loginId), loginId: account.loginId }
   },
 
@@ -456,7 +492,10 @@ registerMockHandlers({
     const email = normalizeEmail(body.email)
     const account = accounts.find((item) => item.loginId === loginId && item.email === email && nameMatches(item, body.name))
     if (!account) throw new ApiError(404, NO_MATCH_MESSAGE)
-    if (isLockedByAdmin(account)) throw lockedByAdminError()
+    if (isLockedByAdmin(account)) {
+      addMockAuthLog('WARN', 'auth-service', `비밀번호 재설정 거절 — 관리자 잠금 계정 (${maskLogLoginId(account.loginId)})`)
+      throw lockedByAdminError()
+    }
     if (account.password !== null && account.password === body.newPassword) {
       throw new ApiError(400, SAME_PASSWORD_MESSAGE, {
         code: AUTH_ERROR_CODES.SAME_PASSWORD,
@@ -468,11 +507,13 @@ registerMockHandlers({
       email,
       loginId,
     })
+    const unlocked = account.locked ? ', 10회 실패 잠금 해제' : ''
     account.password = body.newPassword
     account.locked = false
     account.lockType = null
     account.loginFailCount = 0
     account.lastLoginFailureAt = null
+    addMockAuthLog('AUTH', 'auth-service', `비밀번호 재설정${unlocked} (${maskLogLoginId(account.loginId)})`)
     return {}
   },
 })
