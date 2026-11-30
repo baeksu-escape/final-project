@@ -45,11 +45,13 @@ export default function AdminInquiryPage() {
 
   return (
     <div className="chat-page">
-      <header className="page-head">
-        <p className="page-head__tag">관리자</p>
-        <h1 className="page-head__title">1:1 문의</h1>
-        <p className="page-head__lead">회원의 문의를 확인하고 답장합니다.</p>
-      </header>
+      <div className="page-head">
+        <div>
+          <p className="page-head__tag">관리자</p>
+          <h1 className="page-head__title">1:1 문의</h1>
+          <p className="page-head__lead">회원의 문의를 확인하고 답장합니다.</p>
+        </div>
+      </div>
       <div className="chat-admin">
         <Card title="문의 목록">
           {list.error && <Notice type="warn">{list.error}</Notice>}
@@ -63,7 +65,7 @@ export default function AdminInquiryPage() {
                   <span className="chat-room__name">{room.nickname}</span>
                   <time className="chat-room__time num" dateTime={room.lastMessageAt}>{formatChatTime(room.lastMessageAt)}</time>
                   <span className="chat-room__last">{room.lastMessage}</span>
-                  {room.unreadCount > 0 && <span className="chat-badge num" aria-label={`안 읽은 메시지 ${room.unreadCount}개`}>{room.unreadCount}</span>}
+                  {room.unreadCount > 0 && <span className="chat-badge" aria-label={`안 읽은 메시지 ${room.unreadCount}개`}>{room.unreadCount}</span>}
                 </button>
               </li>
             ))}

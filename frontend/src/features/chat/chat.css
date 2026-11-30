@@ -150,14 +150,20 @@
   align-items: center;
   justify-content: center;
   justify-self: end;
+  box-sizing: border-box;
   min-width: 18px;
   height: 18px;
   padding: 0 var(--sp-1);
-  border-radius: var(--r-sm);
+  /* 한 자리는 원, 두 자리부터는 알약 모양 */
+  border-radius: 999px;
   background: var(--bad);
   color: var(--pri-fg);
   font-size: var(--fs-xs);
   font-weight: 700;
+  /* 숫자가 원 가운데에 오도록: 줄 높이를 글자 크기에 맞추고, 같은 폭 숫자(1이 한쪽으로 치우침)와 자간을 쓰지 않는다 */
+  line-height: 1;
+  font-variant-numeric: normal;
+  letter-spacing: 0;
 }
 
 .chat-pager {

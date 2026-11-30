@@ -37,6 +37,9 @@ import AdminReportsPage from '../../features/admin/pages/AdminReportsPage.jsx'
 import ModelPerformancePage from '../../features/admin/pages/ModelPerformancePage.jsx'
 import AdminStatsPage from '../../features/admin/pages/AdminStatsPage.jsx'
 import LoungePage from '../../features/community/pages/LoungePage.jsx'
+import { CHAT_PATHS } from '../../features/chat/chatConstants.js'
+import AdminInquiryPage from '../../features/chat/pages/AdminInquiryPage.jsx'
+import InquiryPage from '../../features/chat/pages/InquiryPage.jsx'
 import ComparisonPage from '../../features/comparison/pages/ComparisonPage.jsx'
 import LoanProductsPage from '../../features/loans/pages/LoanProductsPage.jsx'
 import LoanProductDetailPage from '../../features/loans/pages/LoanProductDetailPage.jsx'
@@ -98,6 +101,8 @@ export default function AppRoutes() {
             {/* 한눈에(홈) — 회원가입 직후 바로 온다. 직군·점수가 없으면 시작 안내를 보여 준다 */}
             <Route path={PATHS.DASHBOARD} element={<HomePage />} />
             <Route path={PATHS.MY_PAGE} element={<MyPage />} />
+            {/* N-07-1 1:1 문의(FP-287) — 직군 선택 전에도 헤더의 [1:1 문의]로 들어온다 */}
+            <Route path={CHAT_PATHS.INQUIRY} element={<InquiryPage />} />
           </Route>
 
           {/* 관리자 전용 — N-08-1 관리자 탭 5개 */}
@@ -109,6 +114,8 @@ export default function AppRoutes() {
             <Route path={PATHS.ADMIN_AUDIT} element={<AdminAuditLogsPage />} />
             {/* FP-80 관리자 비밀번호 변경 — 탭이 아니라 헤더의 [비밀번호 변경]으로 들어온다 */}
             <Route path={ADMIN_PATHS.PASSWORD} element={<AdminPasswordPage />} />
+            {/* N-07-3 관리자 1:1 문의(FP-287) — 탭이 아니라 헤더의 [1:1 문의]로 들어온다 */}
+            <Route path={CHAT_PATHS.ADMIN_INQUIRY} element={<AdminInquiryPage />} />
           </Route>
         </Route>
       </Route>

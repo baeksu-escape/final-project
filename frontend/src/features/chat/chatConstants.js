@@ -24,6 +24,8 @@ export const AUTH_FAILED_CODE = 4401
 
 // 화면에서 읽음 처리한 뒤 헤더·목록의 안 읽은 개수를 다시 불러오게 하는 이벤트 이름
 export const CHAT_READ_EVENT = 'avenue:chat-read'
+// 웹소켓 신호를 받았을 때 헤더의 안 읽은 개수도 바로 다시 불러오게 하는 이벤트 이름
+export const CHAT_SIGNAL_EVENT = 'avenue:chat-signal'
 
 // 서버 시각('2026-11-28T10:05:00')을 '11/28 10:05'로 보여 준다.
 export function formatChatTime(value) {

@@ -33,7 +33,7 @@ class ChatSchemaTests(unittest.TestCase):
     def test_migration_matches_canonical_ddl(self):
         """기존 DB용 SQL의 표 정의는 기준 DDL과 같고, 자동 적재 묶음에는 연결하지 않는다."""
         migration = (SQL_DIR / 'create_chat_tables.sql').read_text(encoding='utf-8')
-        start = self.ddl.index('-- v0.3.2 (C19)')
+        start = self.ddl.index('-- v0.3.2 (C20)')
         end = self.ddl.index('CREATE INDEX IX_CHM_ROOM')
         self.assertIn(self.ddl[start:end], migration)
         self.assertIn('CREATE INDEX IX_CHM_ROOM ON CHAT_MESSAGE (ROOM_ID, MESSAGE_ID);', migration)

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { API_BASE_URL, USE_MOCK } from '../../common/config/env.js'
 import { tokenStorage } from '../../common/auth/tokenStorage.js'
-import { AUTH_FAILED_CODE, FALLBACK_POLL_MS, RECONNECT_DELAYS } from './chatConstants.js'
+import { AUTH_FAILED_CODE, CHAT_SIGNAL_EVENT, FALLBACK_POLL_MS, RECONNECT_DELAYS } from './chatConstants.js'
 
 // API 주소(비어 있으면 지금 화면 주소)의 http를 ws로 바꾼 웹소켓 주소
 function socketUrl() {
@@ -36,7 +36,10 @@ export function useChatSignal() {
           attempt = 0
           setConnected(true)
         }
-        if (type === 'AUTH_OK' || type === 'MESSAGE') setTick((value) => value + 1)
+        if (type === 'AUTH_OK' || type === 'MESSAGE') {
+          setTick((value) => value + 1)
+          window.dispatchEvent(new Event(CHAT_SIGNAL_EVENT))
+        }
       }
       socket.onclose = (event) => {
         if (closed) return
