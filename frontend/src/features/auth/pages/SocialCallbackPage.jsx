@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../../../common/auth/useAuth.js'
-import { exchangeSocialCode } from '../api/socialLoginApi.js'
+import { exchangeSocialCode, takeSocialLoginNonce } from '../api/socialLoginApi.js'
 import { AUTH_PATHS } from '../authPaths.js'
 import {
   SOCIAL_EXCHANGE_RESULTS,
@@ -29,6 +29,8 @@ export default function SocialCallbackPage() {
     const code = searchParams.get('code')
     // FP-291 REAL 모드에서 Google이 돌려준 state(서버가 만든 1회용 값)를 교환에 함께 보낸다.
     const state = searchParams.get('state')
+    // FP-291 시작한 브라우저의 nonce — 성공·실패와 상관없이 여기서 꺼내 지운다(한 번만 사용).
+    const nonce = takeSocialLoginNonce()
     if (!code) {
       backToLogin(toSocialCallbackErrorMessage(searchParams.get('error')))
       return
@@ -36,7 +38,7 @@ export default function SocialCallbackPage() {
 
     // 새로고침해도 같은 코드를 다시 쓰지 않도록 교환 전에 주소창에서 지운다.
     setSearchParams({}, { replace: true })
-    exchangeSocialCode(code, state)
+    exchangeSocialCode(code, state, nonce)
       .then((response) => {
         if (response.result === SOCIAL_EXCHANGE_RESULTS.LINKED) {
           loginWithToken(response.accessToken, response.user)

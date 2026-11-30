@@ -43,11 +43,12 @@ export const SOCIAL_ERROR_CODES = Object.freeze({
 // 사용자가 제공자 화면에서 취소했을 때 콜백 주소의 error 값.
 export const SOCIAL_CANCEL_ERROR = 'access_denied'
 
-// FP-291 백엔드 시작 주소가 콜백에 붙이는 설정 문제 error 값 — 키 없는 제공자·state가 너무 많이 쌓임·REAL 미지원(예전 값).
+// FP-291 백엔드 시작 주소가 콜백에 붙이는 error 값 — 키 없는 제공자·state가 너무 많이 쌓임·REAL 미지원(예전 값)·시작 때 브라우저 nonce 없음.
 export const SOCIAL_CALLBACK_ERRORS = Object.freeze({
   PROVIDER_NOT_CONFIGURED: 'social_provider_not_configured',
   BUSY: 'social_busy',
   MODE_NOT_SUPPORTED: 'social_mode_not_supported',
+  NONCE_MISSING: 'social_nonce_missing',
 })
 
 export const SOCIAL_ADMIN_BLOCKED_MESSAGE = '관리자 계정은 소셜 로그인을 쓸 수 없습니다.'
@@ -65,6 +66,7 @@ export function toSocialCallbackErrorMessage(errorValue) {
     return SOCIAL_NOT_CONFIGURED_MESSAGE
   }
   if (errorValue === SOCIAL_CALLBACK_ERRORS.BUSY) return SOCIAL_PROVIDER_FAILED_MESSAGE
+  if (errorValue === SOCIAL_CALLBACK_ERRORS.NONCE_MISSING) return SOCIAL_STATE_EXPIRED_MESSAGE
   return SOCIAL_FAILED_MESSAGE
 }
 
