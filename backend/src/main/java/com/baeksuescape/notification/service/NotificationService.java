@@ -5,6 +5,8 @@ import java.time.LocalDateTime;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.List;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -31,6 +33,11 @@ import com.baeksuescape.notification.mapper.NotificationMapper;
 public class NotificationService {
     private static final Logger log = LoggerFactory.getLogger(NotificationService.class);
     private static final int MAX_LIST_LIMIT = 50;
+    // FP-301·D-23 종류별로 보관하는 최대 개수. 넘으면 읽은 알림부터, 그다음 안 읽은 알림 중 가장 오래된 것부터 지운다.
+    private static final int MAX_KEEP_PER_TYPE = 100;
+    private static final String COMMENT_NEW = "COMMENT_NEW";
+    // FP-301·D-23 묶인 댓글 알림 내용 형식. 개수를 읽어 한 줄에 누적한다.
+    private static final Pattern COMMENT_CONTENT = Pattern.compile("「(.*)」에 새 댓글 (\\d+)개가 달렸어요\\.");
     private static final Set<String> TYPE_CODES = Set.of("SCORE_NEW", "COMMENT_NEW", "REPORT_RESULT", "WELCOME");
 
     private final NotificationMapper notificationMapper;
@@ -47,6 +54,12 @@ public class NotificationService {
         this.notificationTransaction = notificationTransaction;
         this.notificationTaskRunner = notificationTaskRunner;
         this.clock = clock;
+    }
+
+    // FP-301·D-23 내 글에 새 댓글이 달렸을 때 글쓴이에게 알린다. 같은 글의 안 읽은 댓글 알림이 있으면 저장 단계에서 개수를 올려 묶는다.
+    public void notifyCommentQuietly(long postAuthorId, String titleExcerpt, long postId) {
+        notifyQuietly(postAuthorId, COMMENT_NEW, "내 글에 새 댓글이 달렸어요", commentContent(titleExcerpt, 1),
+                "/lounge?post=" + postId);
     }
 
     // FP-301·D-23 커밋 뒤 실행기에 작업을 넘겨 요청 스레드 트랜잭션과 분리하고, 큐 포화도 원 업무에 전파하지 않는다.
@@ -121,16 +134,31 @@ public class NotificationService {
     @Transactional
     public NotificationItemResponse create(long userId, String typeCode, String title, String content, String linkUrl) {
         validate(userId, typeCode, title, content, linkUrl);
+        String text = content;
+        // FP-301·D-23 같은 글의 안 읽은 댓글 알림이 있으면 개수를 올린 내용으로 바꾸고, 기존 행은 지워 새 행을 목록 맨 위에 둔다.
+        if (COMMENT_NEW.equals(typeCode) && linkUrl != null) {
+            NotificationRow existing = notificationMapper.selectUnreadByLink(userId, typeCode, linkUrl);
+            Matcher matcher = existing == null ? null : COMMENT_CONTENT.matcher(existing.getContent());
+            if (matcher != null && matcher.matches()) {
+                text = commentContent(matcher.group(1), Integer.parseInt(matcher.group(2)) + 1);
+                notificationMapper.deleteOwned(userId, existing.getNotificationId());
+            }
+        }
         NotificationRow row = new NotificationRow();
         row.setUserId(userId);
         row.setTypeCode(typeCode);
         row.setTitle(title);
-        row.setContent(content);
+        row.setContent(text);
         row.setLinkUrl(linkUrl);
         row.setCreatedAt(LocalDateTime.now(clock));
         notificationMapper.insert(row);
         if (row.getNotificationId() == null) {
             throw new IllegalStateException("알림 저장 결과에 생성된 번호가 없습니다.");
+        }
+        // FP-301·D-23 종류별 상한을 넘은 만큼 읽은 알림부터 지운다. 방금 저장한 행은 가장 나중이라 남는다.
+        long total = notificationMapper.countByType(userId, typeCode);
+        if (total > MAX_KEEP_PER_TYPE) {
+            notificationMapper.deleteExcessByType(userId, typeCode, total - MAX_KEEP_PER_TYPE);
         }
         NotificationItemResponse response = toResponse(row);
         eventPublisher.publishEvent(new NotificationCreatedEvent(userId, response));
@@ -146,6 +174,11 @@ public class NotificationService {
                         || linkUrl.length() > 500 || linkUrl.indexOf('\\') >= 0 || linkUrl.contains("://") || linkUrl.chars().anyMatch(Character::isISOControl)))) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_INPUT", "알림 입력값을 확인해 주세요.");
         }
+    }
+
+    // FP-301·D-23 댓글 알림 내용을 만든다. 개수가 1이면 "1개"로 쓴다.
+    private static String commentContent(String titleExcerpt, int count) {
+        return "「" + titleExcerpt + "」에 새 댓글 " + count + "개가 달렸어요.";
     }
 
     private static NotificationItemResponse toResponse(NotificationRow row) {

@@ -260,7 +260,7 @@ class BoardServiceTest {
         }).given(boardMapper).insertComment(any());
 
         assertThat(service.addComment(ME, 1L, new BoardDtos.CommentWrite(" 좋은 정보네요 ")).commentId()).isEqualTo(21L);
-        verify(notificationService).notifyQuietly(OTHER, "COMMENT_NEW", "내 글에 새 댓글이 달렸어요", "「제목1」에 새 댓글이 달렸어요.", "/lounge?post=1");
+        verify(notificationService).notifyCommentQuietly(OTHER, "제목1", 1L);
         verify(boardMapper, never()).insertPostLog(anyLong(), anyString(), anyString(), any(), any(), anyString(), isNull(), eq(NOW));
     }
 
@@ -275,6 +275,7 @@ class BoardServiceTest {
         service.addComment(ME, 1L, new BoardDtos.CommentWrite("내 글에 다는 댓글"));
 
         verify(notificationService, never()).notifyQuietly(anyLong(), anyString(), anyString(), anyString(), anyString());
+        verify(notificationService, never()).notifyCommentQuietly(anyLong(), anyString(), anyLong());
     }
 
     // N-06-3 글쓴이가 NULL인 글에 댓글을 달아도 댓글은 저장되고, 알림 대상이 없어 알림은 보내지 않는다.
@@ -292,6 +293,7 @@ class BoardServiceTest {
         assertThat(service.addComment(ME, 1L, new BoardDtos.CommentWrite("좋은 글이에요")).commentId()).isEqualTo(23L);
         verify(boardMapper).insertComment(any());
         verify(notificationService, never()).notifyQuietly(anyLong(), anyString(), anyString(), anyString(), anyString());
+        verify(notificationService, never()).notifyCommentQuietly(anyLong(), anyString(), anyLong());
     }
 
     @Test
