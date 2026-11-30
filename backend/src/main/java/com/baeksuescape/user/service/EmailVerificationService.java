@@ -97,12 +97,13 @@ public class EmailVerificationService {
 
     // AUTH-08 인증코드 확인. 같은 목적·대상의 최근 코드만 본다. 틀리면 시도 횟수를 올리고 5회가 되면 그 코드는 쓸 수 없다.
     // 재설정 목적이면 코드가 맞은 뒤 아이디·이메일·이름(FP-258)이 같은 일반 회원이 있는지 보고, 없으면 404(프론트 mock과 같은 순서).
+    // FP-297 찾은 회원이 관리자가 잠근 계정이면 423 ACCOUNT_LOCKED_BY_ADMIN.
     // 아이디 찾기(FIND_ID) 목적은 계정을 보지 않는다 — 찾기 요청(AUTH-09)이 토큰을 쓸 때 이름과 함께 확인한다.
     @Transactional(noRollbackFor = ApiException.class)
     public AuthResponses.EmailVerified verify(AuthRequests.EmailVerify request) {
         EmailPurpose purpose = purposeOf(request.purpose());
-        // FP-258 재설정 목적은 이름 형식을 코드보다 먼저 본다(틀리면 400 name 칸, 시도 횟수는 그대로).
-        if (purpose == EmailPurpose.RESET_PASSWORD) AuthErrors.requireValidName(request.name());
+        // FP-258 재설정 목적은 이름을 코드보다 먼저 본다(틀리면 400 name 칸, 시도 횟수는 그대로). FP-297 빈 값·최대 길이만 보고 가입 형식은 보지 않는다.
+        if (purpose == EmailPurpose.RESET_PASSWORD) AuthErrors.requireFindName(request.name());
         String email = AccountRules.normalizeEmail(request.email());
         String target = hmac.email(email);
         LocalDateTime now = LocalDateTime.now(clock);
@@ -120,6 +121,8 @@ public class EmailVerificationService {
             UserAccount account = request.loginId() == null ? null
                     : userMapper.selectUserByLoginIdAndEmailHmac(AccountRules.normalizeLoginId(request.loginId()), target);
             if (account == null || !AccountRules.nameMatches(request.name(), crypto.decrypt(account.getNameEnc()))) throw AuthErrors.accountNotFound();
+            // FP-297 관리자가 잠근 회원은 재설정으로 풀 수 없어 여기서 막는다(코드는 사용 처리하지 않는다).
+            if (account.isLockedByAdmin()) throw AuthErrors.accountLockedByAdmin();
             userId = account.getUserId();
         }
         codeMapper.markVerified(row.getVerificationId(), userId, now, now.plus(VerificationTokenService.LIFETIME));

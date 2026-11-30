@@ -34,6 +34,8 @@ public class AuthService {
     static final int TEMP_BLOCK_FAILURES = 5;
     static final int TEMP_BLOCK_MINUTES = 5;
     static final int MAX_LOGIN_FAILURES = 10;
+    // FP-297 관리자 계정은 10회째부터 잠그지 않고, 그때와 그 뒤 실패마다 마지막 실패 시각부터 30분 동안 막는다.
+    static final int ADMIN_BLOCK_MINUTES = 30;
     // FP-258 AUTH-09 아이디 찾기 방법(프론트 authConstants.js FIND_ID_METHODS와 같은 값)
     static final String FIND_ID_PHONE = "PHONE";
     static final String FIND_ID_EMAIL = "EMAIL";
@@ -91,7 +93,8 @@ public class AuthService {
 
     // 아이디·비밀번호를 확인한다. 로그인·관리자 로그인과 간편 로그인 연결(AUTH-05)이 같은 규칙을 쓴다(FP-258 단계적 제한).
     //   없는 계정·탈퇴·비밀번호 없는 계정·틀린 비밀번호 → 401(어느 쪽이 틀렸는지 알리지 않음)
-    //   잠긴 계정은 횟수를 세지 않고, 비밀번호가 맞을 때만 423(관리자는 ADMIN_ACCOUNT_LOCKED). 5회째 실패부터 5분 동안 429, 10회째면 잠그고 423.
+    //   FP-297 잠긴 계정은 비밀번호와 상관없이 423(횟수 안 셈, 잠금 종류별 안내 AuthErrors.lockedFor). 5회째 실패부터 5분 동안 429,
+    //   회원은 10회째면 잠그고(AUTO_FAIL) 423, 관리자는 잠그지 않고 10회째와 그 뒤 실패마다 30분 동안 429.
     //   DB 처리(행 잠금 뒤 다시 읽기, FP-290)는 LoginAttemptService 트랜잭션에서 끝내고, 로그(REQUIRES_NEW)는 커넥션을 돌려준 뒤 남긴다.
     //   그래서 부르는 쪽도 트랜잭션 밖에서 불러야 한다(안에서 부르면 잠금과 커넥션을 그 트랜잭션 끝까지 쥔다).
     //   간편 로그인 연결은 성공 처리를 하지 않고 확인만 한다(연결을 저장한 뒤 confirmLogin).
@@ -115,7 +118,7 @@ public class AuthService {
             default:
                 break;
         }
-        // FP-80 N-28-1 로그인 실패 n/10회(WARN), 5회째 5분 제한, 10회째 자동 잠금. 아이디는 가린 값만 남긴다.
+        // FP-80 N-28-1 로그인 실패 n/10회(WARN), 5회째 5분 제한, 10회째 자동 잠금(FP-297 관리자는 30분 제한). 아이디는 가린 값만 남긴다.
         warn("로그인 실패 " + attempt.failures() + "/" + MAX_LOGIN_FAILURES + "회", account);
         if (attempt.outcome() == LoginAttemptService.Outcome.AUTO_LOCKED) {
             warn("로그인 " + MAX_LOGIN_FAILURES + "회 실패로 계정 자동 잠금", account);
@@ -124,6 +127,10 @@ public class AuthService {
         if (attempt.outcome() == LoginAttemptService.Outcome.TEMP_BLOCKED) {
             warn("로그인 " + TEMP_BLOCK_FAILURES + "회 실패로 " + TEMP_BLOCK_MINUTES + "분 제한", account);
             throw AuthErrors.loginTemporarilyBlocked(TEMP_BLOCK_MINUTES);
+        }
+        if (attempt.outcome() == LoginAttemptService.Outcome.ADMIN_BLOCKED) {
+            warn("관리자 로그인 " + attempt.failures() + "회 실패로 " + ADMIN_BLOCK_MINUTES + "분 제한", account);
+            throw AuthErrors.loginTemporarilyBlocked(ADMIN_BLOCK_MINUTES);
         }
         throw AuthErrors.loginFailed();
     }
@@ -134,13 +141,18 @@ public class AuthService {
     }
 
     // FP-258 잠긴 계정 안내 — 관리자는 다른 관리자에게 풀어 달라는 문구(423 ADMIN_ACCOUNT_LOCKED), 회원은 비밀번호 찾기 안내(423 ACCOUNT_LOCKED).
+    // FP-297 관리자가 잠근 회원은 관리자에게 문의 안내(423 ACCOUNT_LOCKED_BY_ADMIN).
     private static ApiException lockedError(UserAccount account) {
-        return account.isAdmin() ? AuthErrors.adminAccountLocked() : AuthErrors.accountLocked();
+        return AuthErrors.lockedFor(account);
     }
 
     // FP-258 비밀번호 확인 없이 들어오는 로그인 성공(간편 로그인·연결) — 잠금 안에서 성공 처리하고, 그사이 잠겼으면 423(관리자는 ADMIN_ACCOUNT_LOCKED).
+    // FP-297 안내는 잠긴 뒤의 계정(다시 읽은 값)의 잠금 종류로 고른다. 다시 읽지 못하면(그사이 없어짐) 넘겨받은 계정으로 고른다.
     public AuthResponses.Login confirmLogin(UserAccount account) {
-        if (!loginAttempts.recordSuccess(account.getUserId())) throw lockedError(account);
+        if (!loginAttempts.recordSuccess(account.getUserId())) {
+            UserAccount current = userMapper.selectById(account.getUserId());
+            throw lockedError(current == null ? account : current);
+        }
         return loginResponse(account);
     }
 
@@ -280,8 +292,8 @@ public class AuthService {
     // 일치하는 계정이 없으면 404이고 트랜잭션이 되돌아가 토큰은 다시 쓸 수 있다. 탈퇴·관리자 계정은 찾지 않는다.
     @Transactional
     public AuthResponses.FoundId findId(AuthRequests.FindId request) {
-        // 이름 형식을 먼저 본다(틀리면 400 name 칸, 토큰은 쓰지 않음).
-        AuthErrors.requireValidName(request.name());
+        // 이름은 빈 값·최대 길이만 먼저 본다(틀리면 400 name 칸, 토큰은 쓰지 않음). FP-297 가입 형식은 보지 않고 저장된 이름과 같은지만 비교한다.
+        AuthErrors.requireFindName(request.name());
         String method = request.method() == null ? "" : request.method().strip();
         if (!FIND_ID_PHONE.equals(method) && !FIND_ID_EMAIL.equals(method)) throw AuthErrors.invalidField("method", "아이디를 찾을 방법을 골라 주세요.");
         // 토큰이 없으면 가입과 같은 오류로 막는다: 휴대폰은 400 INVALID_INPUT(phone 칸), 이메일은 400 EMAIL_VERIFICATION_REQUIRED.
@@ -309,17 +321,24 @@ public class AuthService {
     // AUTH-10 비밀번호 재설정 — 이메일 인증 토큰(재설정 목적, 확인 때 찾은 계정)을 한 번 쓰고 새 비밀번호로 바꾼다. 잠긴 계정은 풀린다.
     // FP-258 아이디·이메일에 이름(복호화 비교)까지 같은 계정만 통과한다. 하나라도 다르면 같은 404.
     // FP-80 관리자는 쓸 수 없다: 조회가 일반 회원만 찾으므로(selectUserByLoginIdAndEmailHmac) 관리자 아이디는 "없는 계정"과 같은 404가 된다.
+    // FP-297 관리자가 잠근 회원(잠금 종류 ADMIN)은 토큰을 쓰기 전에 423 ACCOUNT_LOCKED_BY_ADMIN(재설정으로 풀 수 없다). 10회 실패 잠금(AUTO_FAIL)은 풀린다.
+    //   확인 뒤 그사이 관리자가 잠가 SQL이 0행이면(updatePasswordAndUnlock이 ADMIN 잠금을 바꾸지 않음) 같은 423이고, 트랜잭션이 되돌아가 토큰도 그대로다.
     @Transactional
     public void resetPassword(AuthRequests.PasswordReset request) {
-        // 이름 형식(가입과 같은 규칙)을 먼저 본다.
-        AuthErrors.requireValidName(request.name());
+        // 이름은 빈 값·최대 길이만 먼저 본다(FP-297 가입 형식은 보지 않는다).
+        AuthErrors.requireFindName(request.name());
         String passwordError = AccountRules.newPasswordError(request.newPassword(), "비밀번호 규칙을 지켜 주세요.");
         if (passwordError != null) throw AuthErrors.invalidField("newPassword", passwordError);
         String email = AccountRules.normalizeEmail(request.email());
         UserAccount account = userMapper.selectUserByLoginIdAndEmailHmac(AccountRules.normalizeLoginId(request.loginId()), hmac.email(email));
         if (account == null || !AccountRules.nameMatches(request.name(), crypto.decrypt(account.getNameEnc()))) throw AuthErrors.accountNotFound();
+        if (account.isLockedByAdmin()) throw AuthErrors.accountLockedByAdmin();
         emailVerification.consume(request.emailVerificationToken(), EmailPurpose.RESET_PASSWORD, email, account.getUserId());
-        userMapper.updatePasswordAndUnlock(account.getUserId(), passwordEncoder.encode(request.newPassword()), LocalDateTime.now(clock));
+        int changed = userMapper.updatePasswordAndUnlock(account.getUserId(), passwordEncoder.encode(request.newPassword()), LocalDateTime.now(clock));
+        if (changed == 0) {
+            UserAccount current = userMapper.selectById(account.getUserId());
+            if (current != null && current.isLockedByAdmin()) throw AuthErrors.accountLockedByAdmin();
+        }
     }
 
     private static boolean isBlank(String value) {

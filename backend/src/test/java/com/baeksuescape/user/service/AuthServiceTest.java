@@ -234,43 +234,69 @@ class AuthServiceTest {
         verify(userMapper).updateLoginFailure(eq(7L), eq(10), eq(true), any());
     }
 
+    // FP-297 잠긴 계정은 비밀번호와 상관없이 423(횟수 안 셈). 10회 실패 잠금(AUTO_FAIL)은 비밀번호 찾기 안내(ACCOUNT_LOCKED).
     @Test
-    void 잠긴_계정은_비밀번호가_맞을_때만_423이고_틀리면_401() {
-        given(userMapper.selectByLoginId("locked")).willReturn(UserFixtures.account(8L, "locked", UserAccount.ROLE_USER, UserAccount.LOCKED));
+    void 잠긴_계정은_비밀번호가_틀려도_423_ACCOUNT_LOCKED() {
+        UserAccount locked = UserFixtures.account(8L, "locked", UserAccount.ROLE_USER, UserAccount.LOCKED);
+        locked.setLockTypeCode(UserAccount.LOCK_AUTO_FAIL);
+        given(userMapper.selectByLoginId("locked")).willReturn(locked);
         assertThat(codeOf(() -> service.login(new AuthRequests.Login("locked", PASSWORD)))).isEqualTo("423 ACCOUNT_LOCKED");
-        assertThat(codeOf(() -> service.login(new AuthRequests.Login("locked", "wrong1234")))).isEqualTo("401 LOGIN_FAILED");
+        assertThat(codeOf(() -> service.login(new AuthRequests.Login("locked", "wrong1234")))).isEqualTo("423 ACCOUNT_LOCKED");
         verify(userMapper, never()).updateLoginFailure(anyLong(), anyInt(), anyBoolean(), any());
         verify(userMapper, never()).updateLoginSuccess(anyLong(), any());
     }
 
-    // FP-258 관리자는 비밀번호 찾기로 잠금을 풀 수 없어, 잠긴 관리자가 맞는 비밀번호를 넣으면 다른 code·문구(423 ADMIN_ACCOUNT_LOCKED)다.
+    // FP-297 관리자가 잠근 회원(ADMIN)은 재설정으로 풀 수 없어 관리자에게 문의 안내(423 ACCOUNT_LOCKED_BY_ADMIN), 비밀번호와 상관없다.
     @Test
-    void 잠긴_관리자는_비밀번호가_맞으면_423_ADMIN_ACCOUNT_LOCKED이고_틀리면_401() {
+    void 관리자가_잠근_회원은_423_ACCOUNT_LOCKED_BY_ADMIN과_관리자_문의_안내() {
+        UserAccount locked = UserFixtures.account(8L, "locked", UserAccount.ROLE_USER, UserAccount.LOCKED);
+        locked.setLockTypeCode(UserAccount.LOCK_ADMIN);
+        given(userMapper.selectByLoginId("locked")).willReturn(locked);
+        for (String password : new String[] { PASSWORD, "wrong1234" }) {
+            assertThatThrownBy(() -> service.login(new AuthRequests.Login("locked", password)))
+                    .isInstanceOfSatisfying(ApiException.class, e -> {
+                        assertThat(e.getStatus().value()).isEqualTo(423);
+                        assertThat(e.getCode()).isEqualTo("ACCOUNT_LOCKED_BY_ADMIN");
+                        assertThat(e.getMessage()).isEqualTo("관리자가 잠근 계정입니다. 관리자에게 문의해 주세요.");
+                    });
+        }
+    }
+
+    // FP-258 관리자는 비밀번호 찾기로 잠금을 풀 수 없어 관리자 안내(423 ADMIN_ACCOUNT_LOCKED)다. FP-297 비밀번호가 틀려도 같다.
+    @Test
+    void 잠긴_관리자는_비밀번호와_상관없이_423_ADMIN_ACCOUNT_LOCKED() {
         given(userMapper.selectByLoginId("admin")).willReturn(UserFixtures.account(1L, "admin", UserAccount.ROLE_ADMIN, UserAccount.LOCKED));
-        assertThatThrownBy(() -> service.login(new AuthRequests.Login("admin", PASSWORD)))
-                .isInstanceOfSatisfying(ApiException.class, e -> {
-                    assertThat(e.getStatus().value()).isEqualTo(423);
-                    assertThat(e.getCode()).isEqualTo("ADMIN_ACCOUNT_LOCKED");
-                    assertThat(e.getMessage()).isEqualTo("잠긴 관리자 계정입니다. 다른 관리자에게 잠금 해제를 요청해 주세요.");
-                });
-        assertThat(codeOf(() -> service.login(new AuthRequests.Login("admin", "wrong1234")))).isEqualTo("401 LOGIN_FAILED");
+        for (String password : new String[] { PASSWORD, "wrong1234" }) {
+            assertThatThrownBy(() -> service.login(new AuthRequests.Login("admin", password)))
+                    .isInstanceOfSatisfying(ApiException.class, e -> {
+                        assertThat(e.getStatus().value()).isEqualTo(423);
+                        assertThat(e.getCode()).isEqualTo("ADMIN_ACCOUNT_LOCKED");
+                        assertThat(e.getMessage()).isEqualTo("잠긴 관리자 계정입니다. 다른 관리자에게 잠금 해제를 요청해 주세요.");
+                    });
+        }
         verify(adminAuth, never()).startLogin(any());
         verify(userMapper, never()).updateLoginFailure(anyLong(), anyInt(), anyBoolean(), any());
     }
 
-    // FP-258 관리자가 10회째 실패로 잠기는 순간에도 회원용(비밀번호 찾기) 안내가 아니라 관리자 안내다. 잠금 기록은 회원과 같다.
+    // FP-297 관리자는 10회째·11회째 실패에도 잠그지 않고 30분 제한(429 LOGIN_TEMPORARILY_BLOCKED "30분 뒤"), 로그도 30분 제한으로 남긴다.
     @Test
-    void 관리자가_10회째_실패로_잠기면_423_ADMIN_ACCOUNT_LOCKED() {
+    void 관리자는_10회째와_11회째_실패에도_잠기지_않고_429_30분() {
         UserAccount admin = UserFixtures.account(1L, "admin", UserAccount.ROLE_ADMIN, UserAccount.ACTIVE);
-        admin.setLoginFailCount(9);
         given(userMapper.selectByLoginId("admin")).willReturn(admin);
-        assertThatThrownBy(() -> service.login(new AuthRequests.Login("admin", "wrong1234")))
-                .isInstanceOfSatisfying(ApiException.class, e -> {
-                    assertThat(e.getStatus().value()).isEqualTo(423);
-                    assertThat(e.getCode()).isEqualTo("ADMIN_ACCOUNT_LOCKED");
-                });
-        verify(userMapper).updateLoginFailure(eq(1L), eq(10), eq(true), any());
-        verify(systemLogMapper).insertLog(eq("WARN"), eq("auth-service"), eq("로그인 10회 실패로 계정 자동 잠금 (ad***)"), eq(1L), any());
+        for (int before : new int[] { 9, 10 }) {
+            admin.setLoginFailCount(before);
+            admin.setLastLoginFailAt(java.time.LocalDateTime.now(CLOCK).minusMinutes(AuthService.ADMIN_BLOCK_MINUTES));
+            assertThatThrownBy(() -> service.login(new AuthRequests.Login("admin", "wrong1234")))
+                    .isInstanceOfSatisfying(ApiException.class, e -> {
+                        assertThat(e.getStatus().value()).isEqualTo(429);
+                        assertThat(e.getCode()).isEqualTo("LOGIN_TEMPORARILY_BLOCKED");
+                        assertThat(e.getMessage()).contains("30분");
+                    });
+            verify(userMapper).updateLoginFailure(eq(1L), eq(before + 1), eq(false), any());
+        }
+        verify(systemLogMapper).insertLog(eq("WARN"), eq("auth-service"), eq("관리자 로그인 10회 실패로 30분 제한 (ad***)"), eq(1L), any());
+        verify(systemLogMapper).insertLog(eq("WARN"), eq("auth-service"), eq("관리자 로그인 11회 실패로 30분 제한 (ad***)"), eq(1L), any());
+        verify(userMapper, never()).updateLoginFailure(anyLong(), anyInt(), eq(true), any());
         verify(adminAuth, never()).startLogin(any());
     }
 
@@ -678,10 +704,10 @@ class AuthServiceTest {
         verify(userMapper, never()).updatePasswordAndUnlock(anyLong(), anyString(), any());
     }
 
-    // FP-258 찾기 화면의 이름은 가입과 같은 규칙 — 형식이 틀리거나 없으면 400 name 칸이고, 계정을 찾거나 토큰을 쓰지 않는다.
+    // FP-297 찾기 화면의 이름은 가입 형식을 보지 않는다 — 빈 값·50자 초과만 400 name 칸이고, 계정을 찾거나 토큰을 쓰지 않는다.
     @Test
-    void 아이디_찾기와_재설정의_이름_형식이_틀리면_400_name_칸() {
-        for (String name : new String[] { "hong", "홍길동1", "홍 길동", "ㄱㄴ", "홍", "" }) {
+    void 아이디_찾기와_재설정의_이름이_비었거나_50자를_넘으면_400_name_칸() {
+        for (String name : new String[] { "", "   ", "가".repeat(AccountRules.NAME_MAX + 1) }) {
             assertThat(fieldOf(() -> service.findId(new AuthRequests.FindId(name, "010-1234-5678", "PHONE", null, "phone-token")))).as(name)
                     .isEqualTo("name");
             assertThat(fieldOf(() -> service.resetPassword(new AuthRequests.PasswordReset("employee", "employee@example.com", "token", "newpass99", name))))
@@ -693,6 +719,62 @@ class AuthServiceTest {
         verify(userMapper, never()).selectUsersByPhoneHmac(anyString());
         verify(userMapper, never()).selectUserByLoginIdAndEmailHmac(anyString(), anyString());
         verify(emailVerification, never()).consume(anyString(), any(), anyString(), anyLong());
+    }
+
+    // FP-297 숫자가 든 시연 회원 이름("합성회원000001")도 가입 형식 검사 없이 저장된 이름과 같으면 찾기·재설정이 된다. 형식이 맞지 않는 다른 이름은 404.
+    @Test
+    void 숫자가_든_이름도_저장된_이름과_같으면_찾기와_재설정이_된다() {
+        UserAccount seeded = UserFixtures.user(9L, "seed000001");
+        seeded.setNameEnc(CRYPTO.encrypt("합성회원000001"));
+        given(userMapper.selectUserByEmailHmac(HMAC.email("seed000001@example.com"))).willReturn(seeded);
+        AuthResponses.FoundId found = service.findId(new AuthRequests.FindId("합성회원000001", null, "EMAIL", "seed000001@example.com", "email-token"));
+        assertThat(found.loginId()).isEqualTo("seed000001");
+        assertThat(codeOf(() -> service.findId(new AuthRequests.FindId("hong 1", null, "EMAIL", "seed000001@example.com", "email-token"))))
+                .isEqualTo("404 ACCOUNT_NOT_FOUND");
+
+        given(userMapper.selectUserByLoginIdAndEmailHmac("seed000001", HMAC.email("seed000001@example.com"))).willReturn(seeded);
+        service.resetPassword(new AuthRequests.PasswordReset("seed000001", "seed000001@example.com", "token", "newpass99", "합성회원000001"));
+        verify(userMapper).updatePasswordAndUnlock(eq(9L), anyString(), any());
+    }
+
+    // FP-297 관리자가 잠근 회원(ADMIN)은 재설정을 거절한다(423 ACCOUNT_LOCKED_BY_ADMIN, 토큰을 쓰지 않고 비밀번호도 그대로).
+    @Test
+    void 관리자가_잠근_회원은_재설정이_423이고_토큰을_쓰지_않는다() {
+        UserAccount locked = UserFixtures.account(7L, "employee", UserAccount.ROLE_USER, UserAccount.LOCKED);
+        locked.setLockTypeCode(UserAccount.LOCK_ADMIN);
+        given(userMapper.selectUserByLoginIdAndEmailHmac("employee", HMAC.email("employee@example.com"))).willReturn(locked);
+        assertThatThrownBy(() -> service.resetPassword(new AuthRequests.PasswordReset("employee", "employee@example.com", "token", "newpass99", "홍길동")))
+                .isInstanceOfSatisfying(ApiException.class, e -> {
+                    assertThat(e.getStatus().value()).isEqualTo(423);
+                    assertThat(e.getCode()).isEqualTo("ACCOUNT_LOCKED_BY_ADMIN");
+                    assertThat(e.getMessage()).isEqualTo(AuthErrors.ACCOUNT_LOCKED_BY_ADMIN_MESSAGE);
+                });
+        verify(emailVerification, never()).consume(anyString(), any(), anyString(), anyLong());
+        verify(userMapper, never()).updatePasswordAndUnlock(anyLong(), anyString(), any());
+    }
+
+    // FP-297 10회 실패로 잠긴 회원(AUTO_FAIL)은 지금처럼 재설정하면 풀린다.
+    @Test
+    void 열_번_실패로_잠긴_회원은_재설정하면_풀린다() {
+        UserAccount locked = UserFixtures.account(7L, "employee", UserAccount.ROLE_USER, UserAccount.LOCKED);
+        locked.setLockTypeCode(UserAccount.LOCK_AUTO_FAIL);
+        given(userMapper.selectUserByLoginIdAndEmailHmac("employee", HMAC.email("employee@example.com"))).willReturn(locked);
+        given(userMapper.updatePasswordAndUnlock(eq(7L), anyString(), any())).willReturn(1);
+        service.resetPassword(new AuthRequests.PasswordReset("employee", "employee@example.com", "token", "newpass99", "홍길동"));
+        verify(emailVerification).consume("token", EmailPurpose.RESET_PASSWORD, "employee@example.com", 7L);
+        verify(userMapper).updatePasswordAndUnlock(eq(7L), anyString(), any());
+    }
+
+    // FP-297 확인한 뒤 그사이 관리자가 잠가 SQL이 0행이면(ADMIN 잠금은 SQL이 바꾸지 않음) 423으로 되돌린다.
+    @Test
+    void 재설정_중에_관리자가_잠그면_423() {
+        given(userMapper.selectUserByLoginIdAndEmailHmac("employee", HMAC.email("employee@example.com"))).willReturn(UserFixtures.user(7L, "employee"));
+        UserAccount lockedNow = UserFixtures.account(7L, "employee", UserAccount.ROLE_USER, UserAccount.LOCKED);
+        lockedNow.setLockTypeCode(UserAccount.LOCK_ADMIN);
+        given(userMapper.updatePasswordAndUnlock(eq(7L), anyString(), any())).willReturn(0);
+        given(userMapper.selectById(7L)).willReturn(lockedNow);
+        assertThat(codeOf(() -> service.resetPassword(new AuthRequests.PasswordReset("employee", "employee@example.com", "token", "newpass99", "홍길동"))))
+                .isEqualTo("423 ACCOUNT_LOCKED_BY_ADMIN");
     }
 
     // FP-258 아이디 찾기·재설정의 이메일과 재설정 아이디는 앞뒤 공백을 빼고 소문자로 바꿔 찾는다.

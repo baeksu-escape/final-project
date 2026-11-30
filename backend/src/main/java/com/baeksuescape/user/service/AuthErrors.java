@@ -6,6 +6,7 @@ import org.springframework.http.HttpStatus;
 
 import com.baeksuescape.global.exception.ApiException;
 import com.baeksuescape.global.exception.ErrorResponse.FieldErrorItem;
+import com.baeksuescape.user.dto.UserAccount;
 
 // FP-87 인증·회원 API가 함께 쓰는 오류. 문구와 code는 프론트 authConstants.js·socialLoginConfig.js·mock과 같다.
 public final class AuthErrors {
@@ -15,6 +16,8 @@ public final class AuthErrors {
     public static final String ACCOUNT_LOCKED_MESSAGE = "잠긴 계정입니다. 비밀번호 찾기에서 이메일 인증 후 비밀번호를 재설정하면 풀립니다.";
     // FP-258 N-01-3 관리자는 비밀번호 찾기(재설정)를 쓸 수 없어 다른 관리자에게 해제를 요청하게 한다.
     public static final String ADMIN_ACCOUNT_LOCKED_MESSAGE = "잠긴 관리자 계정입니다. 다른 관리자에게 잠금 해제를 요청해 주세요.";
+    // FP-297 관리자가 잠근 회원은 비밀번호 재설정으로 풀 수 없어 관리자에게 문의하게 한다(프론트 authConstants.js와 같은 문장).
+    public static final String ACCOUNT_LOCKED_BY_ADMIN_MESSAGE = "관리자가 잠근 계정입니다. 관리자에게 문의해 주세요.";
     public static final String NO_MATCH_MESSAGE = "입력한 정보와 일치하는 계정이 없습니다.";
     // 423 Locked. Spring HttpStatus에도 있지만 숫자를 그대로 두어 프론트 mock과 같은 값임을 보인다.
     public static final HttpStatus LOCKED = HttpStatus.valueOf(423);
@@ -33,6 +36,18 @@ public final class AuthErrors {
     // FP-258 잠긴 관리자 계정이 맞는 비밀번호로 로그인할 때(423). 일반 회원은 accountLocked().
     public static ApiException adminAccountLocked() {
         return new ApiException(LOCKED, "ADMIN_ACCOUNT_LOCKED", ADMIN_ACCOUNT_LOCKED_MESSAGE);
+    }
+
+    // FP-297 관리자가 잠근 회원(잠금 종류 ADMIN)의 로그인·비밀번호 재설정(423).
+    public static ApiException accountLockedByAdmin() {
+        return new ApiException(LOCKED, "ACCOUNT_LOCKED_BY_ADMIN", ACCOUNT_LOCKED_BY_ADMIN_MESSAGE);
+    }
+
+    // FP-297 잠긴 계정 안내를 잠금 종류에 맞춰 고른다 — 관리자 계정 → ADMIN_ACCOUNT_LOCKED, 관리자가 잠근 회원 → ACCOUNT_LOCKED_BY_ADMIN,
+    // 그 밖(10회 실패) → ACCOUNT_LOCKED(비밀번호 찾기 안내). 로그인·간편 로그인이 함께 쓴다.
+    public static ApiException lockedFor(UserAccount account) {
+        if (account.isAdmin()) return adminAccountLocked();
+        return account.isLockedByAdmin() ? accountLockedByAdmin() : accountLocked();
     }
 
     // FP-258 로그인 5회 실패 뒤 잠깐 막을 때(429). minutes는 남은 분(올림, 최소 1). IP 실패 집계(ClientRateLimiter)도 이 code를 실패로 센다.
@@ -61,9 +76,16 @@ public final class AuthErrors {
         return new ApiException(HttpStatus.BAD_REQUEST, "INVALID_INPUT", message, List.of(new FieldErrorItem(field, message)));
     }
 
-    // FP-258 아이디·비밀번호 찾기의 이름 형식 검사 — 가입과 같은 규칙(AccountRules.nameError)이고, 틀리면 400 INVALID_INPUT(name 칸).
+    // FP-258 이름 형식 검사 — 가입과 같은 규칙(AccountRules.nameError)이고, 틀리면 400 INVALID_INPUT(name 칸).
+    // FP-297 찾기·재설정은 requireFindName으로 바꿔 지금은 부르는 곳이 없다(이미 있는 이름이라 남겨 둔다).
     public static void requireValidName(String name) {
         String error = AccountRules.nameError(name);
+        if (error != null) throw invalidField("name", error);
+    }
+
+    // FP-297 아이디·비밀번호 찾기의 이름 검사 — 가입 형식은 보지 않고 빈 값·최대 길이만 본다(AccountRules.findNameError). 틀리면 400 INVALID_INPUT(name 칸).
+    public static void requireFindName(String name) {
+        String error = AccountRules.findNameError(name);
         if (error != null) throw invalidField("name", error);
     }
 

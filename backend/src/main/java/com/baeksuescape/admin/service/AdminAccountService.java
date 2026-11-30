@@ -94,6 +94,7 @@ public class AdminAccountService {
     }
 
     // ADM-06 잠금·해제. 잠글 때는 사유(1~300자)가 필요하다. 본인 계정·탈퇴 계정은 409. 응답은 바뀐 행(목록과 같은 모양).
+    // FP-297 관리자 계정을 잠그려 하면 409 CANNOT_LOCK_ADMIN. 잠금 종류는 ADMIN으로 남는다(비밀번호 재설정으로 풀리지 않는다).
     @Transactional
     public AdminDtos.UserRow lock(long adminId, long userId, AdminDtos.LockRequest request) {
         if (request == null || request.locked() == null) throw invalid("locked", "잠금 여부를 보내 주세요.");
@@ -105,6 +106,10 @@ public class AdminAccountService {
         AdminRows.UserData target = adminMapper.selectUser(userId);
         if (target == null) throw notFound();
         if (UserAccount.WITHDRAWN.equals(target.getAccountStatusCode())) throw withdrawn();
+        // FP-297 관리자 계정은 잠그지 못한다(풀 사람이 없어질 수 있다). 해제는 허용한다.
+        if (locking && UserAccount.ROLE_ADMIN.equals(target.getRoleCode())) {
+            throw new ApiException(HttpStatus.CONFLICT, "CANNOT_LOCK_ADMIN", "관리자 계정은 잠글 수 없습니다.");
+        }
 
         LocalDateTime now = LocalDateTime.now(clock);
         int changed = locking ? adminMapper.updateLocked(userId, reason, now) : adminMapper.updateUnlocked(userId, now);
@@ -210,7 +215,7 @@ public class AdminAccountService {
         return new AdminDtos.UserRow(data.getUserId(), data.getLoginId(), pii.maskedName(data.getUserId(), data.getNameEnc()), data.getRoleCode(),
                 data.getWorkerTypeCode(), data.getLatestAltScore(), data.getAccountStatusCode(),
                 data.getReportedPostCount() == null ? 0 : data.getReportedPostCount(), offset(data.getCreatedAt()), offset(data.getLastLoginAt()),
-                data.getNickname());
+                data.getNickname(), data.getLockTypeCode());
     }
 
     private OffsetDateTime offset(LocalDateTime time) {

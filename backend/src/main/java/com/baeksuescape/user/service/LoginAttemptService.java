@@ -19,15 +19,19 @@ public class LoginAttemptService {
     // 확인 결과. SUCCESS 말고는 모두 로그인 실패이고, 무엇을 알릴지는 AuthService가 정한다.
     public enum Outcome {
         SUCCESS,
-        REJECTED,      // 없는 계정·탈퇴·비밀번호 없는 계정, 잠긴 계정의 틀린 비밀번호 → 401(횟수 안 셈)
-        LOCKED,        // 잠긴 계정의 맞는 비밀번호 → 423
-        BLOCKED,       // 5분 제한 중(비밀번호와 상관없이) → 429(횟수 안 셈)
+        REJECTED,      // 없는 계정·탈퇴·비밀번호 없는 계정 → 401(횟수 안 셈)
+        LOCKED,        // FP-297 잠긴 계정(비밀번호를 확인하지 않음) → 423, 잠금 종류별 안내(횟수 안 셈)
+        BLOCKED,       // 5분 제한(관리자 10회 이상이면 30분 제한) 중, 비밀번호와 상관없이 → 429(횟수 안 셈)
         FAILED,        // 틀린 비밀번호, 횟수를 올림 → 401
         TEMP_BLOCKED,  // 이번이 5회째 → 429(5분 제한 시작)
-        AUTO_LOCKED    // 이번이 10회째 → 잠금, 423
+        AUTO_LOCKED,   // 회원의 이번이 10회째 → 잠금(AUTO_FAIL), 423
+        ADMIN_BLOCKED  // FP-297 관리자의 10회째와 그 뒤 실패 → 잠그지 않고 429(30분 제한 시작)
     }
 
-    // account: 찾은 계정(REJECTED면 없을 수 있음), failures: 이번에 저장한 실패 횟수, blockedMinutes: 5분 제한의 남은 분.
+    // FP-297 LOGIN_FAIL_COUNT는 NUMBER(2)라 99에서 멈춘다(잠기지 않는 관리자는 계속 셀 수 있다).
+    private static final int MAX_STORED_FAILURES = 99;
+
+    // account: 찾은 계정(REJECTED면 없을 수 있음), failures: 이번에 저장한 실패 횟수, blockedMinutes: 제한의 남은 분(또는 이번에 시작한 제한의 분).
     public record Attempt(Outcome outcome, UserAccount account, int failures, long blockedMinutes) {
     }
 
@@ -54,11 +58,9 @@ public class LoginAttemptService {
         userMapper.lockUser(account.getUserId());
         account = userMapper.selectByLoginId(normalizedLoginId);
         if (account == null || account.isWithdrawn() || account.getPasswordHash() == null) return new Attempt(Outcome.REJECTED, account, 0, 0);
-        // 잠긴 계정은 비밀번호가 맞을 때만 423이라 BCrypt를 먼저 본다.
-        if (account.isLocked()) {
-            return new Attempt(passwordEncoder.matches(password, account.getPasswordHash()) ? Outcome.LOCKED : Outcome.REJECTED, account, 0, 0);
-        }
-        // FP-258 5분 제한 중이면 BCrypt를 돌리지 않고 막는다(제한 중 몰린 요청이 잠금을 오래 쥐지 않게).
+        // FP-297 잠긴 계정은 비밀번호를 확인하지 않고 늘 423이다(맞을 때만 423이면 대입으로 정답을 알아낼 수 있었다).
+        if (account.isLocked()) return new Attempt(Outcome.LOCKED, account, account.getLoginFailCount(), 0);
+        // FP-258 제한(5분, 관리자 10회 이상은 30분) 중이면 BCrypt를 돌리지 않고 막는다(제한 중 몰린 요청이 잠금을 오래 쥐지 않게).
         LocalDateTime now = LocalDateTime.now(clock);
         long blockedMinutes = remainingBlockMinutes(account, now);
         if (blockedMinutes > 0) return new Attempt(Outcome.BLOCKED, account, account.getLoginFailCount(), blockedMinutes);
@@ -67,7 +69,12 @@ public class LoginAttemptService {
             return new Attempt(Outcome.SUCCESS, account, account.getLoginFailCount(), 0);
         }
 
-        int failures = account.getLoginFailCount() + 1;
+        int failures = Math.min(account.getLoginFailCount() + 1, MAX_STORED_FAILURES);
+        // FP-297 관리자는 10회째부터 잠그지 않고 틀릴 때마다 30분 제한(통합 관리자를 풀 사람이 없어지지 않게).
+        if (account.isAdmin() && failures >= AuthService.MAX_LOGIN_FAILURES) {
+            userMapper.updateLoginFailure(account.getUserId(), failures, false, now);
+            return new Attempt(Outcome.ADMIN_BLOCKED, account, failures, AuthService.ADMIN_BLOCK_MINUTES);
+        }
         boolean lock = failures >= AuthService.MAX_LOGIN_FAILURES;
         userMapper.updateLoginFailure(account.getUserId(), failures, lock, now);
         if (lock) return new Attempt(Outcome.AUTO_LOCKED, account, failures, 0);
@@ -86,10 +93,15 @@ public class LoginAttemptService {
         return true;
     }
 
-    // FP-258 5분 제한의 남은 분(올림). 실패가 정확히 5회이고 마지막 실패 시각(LAST_LOGIN_FAIL_AT)에서 5분이 안 지났을 때만 0보다 크다.
+    // FP-258 제한의 남은 분(올림). 마지막 실패 시각(LAST_LOGIN_FAIL_AT)부터 잰다. 실패가 정확히 5회면 5분,
+    // FP-297 관리자이고 실패가 10회 이상이면 30분. 그 밖이거나 시간이 지났으면 0.
     private static long remainingBlockMinutes(UserAccount account, LocalDateTime now) {
-        if (account.getLoginFailCount() != AuthService.TEMP_BLOCK_FAILURES || account.getLastLoginFailAt() == null) return 0;
-        long seconds = Duration.between(now, account.getLastLoginFailAt().plusMinutes(AuthService.TEMP_BLOCK_MINUTES)).getSeconds();
+        if (account.getLastLoginFailAt() == null) return 0;
+        int minutes;
+        if (account.isAdmin() && account.getLoginFailCount() >= AuthService.MAX_LOGIN_FAILURES) minutes = AuthService.ADMIN_BLOCK_MINUTES;
+        else if (account.getLoginFailCount() == AuthService.TEMP_BLOCK_FAILURES) minutes = AuthService.TEMP_BLOCK_MINUTES;
+        else return 0;
+        long seconds = Duration.between(now, account.getLastLoginFailAt().plusMinutes(minutes)).getSeconds();
         if (seconds <= 0) return 0;
         return (seconds + 59) / 60;
     }
