@@ -18,7 +18,9 @@ export async function getAssetDebtData(userId) {
   // N-15-2 평균 조회가 실패해도 저장된 자산·부채 정보는 화면에 표시한다.
   const workerPeer = benchmark.status === 'fulfilled' ? benchmark.value?.sameWorkerType : null
   const peer = { ...(workerPeer ?? { memberCount: null, annualIncomeAmount: null, totalAssetAmount: null, totalDebtAmount: null }),
-    agePeer: benchmark.status === 'fulfilled' ? benchmark.value?.sameAgeBand ?? null : null, peerFailed: benchmark.status === 'rejected' }
+    agePeer: benchmark.status === 'fulfilled' ? benchmark.value?.sameAgeBand ?? null : null, peerFailed: benchmark.status === 'rejected',
+    // 내 연령대 코드(20S·30S·40S·50_PLUS, 출생연도가 없으면 null) — 화면의 "30대 평균" 같은 이름에 쓴다
+    ageBandCode: benchmark.status === 'fulfilled' ? benchmark.value?.ageBandCode ?? null : null }
   return adaptAssetDebtData({ ...health.value, peer,
     assumptions: ['금액은 저장된 입력값 기준이며 실제 심사 결과가 아닙니다.'] })
 }
