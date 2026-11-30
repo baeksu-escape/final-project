@@ -15,7 +15,7 @@
 | 6개월 입력 집계(보존·참고용) | 회원이 입력하는 소득·지출·상환액 중 최근 6개월(2026-03~2026-08) 집계. 기존 값 보존·참고용 compatibility_only, 기본 학습 제외 | `generate/build_input_features_6m.py` | `docs/DATA_SPEC.md` |
 | 12개월 입력 집계(기본 학습) | 최근 완결 12개월의 소득·지출·상환 집계. 모델 표 role=feature, 독립 전처리 시연 포함. v3.6.0: 서비스 입력 규칙과 같은 정의의 9열(지출 = 평균 월 지출, 상환 = 기준월 상환액, 급여소득자 소득 = 기준월 × 12)을 같은 파일에 추가(평균 월 지출은 ROUND_HALF_UP). 기존 12개월 10열은 상세 파일에만 두고 모델 표에서 뺐다 | `generate/build_input_features_12m.py` | `docs/DATA_SPEC.md` |
 | 학습·검증·시험 분리(v3.6.0) | 고객 ID 단위 TRAIN/VALID/TEST 70/15/15, 직군 × 연체 라벨 층화, 집단마다 따로. v3.7.0: 이전 12,000명은 모두 TRAIN, 씬파일 분할은 유지 | `generate/build_data_split.py` | `docs/DATA_SPEC.md` |
-| 서비스 개발용 더미 | 가상 대출상품, 가입 회원(12개월 입력, v3.5.11), 외부 금융·통신·간편결제·공공보험·신용평가사·공과금 API 응답. **학습에 쓰지 않는다** | `generate/build_loan_products.py`, `build_members.py`, `build_external_api.py` | `docs/SERVICE_DUMMY_DATA.md` |
+| 서비스 개발용 더미 | 가상 대출상품, 가입 회원(12개월 입력, v3.5.11), 외부 금융·통신·간편결제·공공보험·신용평가사·공과금 API 응답. 11/30부터 v3.7.0 소득·지출 규칙 적용, 29세 이하 총자산 0.5배. **학습에 쓰지 않는다** | `generate/build_loan_products.py`, `build_members.py`, `build_external_api.py` | `docs/SERVICE_DUMMY_DATA.md` |
 | 가정 민감도·비금융 실험 | 가정을 바꿨을 때의 변화, 라벨 신호 확인, 비금융 효과 라벨의 AUC 상승 측정 | `experiments/` 5개 스크립트 | `docs/ASSUMPTION_SENSITIVITY.md`, `docs/NONFINANCIAL_EXPERIMENT.md`, `docs/NONFINANCIAL_LABEL.md` |
 
 필드 정의는 `docs/DATA_DICTIONARY.csv`가 기준이다. 출처와 가정은 `docs/SOURCES_AND_ASSUMPTIONS.md`, 변경 이력은 `docs/CHANGES.md`에 있다. 간편결제·사회보험 데이터는 설계안(`docs/NONFINANCIAL_CANDIDATES.md`)대로 v3.5.0에서 생성했고, 실제 규칙·근거·가정은 `docs/NONFINANCIAL_SOURCES.md`가 기준이다.
