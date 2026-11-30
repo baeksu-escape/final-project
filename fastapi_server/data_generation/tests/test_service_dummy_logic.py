@@ -87,6 +87,18 @@ class Members(unittest.TestCase):
         members, _, inputs, _ = self.build()
         self.assertIn('member seed must differ from training seed', s.check_members(members, inputs, AS_OF, 7, 7))
 
+    def test_young_asset_scale_applies_only_up_to_max_age(self):
+        """29세 이하만 배율을 곱해 원 단위로 반올림하고, 설정이 없으면 원천 값을 그대로 옮긴다."""
+        profiles = pd.DataFrame(dict(customer_id=['A', 'B', 'C'], age=[29, 30, 21], asset_total_krw=[1001, 1001, 0]))
+        ids = {'A': 'MEM000001', 'B': 'MEM000002', 'C': 'MEM000003'}
+        plain = s.make_v02_asset_snapshots(profiles, ids, '2026-08')
+        self.assertEqual(plain.total_asset_amt.tolist(), [1001, 1001, 0])
+        scaled = s.make_v02_asset_snapshots(profiles, ids, '2026-08', {'max_age': 29, 'value': 0.5})
+        self.assertEqual(scaled.total_asset_amt.tolist(), [501, 1001, 0])
+        self.assertEqual(str(scaled.total_asset_amt.dtype), 'int64')
+        with self.assertRaises(ValueError):
+            s.make_v02_asset_snapshots(profiles, ids, '2026-08', {'max_age': 29, 'value': 1.5})
+
     def test_remap_ledger_rewrites_embedded_ids(self):
         _, ids, _, _ = self.build()
         _, _, _, loans, _, _ = fixture()

@@ -26,4 +26,4 @@
 
 ## 출처
 
-`fastapi_server/data_generation`의 `generate.build_external_api` 출력(v3.6.1). 시드 매핑 규칙은 `docs/spec/sql/dummy_db/README.md`와 `tools/build_db.py`를 따른다.
+`fastapi_server/data_generation`의 `generate.build_external_api` 출력(v3.6.1 형식). 2026-11-30에 시연 회원의 v3.7.0 소득·지출 규칙 적용으로 간편결제·공공보험 응답 값이 바뀌었고 나머지 4개 파일은 그대로다. 시드 매핑 규칙은 `docs/spec/sql/dummy_db/README.md`와 `tools/build_db.py`를 따른다.
