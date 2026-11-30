@@ -36,4 +36,6 @@ public interface NotificationMapper {
     int deleteOwned(@Param("userId") long userId, @Param("notificationId") long notificationId);
     // FP-301·D-23 한 종류가 상한을 넘은 만큼 읽은 알림 우선, 오래된 순으로 지운다.
     int deleteExcessByType(@Param("userId") long userId, @Param("typeCode") String typeCode, @Param("excess") long excess);
+    // FP-301·D-23 수신자 회원 행을 잠가 같은 회원의 알림 생성을 직렬화한다. 행이 없으면 null이다.
+    Long lockRecipient(@Param("userId") long userId);
 }

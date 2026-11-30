@@ -75,4 +75,8 @@
                     ORDER BY CASE WHEN READ_AT IS NULL THEN 1 ELSE 0 END, NOTIFICATION_ID
                     FETCH FIRST #{excess} ROWS ONLY))
     </delete>
+    <!-- FP-301·D-23 같은 회원에게 가는 알림 생성을 한 번에 하나씩 처리하도록 수신자 회원 행을 잠근다. 잠금이 풀린 뒤의 조회가 먼저 커밋된 알림을 보게 한다. -->
+    <select id="lockRecipient" resultType="long">
+        SELECT USER_ID FROM APP_USER WHERE USER_ID = #{userId} FOR UPDATE
+    </select>
 </mapper>
