@@ -146,7 +146,7 @@ export default function AssetDebtPage() {
         <AssetDebtPeerComparison values={values} peer={baseline.peer} workerLabel={workerLabel} />
         <Card title="재무 요약 정보" className="ad-summary-section">
           <div className="ad-summary-grid">
-            {/* 항목마다 색 — 총자산 파랑, 연소득 초록, 총부채 빨강(data-field로 CSS가 고른다) */}
+            {/* 평균 대비 % 배지 색만 항목마다 다르다 — 총자산 파랑, 연소득 초록, 총부채 빨강(data-field로 CSS가 고른다) */}
             {summaryItems.map(({ key: itemKey, label, amount, pctText, avgLabel, avgValue, avgReason }) => (
               <div key={itemKey} className="ad-summary-card" data-field={itemKey}>
                 <div className="ad-summary-card__top">

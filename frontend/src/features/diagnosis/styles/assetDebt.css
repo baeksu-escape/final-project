@@ -101,19 +101,21 @@
   color: var(--mut);
 }
 
-/* 재무 요약 정보 — 총자산 파랑 · 연소득 초록 · 총부채 빨강. 각 카드: 이름+평균 대비 배지 → 금액 → 구분선 → "30대 평균" → 그 아래 평균 금액 */
+/* 재무 요약 정보 — 카드는 옅은 면(--panel2)·진한 금액(--fg) 그대로, 색은 오른쪽 위 평균 대비 % 배지에만.
+   배지 색: 총자산 파랑(--pri) · 연소득 초록(--mint, --ok-bg) · 총부채 빨강(--bad). 블랙 테마는 각 토큰의 블랙 값을 따른다.
+   카드: 이름+% 배지 → 금액 → 구분선 → "30대 평균" → 그 아래 평균 금액 */
 .ad-summary-section .card__body { gap: var(--sp-3); }
 .ad-summary-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-3); }
-.ad-summary-card { --tone: var(--pri); display: grid; align-content: start; gap: var(--sp-2); min-width: 0; padding: var(--sp-4);
-  border-radius: var(--r-sm); background: color-mix(in srgb, var(--tone) 7%, var(--panel)); border: 1px solid color-mix(in srgb, var(--tone) 22%, transparent); }
-.ad-summary-card[data-field='annualIncomeAmount'] { --tone: var(--mint); }
-.ad-summary-card[data-field='totalDebtAmount'] { --tone: var(--bad); }
+.ad-summary-card { display: grid; align-content: start; gap: var(--sp-2); min-width: 0; padding: var(--sp-4);
+  border-radius: var(--r-sm); background: var(--panel2); border: 1px solid var(--line); }
 .ad-summary-card__top { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
-.ad-summary-card__label { font-size: 13px; font-weight: 700; color: var(--tone); }
-.ad-summary-card__pct { padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--tone) 14%, var(--panel)); color: var(--tone);
+.ad-summary-card__label { font-size: 13px; font-weight: 600; color: var(--mut); }
+.ad-summary-card__pct { --tone: var(--pri); --tone-bg: color-mix(in srgb, var(--pri) 12%, var(--panel)); padding: 2px 8px; border-radius: 999px; background: var(--tone-bg); color: var(--tone);
   font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ad-summary-card[data-field='annualIncomeAmount'] .ad-summary-card__pct { --tone: var(--mint); --tone-bg: var(--ok-bg); }
+.ad-summary-card[data-field='totalDebtAmount'] .ad-summary-card__pct { --tone: var(--bad); --tone-bg: color-mix(in srgb, var(--bad) 12%, var(--panel)); }
 .ad-summary-card__value { font-size: 20px; font-weight: 800; letter-spacing: -0.02em; color: var(--fg); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.ad-summary-card__avg { display: grid; gap: 2px; padding-top: var(--sp-2); border-top: 1px solid color-mix(in srgb, var(--tone) 18%, transparent); }
+.ad-summary-card__avg { display: grid; gap: 2px; padding-top: var(--sp-2); border-top: 1px solid var(--line); }
 .ad-summary-card__avg-label { font-size: 12px; color: var(--mut2); }
 .ad-summary-card__avg-value { font-size: 14px; font-weight: 600; color: var(--fg2); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .ad-summary-card__avg-reason { font-size: 12px; line-height: 1.5; color: var(--mut); }
