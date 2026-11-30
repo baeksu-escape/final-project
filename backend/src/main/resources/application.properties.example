@@ -22,10 +22,14 @@ avenue.auth.email.mode=LOG
 avenue.auth.email.fixed-code=
 # SMTP일 때 보내는 사람 주소. 메일 서버 설정은 spring.mail.*를 환경변수(SPRING_MAIL_HOST, SPRING_MAIL_PORT, SPRING_MAIL_USERNAME, SPRING_MAIL_PASSWORD)로 넣는다.
 avenue.auth.email.from=
-# 소셜 로그인: DEV(개발용 가짜 제공자) | REAL(실제 OAuth, 아직 지원하지 않음)
+# 소셜 로그인: DEV(개발용 가짜 제공자) | REAL(실제 OAuth — 지금은 Google만, FP-291)
 avenue.auth.social.mode=DEV
-# 간편 로그인을 마친 뒤 돌려보낼 프론트 콜백 주소
+# 간편 로그인을 마친 뒤 돌려보낼 프론트 콜백 주소. REAL에서는 이 값이 Google의 redirect_uri이므로 Google Cloud 콘솔 「승인된 리디렉션 URI」에 같은 주소를 등록한다
 avenue.auth.social.callback-url=http://localhost:5173/oauth/callback
+# FP-291 Google OAuth 클라이언트 ID·시크릿 — 값은 이 파일에 쓰지 않고 환경변수로만 넣는다. 이 두 줄은 그대로 복사한다
+# 환경변수가 없으면 빈 값이 되어 서버는 그대로 켜지고, REAL에서 Google 버튼만 "쓸 수 없음" 안내로 돌아온다(DEV에서는 쓰지 않음)
+avenue.auth.social.google.client-id=${AVENUE_SOCIAL_GOOGLE_CLIENT_ID:}
+avenue.auth.social.google.client-secret=${AVENUE_SOCIAL_GOOGLE_CLIENT_SECRET:}
 # 다른 팀 경로를 인증 없이 임시로 열어 둔다(쉼표로 구분). 빼려면 인증 담당에게 말한다(backend/README.md).
 avenue.auth.temporary-open-paths=/api/finance/**,/api/diagnosis/**,/api/simulation/**
 
