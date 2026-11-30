@@ -3,7 +3,8 @@
 -- 왜: 시드에는 평가 행이 없어 비교 분석이 비어 있다. 점수는 모델(FastAPI)이 내야 하므로 한 사람이 로컬에서 일괄 산출하고,
 --     그 결과를 SQL로 뽑아 공용 DB·팀원 DB에 같은 평가 행을 넣는다(팀원은 일괄 산출을 돌리지 않아도 된다).
 --
--- 실행 전: ① update_seed_user_work_period.sql ② 로컬 일괄 산출(STS --local.score-batch=true, limit 9999)로 시드 회원 점수 저장
+-- 실행 전: ① update_seed_user_work_period.sql ② 11/30 전에 시드를 적재한 DB는 update_seed_user_input_v37.sql
+--         ③ 로컬 일괄 산출(STS --local.score-batch=true, limit 9999)로 시드 회원 점수 저장(이전 시드 값으로 낸 같은 모델 평가가 있으면 대상에서 빠진다)
 -- 실행: SQL Developer에서 이 파일을 열고 F5(스크립트 실행). 아래 SPOOL 경로에 적재 SQL이 만들어진다(폴더가 있어야 한다).
 -- 읽기만 한다(DB를 바꾸지 않는다). 대상: 시드 회원(DUMMY_YN='Y', ROLE_USER)의 ACTIVE 모델 SCORED 평가 중 회원별 최신 1건.
 -- 만들어진 파일은 저장소 docs/spec/sql/load_seed_assessment_<모델>.sql로 옮겨 PR로 올린다. 모델이 바뀌면 다시 뽑는다.
@@ -44,7 +45,7 @@ WITH model AS (
     SELECT 0 AS K1, 1 AS K2, 0 AS K3, '-- ====================================================================' AS TXT FROM DUAL
     UNION ALL SELECT 0, 2, 0, '-- RPT-05 비교 분석용 시드 회원 평가 적재 — 모델 ' || M.V || ' (export_seed_assessment.sql로 ' || TO_CHAR(SYSDATE, 'YYYY-MM-DD') || ' 생성)' FROM model M
     UNION ALL SELECT 0, 3, 0, '-- 시드 회원 ' || C.ROWS_CNT || '명 · 항목 ' || C.FACTS_CNT || '행. 같은 REQUEST_ID가 있거나 그 회원에게 이미 이 모델의 SCORED 평가가 있으면 건너뛴다(다시 실행해도 중복 없음).' FROM counts C
-    UNION ALL SELECT 0, 4, 0, '-- 실행 전: update_seed_user_work_period.sql, 같은 모델의 등록·전환 SQL. SQL Developer F5로 대상 스키마 소유자가 실행한다.' FROM DUAL
+    UNION ALL SELECT 0, 4, 0, '-- 실행 전: update_seed_user_work_period.sql, (11/30 전에 시드를 적재한 DB) update_seed_user_input_v37.sql, 같은 모델의 등록·전환 SQL. SQL Developer F5로 대상 스키마 소유자가 실행한다.' FROM DUAL
     UNION ALL SELECT 0, 5, 0, '-- 실행 시점: DB의 ACTIVE 모델이 ' || M.V || '일 때만 넣는다. 공용 DB는 전환 직후에 실행하며, 전환 일정이 정해지기 전에는 실행하지 않는다.' FROM model M
     UNION ALL SELECT 0, 6, 0, '-- 대상 확인: 아래 회원의 USER_ID와 LOGIN_ID가 모두 맞아야 넣는다. 하나라도 다르면 아무것도 넣지 않고 멈춘다.' FROM DUAL
     UNION ALL SELECT 0, 7, 0, '-- ====================================================================' FROM DUAL

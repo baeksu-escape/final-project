@@ -10,7 +10,7 @@
     "expense_cap_enabled": false,
     "expense_ratio_scale": 0.85,
     "expense_ratio_max": 0.9,
-    "basis": "assumption (v3.7.0, 정의서 C32): 소득 하한·지출 비율 조정은 통계값이 아니다. 서비스 시연 회원 생성에는 적용하지 않는다"
+    "basis": "assumption (v3.7.0, 정의서 C32): 소득 하한·지출 비율 조정은 통계값이 아니다. 2026-11-30부터 서비스 시연 회원 생성에도 적용한다"
   },
   "occupation_map": {
     "1": "wage",
