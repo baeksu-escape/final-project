@@ -4,7 +4,7 @@ import { canSeeMainMenu } from '../auth/accessRules.js'
 import { useAuth } from '../auth/useAuth.js'
 import ThemeToggle from '../components/ThemeToggle.jsx'
 import Toast from '../components/Toast.jsx'
-import { ADMIN_TABS, NAV_GROUPS, PATHS, findNavGroup } from '../config/navigation.js'
+import { ADMIN_NAV_GROUPS, NAV_GROUPS, PATHS, findAdminNavGroup, findNavGroup } from '../config/navigation.js'
 import { ROLE_LABELS, isAdmin } from '../config/roles.js'
 import MegaNav from './MegaNav.jsx'
 import { ADMIN_PATHS } from '../../features/admin/adminConstants.js'
@@ -14,16 +14,16 @@ import GlossaryHelperDialog from '../../features/ai/components/GlossaryHelperDia
 const NOTIFICATION_PENDING_MESSAGE = '알림 기능은 준비 중입니다.'
 
 // N-08-1 로그인 후 공통 위쪽 바 — 로고(메인 페이지로), 큰 분류 메뉴(마우스를 올리면 세부 메뉴 판), 계정 버튼, 분류 안 세부 기능 줄.
-// 사용자 메뉴는 점수가 나온 뒤에만 보이고(canSeeMainMenu), 관리자 메뉴 5개는 늘 보인다.
+// 사용자 메뉴는 점수가 나온 뒤에만 보이고(canSeeMainMenu), 관리자 메뉴(큰 분류 3개 안에 5개)는 늘 보인다.
 export default function AppHeader() {
   const { user, logout } = useAuth()
   const { pathname } = useLocation()
   const [toastMessage, setToastMessage] = useState('')
   const admin = isAdmin(user)
   const showMenu = canSeeMainMenu(user)
-  // 관리자는 분류 없이 메뉴 5개를 그대로 쓴다
-  const groups = admin ? ADMIN_TABS.map((tab) => ({ ...tab, items: [] })) : NAV_GROUPS
-  const currentGroup = admin ? null : findNavGroup(pathname)
+  // 관리자는 큰 분류 3개(분석·운영 관리·감사 로그), 사용자는 큰 분류 6개
+  const groups = admin ? ADMIN_NAV_GROUPS : NAV_GROUPS
+  const currentGroup = admin ? findAdminNavGroup(pathname) : findNavGroup(pathname)
   const subItems = currentGroup?.items.length > 1 ? currentGroup.items : []
 
   // 로그인 상태를 지운 뒤 메인(홍보) 첫 화면으로 보낸다(N-10). 라우터 이동 대신 페이지를 '/'로 새로 연다(11/17 확인).
@@ -31,7 +31,7 @@ export default function AppHeader() {
     await logout({ redirectTo: PATHS.HOME })
   }
 
-  const isActive = (group) => (admin ? pathname.startsWith(group.path) : currentGroup?.key === group.key)
+  const isActive = (group) => currentGroup?.key === group.key
 
   return (
     <>

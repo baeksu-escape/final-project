@@ -55,6 +55,25 @@ export const ADMIN_TABS = Object.freeze([
   { key: 'audit', label: '접근·감사 로그', path: PATHS.ADMIN_AUDIT, nId: 'N-28·N-35' },
 ])
 
+// 관리자 위쪽 메뉴 — ADMIN_TABS 5개를 큰 분류 3개로 묶는다. 분류 화면(허브)은 없어서 큰 분류를 누르면 첫 항목으로 간다.
+// 항목이 둘인 분류는 마우스를 올리면 세부 메뉴 판이 열리고, 그 분류 화면에 있으면 위쪽 바 아래에 세부 메뉴 줄이 보인다.
+const ADMIN_TAB_BY_KEY = Object.fromEntries(ADMIN_TABS.map((tab) => [tab.key, tab]))
+const adminGroup = (key, label, itemKeys) => {
+  const items = itemKeys.map((itemKey) => ADMIN_TAB_BY_KEY[itemKey])
+  return Object.freeze({ key, label, path: items[0].path, items: Object.freeze(items) })
+}
+export const ADMIN_NAV_GROUPS = Object.freeze([
+  // 이름 길이를 아래 메뉴와 비슷하게(4자) 맞춰 세부 메뉴 판이 분류 바로 아래에 붙어 보이게 한다
+  adminGroup('analysis', '모형·통계', ['model', 'stats']),
+  adminGroup('operation', '운영 관리', ['accounts', 'reports']),
+  adminGroup('audit', '감사 로그', ['audit']),
+])
+
+// 관리자 현재 경로가 속한 분류(항목 경로로 시작하면 그 분류)
+export function findAdminNavGroup(pathname) {
+  return ADMIN_NAV_GROUPS.find((group) => group.items.some((tab) => pathname === tab.path || pathname.startsWith(`${tab.path}/`)))
+}
+
 // UI 리뉴얼 — 사용자 메뉴를 큰 분류 6개로 묶는다. 분류 안 항목은 USER_TABS의 key를 가리키고, 설명은 허브·홈 화면 목록에 쓴다.
 const TAB_BY_KEY = Object.fromEntries(USER_TABS.map((tab) => [tab.key, tab]))
 const item = (key, description) => Object.freeze({ ...TAB_BY_KEY[key], description })
