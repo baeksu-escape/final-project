@@ -25,6 +25,7 @@
 
 ## 가입 회원 더미
 
+- 2026-11-30부터 회원에도 학습 데이터 v3.7.0의 소득·지출 생성 규칙(`extension_config.json`의 `input_rules`)을 적용한다. 총자산은 29세 이하만 0.5를 곱한다(`reference/service_dummy_anchors.json`의 `members.young_asset_scale`, 교육용 가정).
 - `members.csv`: 회원 ID(`MEM`+6자리), 예약 도메인 `example.com` 이메일, 닉네임, 나이, 출생연도, 직군, 가입일(2026-01-01~2026-09-18), 시연 시작 외부 조회 동의 상태 `external_data_consent`(가정 80%). 요청 시 동의 확인은 목 서버가 수행한다.
 - `member_monthly_inputs.csv`: 회원이 입력한 월별 소득·생활지출·상환액과 **입력일**. v3.5.11부터 **최근 완결 12개월(2025-09~2026-08)**을 입력한다(N-22 비수기 판별에 12개월 소득이 필요하다는 서비스 결정, `reference/service_dummy_anchors.json`의 `members.input_months`). v3.5.7~v3.5.10은 가입 장벽을 줄이려고 6개월(2026-03~2026-08)만 입력했다. 12개월을 다 입력하지 않은 회원은 서비스 대상이 아니라서 더미에 넣지 않았다. 입력일은 월말 1~10일 뒤이고, 가입 전 달은 가입일에 한꺼번에 입력한 것으로 둔다. 입력일 난수는 원천 12개월 전체에 대해 뽑으므로 2026-03~2026-08 행의 값과 입력일은 v3.5.7~v3.5.10과 같다. 학습 모델 표의 기본 입력 집계도 12개월(`members.model_feature_months`)이다(v3.5.13). 6개월은 보존·참고용(`members.model_feature_months_6m`, `compatibility_only`)이며 기본 학습에서 제외한다(`DATA_SPEC.md`). 소득은 월별 값으로만 있다.
 - 비밀번호는 넣지 않는다. 이메일·닉네임은 평문 더미이므로 서비스 DB에 넣을 때는 서비스의 암호화 정책을 적용한다.
@@ -105,7 +106,7 @@ DB 생성기는 `docs/spec/sql/dummy_db/tools/build_db.py`, 기준 DDL은 `docs/
 
 - v0.3.2의 `USER_LOAN.CONSENT_ID`는 불러온 대출이면 필수, 직접 입력이면 NULL이다. 통신비·공과금·간편결제·사회보험·신용 프로필에도 같은 출처·동의 ID 규칙이 있다. 동의는 최대 1년이며 만료·철회·탈퇴 시 해당 동의로 불러온 행을 삭제한다. 기존 시드는 새 DDL에 맞춰 사용자가 다시 생성한다. 이 변경은 학습 데이터 자체를 바꾸지 않는다.
 
-- `generate.build_members`는 기존 회원·12개월 입력·원장 값을 유지하고 **`members/member_asset_snapshots_v02.csv`**만 추가한다(`member_id`, `base_month`, `total_asset_amt`). 기존 합성 프로필의 자산 원 단위 값을 그대로 옮기며 새 난수를 소비하지 않는다.
+- `generate.build_members`는 기존 회원·12개월 입력·원장 값을 유지하고 **`members/member_asset_snapshots_v02.csv`**만 추가한다(`member_id`, `base_month`, `total_asset_amt`). 기존 합성 프로필의 자산 원 단위 값을 옮기며(29세 이하는 0.5배 후 원 단위 반올림, 11/30) 새 난수를 소비하지 않는다.
 - v0.2 소득 시드는 급여소득자 `SALARY` 1행, 자영업·프리랜서 `MONTHLY_INCOME` 12행이다. 기준월은 임시 **2026-08(TODO(D-16))**이며 지출·대출·자산은 한 세트다. 지출은 회원당 `FIXED` 1행 = 원천 12개월 평균 월 지출(원 단위 ROUND_HALF_UP). 평가 시드는 비운다.
 - 대출 종류·금리 방식은 원장 `members/ledgers/loans.csv`의 `loan_type_code`·`rate_type`에서 읽는다(기관 응답 `loanTypeCode`와 같은 원천 값). 두 필드가 없는 옛 원천은 `OTHER`·`UNKNOWN`으로 처리한다. 종류 매핑은 가정이며 대출 입력 항목은 미확정이다(TODO(D-27)).
 - 기관 데이터는 동의와 무관하게 전 회원 몫을 생성하고 응답은 전원 `status=OK`다. 동의는 목 서버가 요청 시 확인하며 `members.csv.external_data_consent`는 시연 시작 동의 상태다. v0.2 시드의 USER_CONSENT와 대안 데이터 IMPORTED 행은 이 시작 상태로 제한한다. DB 생성기는 종전 동의 제한 응답도 호환 입력으로 지원하며 응답 status를 동의로 해석하지 않는다.

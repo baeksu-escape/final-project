@@ -316,7 +316,8 @@ function handlePeerBenchmark({ token }) {
     totalAssetAmount: 76_000_000,
     totalDebtAmount: 37_000_000,
   }
-  return { workerTypeCode: user.jobType, ageBandCode: null, sameWorkerType, sameAgeBand }
+  // 실제 서버는 회원 출생연도로 정한다. mock은 연령대 평균(sameAgeBand)과 맞춰 30대로 둔다.
+  return { workerTypeCode: user.jobType, ageBandCode: '30S', sameWorkerType, sameAgeBand }
 }
 
 // FP-239 N-16 DIAG-03-1 자산·부채 저장값 mock — 실제 API처럼 로그인하지 않았으면 401, 응답 모양은 실제와 같다.

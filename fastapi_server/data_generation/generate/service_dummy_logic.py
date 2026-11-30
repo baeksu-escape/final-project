@@ -118,14 +118,21 @@ def remap_ledger(frame, ids, account_prefix_col='account_id'):
     return f.rename(columns={'customer_id': 'member_id'}).reset_index(drop=True)
 
 
-def make_v02_asset_snapshots(profiles, ids, base_month):
-    """N-05-4 v0.2용 회원 자산 스냅샷만 추가한다. 기존 회원·원장 출력과 난수 소비는 바꾸지 않는다."""
+def make_v02_asset_snapshots(profiles, ids, base_month, young_asset_scale=None):
+    """N-05-4 v0.2용 회원 자산 스냅샷만 추가한다. 기존 회원·원장 출력과 난수 소비는 바꾸지 않는다.
+    young_asset_scale({'max_age', 'value'})을 주면 그 나이 이하 회원의 총자산에만 배율을 곱해 원 단위로 반올림한다(교육용 가정)."""
     source = profiles[profiles.customer_id.isin(ids)]
     if source.customer_id.duplicated().any() or len(source) != len(ids):
         raise ValueError('v0.2 asset source must cover each member exactly once')
     values = source.asset_total_krw
     if values.isna().any() or (values < 0).any() or (values % 1 != 0).any():
         raise ValueError('v0.2 asset source requires nonnegative integer KRW')
+    if young_asset_scale is not None:
+        scale = young_asset_scale['value']
+        if not 0 < scale <= 1:
+            raise ValueError('young_asset_scale value must satisfy 0 < value <= 1')
+        young = source.age <= young_asset_scale['max_age']
+        values = values.where(~young, np.floor(values * scale + 0.5))
     return pd.DataFrame(dict(member_id=source.customer_id.map(ids).to_numpy(), base_month=base_month,
                              total_asset_amt=values.astype('int64').to_numpy()))
 
