@@ -229,7 +229,7 @@
 
 ## 4. Spring → FastAPI 내부 API
 
-- 주소: 1차 개발·시연은 **한 PC**에서 `http://localhost:8000` (Spring 설정 `avenue.prediction.base-url`, 비우면 이 값). 외부에는 열지 않는다. Docker 내부망 `http://fastapi:8000`은 2차 개발 후보(미확정).
+- 주소: 1차 개발·시연은 **한 PC**에서 `http://localhost:8000` (Spring 설정 `avenue.prediction.base-url`, 비우면 이 값). 외부에는 열지 않는다. 2차 개발에서 Docker로 켜면 Docker 내부망 `http://fastapi:8000`(`docker-compose.yml`이 넣어 준다, 11/30 팀 합의) 🆕 11/30
 - ⛔ 내부 인증 헤더 여부(O-8)
 - **모델 선택 (FP-141, PR #74)**
   - ML-03: Spring은 DB `MODEL_REGISTRY`의 **ACTIVE** 모델 버전을 `expectedModelVersion`으로 보낸다. **DB의 ACTIVE가 스위치**다.
@@ -567,7 +567,7 @@ C팀 SIM-02 `POST /api/members/me/credit-care-recalculate`가 부른다(11/19 �
 | Spring / FastAPI | Spring은 화면 요청을 받고 DB에 저장하는 서버(교무실), FastAPI는 점수만 계산하는 서버(선생님) |
 | localhost (한 PC) | 같은 컴퓨터 안에서만 통하는 주소. 1차·시연은 서버 셋을 한 PC에서 켜고 Spring이 `localhost:8000`으로 FastAPI를 부른다 |
 | 가상환경(venv) | 파이썬 라이브러리를 프로젝트 폴더 안에 따로 담는 상자. 다른 파이썬 프로그램과 버전이 섞이지 않는다 |
-| Docker 내부망 | 서버들을 각각 상자(컨테이너)에 넣었을 때 상자끼리만 통하는 길. **2차 개발 후보, 1차·시연에서는 쓰지 않는다** |
+| Docker 내부망 | 서버들을 각각 상자(컨테이너)에 넣었을 때 상자끼리만 통하는 길. 1차·시연에서는 쓰지 않았고, 2차 개발에서 쓴다(11/30 팀 합의) 🆕 11/30 |
 | 타임아웃 | 답을 기다리는 최대 시간. 넘으면 포기한다 |
 | `NOT_SCORABLE` | "점수를 낼 수 없음" 상태. 이유(동의 없음, 입력 부족 등)를 같이 기록한다 |
 | `CONSENT_REQUIRED` | 동의가 없어서 점수를 낼 수 없다는 이유 코드 |

@@ -18,9 +18,9 @@ Spring이 부르는 내부 API(ML-01~04)를 제공한다. **요청의 모델 버
 - 피처 39개: `docs/spec/feature_definition.md` 11장 = `docs/spec/sql/seed/avenue_seed_dim_feature_fs_draft.sql`
 - FastAPI는 DB를 읽거나 쓰지 않는다. 저장은 Spring(FP-142)이 한다.
 
-## 실행 (1차 개발·시연 기준: 한 PC + 파이썬 가상환경)
+## 실행 (한 PC + 파이썬 가상환경)
 
-1차 개발과 시연은 Docker 없이 FastAPI·Spring·React를 **한 PC**에서 켠다(11/16 결정). FastAPI는 파이썬 내장 가상환경(venv, Python 3.11)에 라이브러리를 따로 설치해서 PC의 다른 파이썬 프로그램과 버전이 섞이지 않게 한다.
+1차 개발과 시연은 Docker 없이 FastAPI·Spring·React를 **한 PC**에서 켠다(11/16 결정). 2차 개발부터는 Docker로 세 서버를 한 번에 켤 수도 있다(아래 「Docker」, 11/30 팀 합의) 🆕 11/30. FastAPI는 파이썬 내장 가상환경(venv, Python 3.11)에 라이브러리를 따로 설치해서 PC의 다른 파이썬 프로그램과 버전이 섞이지 않게 한다.
 
 ```
 cd fastapi_server
@@ -57,20 +57,20 @@ uvicorn main:app --port 8000
 | ML-03 | `POST /v1/assessments/score` | 기존·대안 점수, 등급, 부도 확률, SHAP(Mock 39개 / 실제 38개), 피처값 |
 | ML-04 | `POST /v1/assessments/simulate` | 바꾼 값으로 다시 계산(저장 안 함), 감점 요인 3개 |
 
-## Docker (2차 개발 후보 — 1차·시연에서는 사용하지 않음)
+## Docker (2차 개발, FP-286) 🆕 11/30
 
-11/16 결정: Docker는 2차 개발 때 고도화하면서 쓸지 정하는 후보이며 확정이 아니다. 1차 개발과 시연은 위 「실행」(가상환경)으로 한다. 아래 방법과 `Dockerfile`은 그때를 위해 남겨 둔 것이고, **빌드·실행은 확인하지 않았다**(팀 PC에 Docker 없음).
+11/16에는 "2차 개발 후보, 1차·시연 미사용"으로 정했고, 2차 개발 기간에 들어와 팀 합의로 개발에 쓰기로 했다(11/30). 위 「실행」(가상환경)도 그대로 쓸 수 있다.
 
-Docker Desktop이 켜져 있어야 한다. 저장소 맨 위(`final-project`)에서:
+- **켜는 방법은 저장소 맨 위 README 「Docker로 켜기」** — `docker compose`로 화면·Spring·FastAPI를 함께 켠다. FastAPI는 `http://localhost:18000/docs`.
+- **모델 파일은 이미지에 들어가지 않는다.** `fastapi_server/artifacts/`의 5개 파일을 컨테이너에 읽기 전용으로 연결한다. 모델을 바꿀 때는 파일만 바꾸고 `docker compose restart fastapi` → `/v1/health`의 `modelVersion`을 확인한다(아래 「알아 둘 것」의 전환 순서는 같다).
+- FastAPI 하나만 Docker로 켜려면 저장소 맨 위에서(PowerShell):
 
 ```
-docker build -t avenue-fastapi fastapi_server              # 처음 한 번, 코드가 바뀌면 다시
-docker run -d -p 8000:8000 --name fastapi avenue-fastapi    # 켜기 → http://localhost:8000/docs
-docker stop fastapi / docker start fastapi                  # 끄기 / 다시 켜기
+docker compose build fastapi
+docker run -d -p 127.0.0.1:8000:8000 -v "${PWD}/fastapi_server/artifacts:/app/artifacts:ro" --name fastapi avenue-fastapi
 ```
 
-- Spring은 기본값 `avenue.prediction.base-url`(비어 있으면 `http://localhost:8000`)로 이 서버를 부른다.
-- 8000번을 이미 쓰고 있으면(`uvicorn`으로 켠 서버 등) 그걸 끄거나 `-p 8001:8000`처럼 다른 번호를 쓰고 Spring 설정도 맞춘다.
+  `127.0.0.1:`을 빼면 같은 네트워크의 다른 PC에서도 접속된다(이 서버는 외부에 열지 않는다, B팀 명세서 4장). `-v`를 빼면 모델이 없는 서버가 켜진다(`modelLoaded: false`, 실제 모델 요청은 503). 8000번을 이미 쓰고 있으면(`uvicorn`으로 켠 서버 등) 그걸 끄거나 `-p 127.0.0.1:8001:8000`처럼 다른 번호를 쓰고 Spring 설정도 맞춘다.
 
 ## 테스트 방법
 
