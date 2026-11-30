@@ -2,7 +2,6 @@ package com.baeksuescape.notification.service;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
-import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.List;
 import java.util.Set;
@@ -20,6 +19,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.baeksuescape.global.exception.ApiException;
+import com.baeksuescape.notification.config.NotificationTaskRunner;
 import com.baeksuescape.notification.dto.NotificationCreatedEvent;
 import com.baeksuescape.notification.dto.NotificationItemResponse;
 import com.baeksuescape.notification.dto.NotificationListResponse;
@@ -36,12 +36,12 @@ public class NotificationService {
     private final NotificationMapper notificationMapper;
     private final ApplicationEventPublisher eventPublisher;
     private final TransactionTemplate notificationTransaction;
-    private final Executor notificationExecutor;
+    private final NotificationTaskRunner notificationExecutor;
     private final Clock clock;
 
     public NotificationService(NotificationMapper notificationMapper, ApplicationEventPublisher eventPublisher,
             @Qualifier("notificationTransaction") TransactionTemplate notificationTransaction,
-            @Qualifier("notificationExecutor") Executor notificationExecutor, Clock clock) {
+            @Qualifier("notificationTaskRunner") NotificationTaskRunner notificationExecutor, Clock clock) {
         this.notificationMapper = notificationMapper;
         this.eventPublisher = eventPublisher;
         this.notificationTransaction = notificationTransaction;

@@ -5,6 +5,7 @@ import static com.baeksuescape.community.service.CommunityCodes.ACTION_RESTORE;
 import static com.baeksuescape.community.service.CommunityCodes.ACTOR_ADMIN;
 import static com.baeksuescape.community.service.CommunityCodes.DELETED;
 import static com.baeksuescape.community.service.CommunityCodes.HIDDEN;
+import static com.baeksuescape.community.service.CommunityCodes.POST;
 import static com.baeksuescape.community.service.CommunityCodes.REASONS;
 import static com.baeksuescape.community.service.CommunityCodes.REPORT_DONE;
 import static com.baeksuescape.community.service.CommunityCodes.REPORT_IN_REVIEW;
@@ -132,9 +133,9 @@ public class AdminReportService {
         if (ownerGetsStateNotification) {
             reporterUserIds = reporterUserIds.stream().filter(reporterUserId -> !ownerUserId.equals(reporterUserId)).toList();
         }
-        // D-23 대상이 댓글이면(부모 글이 있으면) '댓글', 아니면 '글'로 안내한다. 삭제된 대상은 열 수 없어 라운지 목록으로 보낸다.
+        // D-23 대상이 댓글이면(부모 글이 있으면) '댓글', 아니면 '글'로 안내한다. 알림 링크는 신고자·작성자 모두 같은 규칙을 쓴다.
         String noun = target.parentPostId() == null ? "글" : "댓글";
-        String link = DELETED.equals(after) ? "/lounge" : "/lounge?post=" + postId;
+        String link = noticeLink(target, after, postId);
         // D-23 FP-301 닫히는 신고자 모두에게 처리 결과(삭제·반려)를 문구로 바로 알리고, 작성자 알림은 아래에서 별도로 보낸다.
         String reporterContent = RESULT_DELETE.equals(result)
                 ? "신고하신 " + noun + "이 운영 정책에 따라 삭제 처리됐어요."
@@ -175,6 +176,14 @@ public class AdminReportService {
     // 신고자는 가린 닉네임으로 보여 준다(N-34-2). 탈퇴 회원은 '탈퇴한 회원'
     private static String maskReporter(ReportRow row) {
         return "Y".equals(row.getReporterWithdrawn()) ? WITHDRAWN_NAME : PiiMasking.name(row.getReporterNickname());
+    }
+
+    // D-23 처리 결과 알림 링크. 삭제된 대상, 또는 부모 글이 없거나 보이지 않는 댓글은 열 수 없어 라운지 목록으로 보내고, 보이는 글이면 그 글을 연다.
+    private String noticeLink(ContentTarget target, String after, long postId) {
+        if (DELETED.equals(after)) return "/lounge";
+        if (target.parentPostId() == null) return "/lounge?post=" + postId;
+        ContentTarget parent = contentStatus.find(POST, postId);
+        return parent != null && VISIBLE.equals(parent.statusCode()) ? "/lounge?post=" + postId : "/lounge";
     }
 
     private void changeOrFail(String type, long id, String before, String after, String action, long adminUserId, long reportId,

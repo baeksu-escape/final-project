@@ -16,10 +16,15 @@ public interface NotificationMapper {
             @Param("typeCode") String typeCode, @Param("before") Long before, @Param("limit") int limit);
     // FP-300·D-23 안 읽은 목록(최신순)과 같은 시점의 전체 안 읽은 개수(unreadTotal)를 함께 조회한다.
     List<NotificationRow> selectUnreadWithTotal(@Param("userId") long userId, @Param("limit") int limit);
+    // FP-284·D-23 본인 안 읽은 알림 개수를 센다(헤더 개수 표시용).
     long countUnread(@Param("userId") long userId);
+    // FP-284·D-23 본인 알림 한 건을 조회한다. 다른 회원 알림이거나 없으면 null이다.
     NotificationRow selectOwned(@Param("userId") long userId, @Param("notificationId") long notificationId);
+    // FP-284·D-23 본인 알림 한 건을 현재 시각으로 읽음 처리한다. 이미 읽었거나 본인 알림이 아니면 0을 돌려준다.
     int markRead(@Param("userId") long userId, @Param("notificationId") long notificationId,
             @Param("now") LocalDateTime now);
+    // FP-284·D-23 본인 안 읽은 알림을 모두 읽음 처리하고 바뀐 건수를 돌려준다.
     int markAllRead(@Param("userId") long userId, @Param("now") LocalDateTime now);
+    // FP-284·D-23 새 알림 한 건을 저장하고, 생성된 알림 번호를 행 객체에 채운다.
     int insert(NotificationRow row);
 }

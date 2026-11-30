@@ -277,6 +277,23 @@ class BoardServiceTest {
         verify(notificationService, never()).notifyQuietly(anyLong(), anyString(), anyString(), anyString(), anyString());
     }
 
+    // N-06-3 글쓴이가 NULL인 글에 댓글을 달아도 댓글은 저장되고, 알림 대상이 없어 알림은 보내지 않는다.
+    @Test
+    @DisplayName("작성자가 NULL인 글에 댓글을 달아도 댓글은 저장되고 알림은 안 보낸다")
+    void 작성자가_NULL인_글에_댓글을_달아도_알림은_안_보낸다() {
+        PostRow orphan = post(1, OTHER, "VISIBLE");
+        orphan.setUserId(null);
+        given(boardMapper.selectPost(1L)).willReturn(orphan);
+        willAnswer(invocation -> {
+            ((CommentRow) invocation.getArgument(0)).setCommentId(23L);
+            return 1;
+        }).given(boardMapper).insertComment(any());
+
+        assertThat(service.addComment(ME, 1L, new BoardDtos.CommentWrite("좋은 글이에요")).commentId()).isEqualTo(23L);
+        verify(boardMapper).insertComment(any());
+        verify(notificationService, never()).notifyQuietly(anyLong(), anyString(), anyString(), anyString(), anyString());
+    }
+
     @Test
     @DisplayName("filter=mine은 내 글만 읽고 개수도 같은 조건으로 센다")
     void list_filterMine() {

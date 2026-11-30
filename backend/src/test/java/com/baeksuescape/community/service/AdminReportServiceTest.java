@@ -194,6 +194,66 @@ class AdminReportServiceTest {
         verify(reportMapper).closeOpenReport(13L, "DONE", "DELETE", ADMIN, null, NOW);
     }
 
+    // D-23 FP-301 부모 글이 숨겨진 댓글을 신고 처리하면 결과 알림 링크는 열 수 없는 글 대신 라운지 목록이다.
+    @Test
+    void 부모_글이_숨겨졌거나_삭제된_댓글_신고_처리_결과_링크는_목록이다() {
+        given(reportMapper.selectReport(5L)).willReturn(report(5, "COMMENT", 9, "ABUSE", "RECEIVED", "VISIBLE", NOW));
+        CommentRow comment = new CommentRow();
+        comment.setCommentId(9L);
+        comment.setPostId(1L);
+        comment.setUserId(OTHER);
+        comment.setStatusCode("VISIBLE");
+        given(boardMapper.selectComment(9L)).willReturn(comment);
+        given(reportMapper.selectPendingReports("COMMENT", 9L)).willReturn(List.of(new PendingReport(5L, 9L)));
+        given(boardMapper.selectPost(1L)).willReturn(post(1, OTHER, "HIDDEN_BY_REPORT"));
+        given(boardMapper.updateCommentStatus(9L, "VISIBLE", "VISIBLE", NOW)).willReturn(1);
+
+        service.process(ADMIN, 5L, new ReportDtos.ReportProcess("REJECT", null));
+
+        verify(notificationService).notifyQuietly(9L, "REPORT_RESULT", "신고 처리 결과가 있어요",
+                "신고하신 댓글은 운영 정책 위반이 아니라고 판단했어요.", "/lounge");
+    }
+
+    // D-23 FP-301 부모 글이 삭제된 댓글 신고도 열 수 없는 글 대신 라운지 목록으로 보낸다.
+    @Test
+    void 부모_글이_삭제된_댓글_신고_처리_결과_링크는_목록이다() {
+        given(reportMapper.selectReport(5L)).willReturn(report(5, "COMMENT", 9, "ABUSE", "RECEIVED", "VISIBLE", NOW));
+        CommentRow comment = new CommentRow();
+        comment.setCommentId(9L);
+        comment.setPostId(1L);
+        comment.setUserId(OTHER);
+        comment.setStatusCode("VISIBLE");
+        given(boardMapper.selectComment(9L)).willReturn(comment);
+        given(reportMapper.selectPendingReports("COMMENT", 9L)).willReturn(List.of(new PendingReport(5L, 9L)));
+        given(boardMapper.selectPost(1L)).willReturn(post(1, OTHER, "DELETED"));
+        given(boardMapper.updateCommentStatus(9L, "VISIBLE", "VISIBLE", NOW)).willReturn(1);
+
+        service.process(ADMIN, 5L, new ReportDtos.ReportProcess("REJECT", null));
+
+        verify(notificationService).notifyQuietly(9L, "REPORT_RESULT", "신고 처리 결과가 있어요",
+                "신고하신 댓글은 운영 정책 위반이 아니라고 판단했어요.", "/lounge");
+    }
+
+    // D-23 FP-301 부모 글이 보이는 댓글 신고 처리 결과 링크는 기존처럼 그 글을 연다.
+    @Test
+    void 부모_글이_보이면_댓글_신고_처리_결과_링크는_글이다() {
+        given(reportMapper.selectReport(5L)).willReturn(report(5, "COMMENT", 9, "ABUSE", "RECEIVED", "HIDDEN_BY_REPORT", NOW));
+        CommentRow comment = new CommentRow();
+        comment.setCommentId(9L);
+        comment.setPostId(1L);
+        comment.setUserId(OTHER);
+        comment.setStatusCode("HIDDEN_BY_REPORT");
+        given(boardMapper.selectComment(9L)).willReturn(comment);
+        given(reportMapper.selectPendingReports("COMMENT", 9L)).willReturn(List.of(new PendingReport(5L, 9L)));
+        given(boardMapper.selectPost(1L)).willReturn(post(1, OTHER, "VISIBLE"));
+        given(boardMapper.updateCommentStatus(9L, "HIDDEN_BY_REPORT", "VISIBLE", NOW)).willReturn(1);
+
+        service.process(ADMIN, 5L, new ReportDtos.ReportProcess("REJECT", null));
+
+        verify(notificationService).notifyQuietly(9L, "REPORT_RESULT", "신고 처리 결과가 있어요",
+                "신고하신 댓글은 운영 정책 위반이 아니라고 판단했어요.", "/lounge?post=1");
+    }
+
     // FP-224: 숨김 유지가 빠져서, 아직 보이는 댓글을 관리자가 내리려면 삭제한다. 댓글은 기록 표가 없어 상태만 바뀐다.
     @Test
     void 아직_보이는_댓글도_삭제하면_지우고_처리_완료로_닫는다() {

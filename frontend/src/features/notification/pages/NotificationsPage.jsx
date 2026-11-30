@@ -29,6 +29,9 @@ const dateTime = (value) => {
 }
 
 // D-23 알림 기록은 종류별 목록과 before 커서를 이 페이지 안에서 관리한다.
+// D-23 알림에서 열 때 상세를 다시 읽도록 이동 시각을 돌려준다(클릭할 때만 호출한다).
+const navigationStamp = () => Date.now()
+
 export default function NotificationsPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const navigate = useNavigate()
@@ -132,7 +135,8 @@ export default function NotificationsPage() {
       }
       if (scope !== view.current) return
       setActionError('')
-      if (item?.linkUrl) navigate(item.linkUrl)
+      // D-23 같은 주소의 새 댓글 알림도 다시 불러오도록 이동 시각을 state로 실어 보낸다.
+      if (item?.linkUrl) navigate(item.linkUrl, { state: { notificationRefresh: navigationStamp() } })
     } catch {
       if (scope === view.current) setActionError('읽음 처리에 실패했어요.')
     } finally { actions.current.delete(id) }
@@ -183,8 +187,14 @@ export default function NotificationsPage() {
       <nav className="sub-tab-menu" aria-label="알림 종류">
         <ul className="sub-tab-menu__list">
           {TABS.map((tab) => <li key={tab.code} className="sub-tab-menu__item">
+            {/* D-23 왼쪽 버튼 단독 클릭만 화면 안에서 바꾸고, 보조 키나 다른 버튼 클릭은 브라우저 기본 동작(새 탭)에 맡긴다. */}
             <Link className="sub-tab-menu__link" aria-current={type === tab.code ? 'page' : undefined}
-              to={tab.code === 'ALL' ? PATHS.NOTIFICATIONS : `${PATHS.NOTIFICATIONS}?type=${tab.code}`} onClick={(event) => { event.preventDefault(); selectTab(tab.code) }}>
+              to={tab.code === 'ALL' ? PATHS.NOTIFICATIONS : `${PATHS.NOTIFICATIONS}?type=${tab.code}`}
+              onClick={(event) => {
+                if (event.button !== 0 || event.ctrlKey || event.shiftKey || event.metaKey || event.altKey) return
+                event.preventDefault()
+                selectTab(tab.code)
+              }}>
               {tab.label}
             </Link>
           </li>)}

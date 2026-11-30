@@ -16,7 +16,6 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
-import java.util.concurrent.Executor;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -39,6 +38,7 @@ import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 
 import com.baeksuescape.global.exception.ApiException;
 import com.baeksuescape.notification.config.NotificationExecutionConfig;
+import com.baeksuescape.notification.config.NotificationTaskRunner;
 import com.baeksuescape.notification.dto.NotificationCreatedEvent;
 import com.baeksuescape.notification.dto.NotificationRow;
 import com.baeksuescape.notification.mapper.NotificationMapper;
@@ -50,7 +50,7 @@ class NotificationServiceTest {
     private NotificationMapper mapper;
     private ApplicationEventPublisher eventPublisher;
     private NotificationService service;
-    private Executor executor;
+    private NotificationTaskRunner executor;
     private TransactionTemplate transactionTemplate;
     private Clock clock;
 
@@ -143,7 +143,7 @@ class NotificationServiceTest {
             return null;
         }).when(blockedTransaction).execute(any(TransactionCallback.class));
         NotificationService asyncService = new NotificationService(mapper, eventPublisher, blockedTransaction,
-                smallExecutor, clock);
+                new NotificationTaskRunner(smallExecutor), clock);
         ExecutorService callers = Executors.newFixedThreadPool(50);
 
         try {
@@ -173,7 +173,7 @@ class NotificationServiceTest {
     void setUp() {
         mapper = mock(NotificationMapper.class);
         eventPublisher = mock(ApplicationEventPublisher.class);
-        executor = mock(Executor.class);
+        executor = mock(NotificationTaskRunner.class);
         clock = Clock.fixed(Instant.parse("2026-11-27T10:00:00Z"), ZoneOffset.UTC);
         transactionTemplate = mock(TransactionTemplate.class);
         doAnswer(invocation -> {

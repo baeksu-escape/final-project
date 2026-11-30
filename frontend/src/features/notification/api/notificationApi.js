@@ -2,6 +2,7 @@ import { apiGet, apiPatch } from '../../../common/api/client.js'
 import { USE_MOCK } from '../../../common/config/env.js'
 import { registerNotificationReadMock } from '../mocks/notificationMockHandlers.js'
 
+// D-23 알림 API 경로 모음이다. 목록(NOTI-01), 읽음(NOTI-02), 모두 읽음(NOTI-03) 경로를 한곳에 둔다(정의서 2-9-1 기준).
 export const NOTIFICATION_API = Object.freeze({
   LIST: '/api/members/me/notifications',
   READ_ALL: '/api/members/me/notifications/read-all',
@@ -24,4 +25,5 @@ export const markNotificationRead = (id) => {
   if (USE_MOCK) registerNotificationReadMock(id)
   return apiPatch(NOTIFICATION_API.read(id))
 }
+// D-23 안 읽은 알림을 모두 읽음 처리한다(NOTI-03).
 export const markAllNotificationsRead = () => apiPatch(NOTIFICATION_API.READ_ALL)
