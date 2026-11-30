@@ -64,7 +64,8 @@ public class LoungeSearchIndexer {
         }
     }
 
-    // 서버가 다 켜진 뒤 전체 다시 만들기. 공통 색인 준비(SearchIndexInitializer)보다 뒤에 돈다.
+    // 서버가 다 켜진 뒤 전체 다시 만들기. 공통 색인 준비(SearchIndexInitializer)와의 순서는 정해져 있지 않지만(둘 다 순서 없음과 같은 값),
+    // rebuild()가 색인을 지우고 정의 파일로 직접 다시 만들어서 어느 쪽이 먼저 돌아도 결과가 같다.
     @EventListener(ApplicationReadyEvent.class)
     @Order(Ordered.LOWEST_PRECEDENCE)
     public void onReady() {

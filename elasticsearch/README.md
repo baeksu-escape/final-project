@@ -10,7 +10,7 @@
 - **버전 8.10.4** — Spring Boot 3.2.5가 관리하는 클라이언트 버전과 같다(`docs/ai/decisions.md` D-07).
 - **띄우지 않아도 된다.** 백엔드 설정 `avenue.search.enabled`는 기본 `false`이고, 꺼져 있으면 라운지 검색은 지금처럼 Oracle로 동작한다. 검색 기능을 맡거나 시연하는 PC만 띄운다.
 - 개발·시연용이라 **보안(비밀번호·HTTPS)을 끄고** 이 PC(`127.0.0.1`)에만 연다. 실제 서비스처럼 외부에 열지 않는다.
-- 메모리를 1GB 쓴다. 부족하면 아래 방법 ①의 `-Heap 512m`.
+- 메모리는 zip(방법 ①)이 자바 힙 기본 1GB(부족하면 `-Heap 512m`), Docker(방법 ②)는 힙 512MB이고 컨테이너 전체로는 약 1.1GB를 쓴다(11/30 측정).
 
 ## 1. 띄우기
 
@@ -27,21 +27,27 @@
    ```
    - 스크립트 실행이 막혀 있으면 그 창에서만 `Set-ExecutionPolicy -Scope Process Bypass` 후 다시 실행한다.
 
-### 방법 ② Docker
+### 방법 ② Docker (팀 compose, 🆕 11/30)
+검색 서버는 저장소 맨 위 `docker-compose.yml`(FP-286)에 `elasticsearch` 서비스로 들어 있다. 이 폴더의 `Dockerfile`로 이미지를 만든다(8.10.4 + nori, 자바 힙 512MB).
 - Docker Desktop(Windows는 AMD64, WSL 2)을 설치하고 켠다. "Virtual Machine Platform" 오류가 나면 관리자 PowerShell에서 `wsl --install` → 재부팅 → 다시 설치.
 - **설치 전에 열려 있던 터미널·VS Code는 다시 연다.** 그대로 쓰면 `docker-credential-desktop ... not found in %PATH%` 오류가 난다.
 
+저장소 맨 위에서:
 ```
-cd elasticsearch
-docker compose up -d        # 처음에는 이미지를 만들며 nori를 설치한다
-docker compose down         # 끄기 (색인은 avenue-es-data 볼륨에 남는다)
+docker compose up -d --build            # 전체(화면·backend·FastAPI·검색 서버). 검색은 Elasticsearch로 켜진다
+docker compose up -d elasticsearch      # 검색 서버만 (backend는 STS로 켤 때)
+docker compose stop elasticsearch       # 검색 서버만 끄기
 ```
+- Docker로 켠 검색 서버 주소는 **`http://localhost:19200`**이다(zip으로 켠 9200과 겹치지 않게). STS backend가 이 서버를 쓰려면 `application.properties`에 `avenue.search.url=http://localhost:19200`.
+- 전체를 Docker로 켜면 backend는 검색 서버가 준비된 뒤 켜지고, 검색 설정을 compose가 넘긴다(`AVENUE_SEARCH_ENABLED` 기본 true, 주소 `http://elasticsearch:9200`). 끄려면 맨 위 `.env`에 `AVENUE_SEARCH_ENABLED=false`.
+- 색인은 `es-data` 볼륨에 남지만, 지워도 backend가 켜질 때 DB 기준으로 다시 만든다.
 
 ## 2. 확인
 ```
 curl http://localhost:9200                 # "number" : "8.10.4"
 curl http://localhost:9200/_cat/plugins    # analysis-nori
 ```
+Docker로 켰으면 9200 대신 19200이다(이 장의 다른 `curl`도 같다).
 PowerShell에서는 `curl.exe`로 쓴다.
 
 ## 3. 백엔드와 연결
