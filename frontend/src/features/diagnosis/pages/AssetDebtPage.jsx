@@ -18,12 +18,14 @@ const FIELDS = [
 ]
 const PREVIEW_DELAY_MS = 300
 
+// N-15-3 재무 요약 — 내 금액이 평균보다 몇 % 많고 적은지((내 금액 − 평균) ÷ 평균 × 100). 금액이 없거나 평균이 0 이하면 null(배지 안 보임).
 function calcDiffPct(mine, average) {
   if (!Number.isSafeInteger(mine) || mine < 0) return null
   if (typeof average !== 'number' || !Number.isFinite(average) || average <= 0) return null
   return ((mine - average) / average) * 100
 }
 
+// 평균 대비 % 배지 글자 — 부호를 붙이고 소수 1자리. 0.05% 미만 차이는 0.0%.
 function formatPctSmall(diffPct) {
   if (diffPct == null) return '—'
   if (Math.abs(diffPct) < 0.05) return '0.0%'
@@ -123,28 +125,28 @@ export default function AssetDebtPage() {
     <div className="ad-top-grid">
       {/* 왼쪽: 내 재무 상태 → 보유 대출 */}
       <div className="ad-side">
-      <Card title="내 재무 상태" className="ad-inputs">
-        <div className="ad-fields">{FIELDS.map(({ key: field, label }) => <MoneyInput key={field} label={label} value={values[field]} error={errors[field]}
-          onChange={(value) => setDraft({ key, values: { ...values, [field]: value } })} />)}</div>
-        {FIELDS.some(({ key: field }) => values[field] == null) && <p className="ad-hint" role="status">미입력: {FIELDS.filter(({ key: field }) => values[field] == null).map(({ label }) => label).join(' · ')}. 관련 값은 0원으로 대체하지 않고 계산 불가로 표시합니다.</p>}
-        {/* 순자산·연 상환액은 입력 아래 옅은 면에 두 칸으로 보여 준다. 계산 중 표시는 같은 자리에서 바뀌어 화면이 흔들리지 않는다. */}
-        <div className="ad-summary-values">
-          <dl>
-            <div><dt>순자산</dt><dd className="num">{formatAmount(result?.totalNetAssetAmount)}</dd></div>
-            <div><dt>연 상환액</dt><dd className="num">{formatAmount(result?.annualPaymentAmount)}</dd></div>
-          </dl>
-          <p className="ad-calc-status" role="status">{calculating ? '계산하는 중' : ''}</p>
-        </div>
-        {invalid && <Notice type="warn">금액 형식을 확인해 주세요. 잘못된 입력으로 계산하지 않습니다.</Notice>}{calculationError && <Notice type="warn">{calculationError}</Notice>}
-        <Button onClick={() => setDraft({ key: null, values: null })}>내 현재 값으로 되돌리기</Button>
-        <Notice>상환액 변화는 시연 가정입니다. 실제 신용평가·대출 심사 결과가 아닙니다.</Notice>
-        {Array.isArray(result?.assumptions) && result.assumptions.length > 0 && (
-          <ul className="ad-hint ad-assumptions">
-            {result.assumptions.map((assumption, index) => <li key={index}>{assumption}</li>)}
-          </ul>
-        )}
-      </Card>
-      <AssetDebtLoans loans={baseline.loans} />
+        <Card title="내 재무 상태" className="ad-inputs">
+          <div className="ad-fields">{FIELDS.map(({ key: field, label }) => <MoneyInput key={field} label={label} value={values[field]} error={errors[field]}
+            onChange={(value) => setDraft({ key, values: { ...values, [field]: value } })} />)}</div>
+          {FIELDS.some(({ key: field }) => values[field] == null) && <p className="ad-hint" role="status">미입력: {FIELDS.filter(({ key: field }) => values[field] == null).map(({ label }) => label).join(' · ')}. 관련 값은 0원으로 대체하지 않고 계산 불가로 표시합니다.</p>}
+          {/* 순자산·연 상환액은 입력 아래 옅은 면에 두 칸으로 보여 준다. 계산 중 표시는 같은 자리에서 바뀌어 화면이 흔들리지 않는다. */}
+          <div className="ad-summary-values">
+            <dl>
+              <div><dt>순자산</dt><dd className="num">{formatAmount(result?.totalNetAssetAmount)}</dd></div>
+              <div><dt>연 상환액</dt><dd className="num">{formatAmount(result?.annualPaymentAmount)}</dd></div>
+            </dl>
+            <p className="ad-calc-status" role="status">{calculating ? '계산하는 중' : ''}</p>
+          </div>
+          {invalid && <Notice type="warn">금액 형식을 확인해 주세요. 잘못된 입력으로 계산하지 않습니다.</Notice>}{calculationError && <Notice type="warn">{calculationError}</Notice>}
+          <Button onClick={() => setDraft({ key: null, values: null })}>내 현재 값으로 되돌리기</Button>
+          <Notice>상환액 변화는 시연 가정입니다. 실제 신용평가·대출 심사 결과가 아닙니다.</Notice>
+          {Array.isArray(result?.assumptions) && result.assumptions.length > 0 && (
+            <ul className="ad-hint ad-assumptions">
+              {result.assumptions.map((assumption, index) => <li key={index}>{assumption}</li>)}
+            </ul>
+          )}
+        </Card>
+        <AssetDebtLoans loans={baseline.loans} />
       </div>
       {/* 오른쪽: 종합 상태 → 게이지 3장 → 평균 비교 → 재무 요약 정보 */}
       <div className="ad-main">
@@ -173,25 +175,25 @@ export default function AssetDebtPage() {
       </div>
     </div>
     {/* 맨 아래 전체 폭: 상태 배너 → 화면 안내. 배너 배경·배지 색은 종합 단계(ad-risk--*)를 따른다 — 안전 초록, 주의 주황, 위험 빨강, 계산 불가 회색 */}
-        <section className={`ad-green-banner ad-risk--${overall}`} aria-label="재무 상태 안내">
-          <div className="ad-green-banner__content">
-            <span className="ad-green-banner__badge">재무 상태 가이드</span>
-            <h2 className="ad-green-banner__title">{banner.title}</h2>
-            <p className="ad-green-banner__desc">{banner.desc}</p>
-          </div>
-          <Link className="ad-green-banner__action" to={PATHS.SCENARIO}>
-            시나리오 보기 &gt;
-          </Link>
-        </section>
-        {/* 화면 안내(고정 문구) — 이 화면에서 할 수 있는 것을 정리한다. 사용자 데이터와 상관없다. */}
-        <section className="ad-blue-banner" aria-labelledby="ad-blue-banner-title">
-          <h2 id="ad-blue-banner-title" className="ad-blue-banner__title">자산·부채 건전성에서 이런 점이 개선됐어요!</h2>
-          <ul className="ad-blue-banner__list">
-            <li>총자산·연소득·총부채를 바꾸면 DSR과 자산 대비 부채 비율이 바로 다시 계산돼요.</li>
-            <li>같은 직군·연령대 회원 평균과 비교해 내 위치를 한눈에 확인할 수 있어요.</li>
-            <li>재무 상태를 요약해 지금 어떤 지표를 먼저 살펴봐야 하는지 알려 드려요.</li>
-          </ul>
-        </section>
+    <section className={`ad-green-banner ad-risk--${overall}`} aria-label="재무 상태 안내">
+      <div className="ad-green-banner__content">
+        <span className="ad-green-banner__badge">재무 상태 가이드</span>
+        <h2 className="ad-green-banner__title">{banner.title}</h2>
+        <p className="ad-green-banner__desc">{banner.desc}</p>
+      </div>
+      <Link className="ad-green-banner__action" to={PATHS.SCENARIO}>
+        시나리오 보기 &gt;
+      </Link>
+    </section>
+    {/* 화면 안내(고정 문구) — 이 화면에서 할 수 있는 것을 정리한다. 사용자 데이터와 상관없다. */}
+    <section className="ad-blue-banner" aria-labelledby="ad-blue-banner-title">
+      <h2 id="ad-blue-banner-title" className="ad-blue-banner__title">자산·부채 건전성에서 이런 점이 개선됐어요!</h2>
+      <ul className="ad-blue-banner__list">
+        <li>총자산·연소득·총부채를 바꾸면 DSR과 자산 대비 부채 비율이 바로 다시 계산돼요.</li>
+        <li>같은 직군·연령대 회원 평균과 비교해 내 위치를 한눈에 확인할 수 있어요.</li>
+        <li>재무 상태를 요약해 지금 어떤 지표를 먼저 살펴봐야 하는지 알려 드려요.</li>
+      </ul>
+    </section>
   </div>
 }
 

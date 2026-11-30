@@ -17,6 +17,8 @@ const REASONS = {
   net_asset_not_positive: '순자산이 0원 이하이므로 비율을 계산할 수 없습니다.',
 }
 // 종합 상태 줄의 한 줄 설명 — 숫자 판단은 하지 않고 계산 결과(overallRisk)를 말로 옮기기만 한다.
+// safe는 세 지표가 모두 safe일 때만 나온다(financeApi.js adaptFinancialHealth·financeCalculations.js calculateAssetDebt).
+// 하나라도 계산 불가면 unavailable이라 "모두 안전"과 "일부 계산 불가" 안내가 함께 보이지 않는다.
 const OVERALL_MESSAGES = {
   safe: '세 지표 모두 안전 범위예요.',
   caution: '주의 단계인 지표가 있어요. 아래 지표를 확인해 보세요.',
@@ -27,6 +29,12 @@ const OVERALL_MESSAGES = {
   invalid: '금액 형식을 확인해 주세요. 잘못된 금액으로는 계산하지 않아요.',
   failed: '건전성을 계산하지 못했어요. 잠시 뒤 다시 시도해 주세요.',
   pending: '입력한 금액으로 계산하는 중이에요.',
+}
+// 계산 결과가 없을 때 배지·게이지 카드 문구(statusKey별). 결과가 있으면 쓰지 않는다.
+const NO_RESULT = {
+  pending: { chip: '계산 중', gauge: '계산하는 중이에요.' },
+  failed: { chip: '계산 실패', gauge: '계산하지 못했어요. 잠시 뒤 다시 시도해 주세요.' },
+  invalid: { chip: '확인 필요', gauge: '금액 형식을 확인해 주세요.' },
 }
 
 // 반원 게이지 크기 — 신용 리포트 ScoreGauge와 같은 모양(각진 굵은 띠, 구간별 옅은 색, 경계마다 흰 눈금과 숫자)
@@ -52,6 +60,8 @@ export default function AssetDebtRatios({ result, statusKey }) {
   const incomplete = result != null && METRICS.some(({ key }) => result.ratios?.[key]?.value == null)
   const overall = result?.overallRisk ?? 'unavailable'
   const messageKey = statusKey ?? overall
+  // 결과가 없을 때(계산 중·실패·형식 오류)는 종합 배지·게이지 3장도 "계산 불가" 대신 그 상태를 보여 준다
+  const waiting = result == null ? NO_RESULT[statusKey] : null
   return <>
     <section className={`ad-overall ad-risk--${overall}`} aria-label="건전성 진단 종합">
       <div className="ad-overall__text">
@@ -59,7 +69,7 @@ export default function AssetDebtRatios({ result, statusKey }) {
         <p>{OVERALL_MESSAGES[messageKey] ?? OVERALL_MESSAGES.unavailable}</p>
         {incomplete && <p className="ad-hint">일부 비율은 계산할 수 없습니다. 확인 가능한 지표의 위험·주의 단계는 그대로 표시합니다.</p>}
       </div>
-      <Chip>종합 {LABELS[overall] ?? '계산 불가'}</Chip>
+      <Chip>종합 {waiting?.chip ?? LABELS[overall] ?? '계산 불가'}</Chip>
     </section>
     <div className="ad-gauges">{METRICS.map((metric) => {
       const ratio = result?.ratios?.[metric.key]
@@ -69,11 +79,11 @@ export default function AssetDebtRatios({ result, statusKey }) {
       const exceedsMax = available && value > metric.max
       const risk = available ? ratio.risk : 'unavailable'
       return <Card key={metric.key} className={`ad-gauge ad-risk--${risk}`}>
-        <div className="ad-gauge__head"><h3>{metric.label}</h3><Chip>{LABELS[risk] ?? '계산 불가'}</Chip></div>
+        <div className="ad-gauge__head"><h3>{metric.label}</h3><Chip>{waiting?.chip ?? LABELS[risk] ?? '계산 불가'}</Chip></div>
         <MetricGauge metric={metric} value={available ? value : null} risk={risk} exceedsMax={exceedsMax} />
         {available
           ? <p className="ad-hint ad-gauge__criteria num">주의 {ASSET_DEBT_RISK_THRESHOLDS[metric.key].caution}% · 위험 {ASSET_DEBT_RISK_THRESHOLDS[metric.key].danger}%{exceedsMax && <strong className="ad-gauge__over"> · 범위({metric.max}%) 초과</strong>}</p>
-          : <p className="ad-unavailable">{REASONS[ratio?.unavailableReason] ?? '입력값을 확인해 주세요. 계산할 수 없는 비율은 0%로 표시하지 않습니다.'}</p>}
+          : <p className="ad-unavailable">{waiting?.gauge ?? REASONS[ratio?.unavailableReason] ?? '입력값을 확인해 주세요. 계산할 수 없는 비율은 0%로 표시하지 않습니다.'}</p>}
         <p className="ad-hint ad-gauge__desc">{metric.description}</p>
       </Card>
     })}</div>
