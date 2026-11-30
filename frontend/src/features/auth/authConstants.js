@@ -48,6 +48,8 @@ export const AUTH_ERROR_CODES = Object.freeze({
   LOGIN_TEMPORARILY_BLOCKED: 'LOGIN_TEMPORARILY_BLOCKED',
   // FP-258 잠긴 관리자 계정이 맞는 비밀번호로 로그인할 때(423). 관리자는 비밀번호 찾기로 풀 수 없다.
   ADMIN_ACCOUNT_LOCKED: 'ADMIN_ACCOUNT_LOCKED',
+  // FP-297 관리자가 잠근 회원(423) — 로그인·간편 로그인·비밀번호 찾기(인증코드 확인·재설정). 재설정으로 풀 수 없다.
+  ACCOUNT_LOCKED_BY_ADMIN: 'ACCOUNT_LOCKED_BY_ADMIN',
   // 이메일 인증 토큰이 없거나 맞지 않음(400, 서버 EmailVerificationService.VERIFICATION_REQUIRED).
   EMAIL_VERIFICATION_REQUIRED: 'EMAIL_VERIFICATION_REQUIRED',
 })
@@ -64,11 +66,18 @@ export const LOGIN_FAILED_MESSAGE = '아이디 또는 비밀번호가 맞지 않
 export const ACCOUNT_LOCKED_MESSAGE = '잠긴 계정입니다. 비밀번호 찾기에서 이메일 인증 후 비밀번호를 재설정하면 풀립니다.'
 // FP-258 N-01-3 잠긴 관리자 안내. 서버 AuthErrors.ADMIN_ACCOUNT_LOCKED_MESSAGE와 같다.
 export const ADMIN_ACCOUNT_LOCKED_MESSAGE = '잠긴 관리자 계정입니다. 다른 관리자에게 잠금 해제를 요청해 주세요.'
+// FP-297 관리자가 잠근 회원 안내. 서버 AuthErrors.ACCOUNT_LOCKED_BY_ADMIN_MESSAGE와 같다.
+export const ACCOUNT_LOCKED_BY_ADMIN_MESSAGE = '관리자가 잠근 계정입니다. 관리자에게 문의해 주세요.'
+
+// FP-297 잠금 종류(APP_USER.LOCK_TYPE_CODE). 서버 UserAccount.LOCK_AUTO_FAIL·LOCK_ADMIN과 같다(mock 계정도 이 값을 쓴다).
+export const LOCK_TYPES = Object.freeze({ AUTO_FAIL: 'AUTO_FAIL', ADMIN: 'ADMIN' })
 
 // FP-258 로그인 단계적 제한 — 5회 실패하면 5분 동안 막고(429), 누적 10회면 잠근다(423). 서버 AuthService 상수와 같다(mock이 쓴다).
+// FP-297 관리자는 10회째부터 잠그지 않고 틀릴 때마다 30분 동안 막는다(429).
 export const LOGIN_TEMP_BLOCK_FAILURES = 5
 export const LOGIN_TEMP_BLOCK_MINUTES = 5
 export const LOGIN_MAX_FAILURES = 10
+export const LOGIN_ADMIN_BLOCK_MINUTES = 30
 
 // FP-258 5분 제한 문구. 서버 AuthErrors.loginTemporarilyBlocked와 같다.
 export function loginTemporarilyBlockedMessage(minutes) {

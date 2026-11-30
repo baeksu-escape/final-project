@@ -3,11 +3,14 @@ import { registerMockHandlers } from '../../../common/mocks/mockHandlers.js'
 import { MOCK_USERS, toMockToken } from '../../../common/mocks/mockUsers.js'
 import { ROLES } from '../../../common/config/roles.js'
 import {
+  ACCOUNT_LOCKED_BY_ADMIN_MESSAGE,
   ACCOUNT_LOCKED_MESSAGE,
   ADMIN_ACCOUNT_LOCKED_MESSAGE,
   AUTH_ERROR_CODES,
   EMAIL_PURPOSES,
   FIND_ID_METHODS,
+  LOCK_TYPES,
+  LOGIN_ADMIN_BLOCK_MINUTES,
   LOGIN_FAILED_MESSAGE,
   LOGIN_MAX_FAILURES,
   LOGIN_TEMP_BLOCK_FAILURES,
@@ -25,6 +28,7 @@ import {
   normalizeLoginId,
   normalizePhone,
   validateBirthYear,
+  validateFindName,
   validateLoginId,
   validateName,
   validateNickname,
@@ -43,7 +47,7 @@ import { startAdminLoginChallenge } from '../../admin/mocks/adminLoginChallenges
 
 // N-01~N-03 mock 계정 목록 — 메모리에만 있어 새로고침하면 가입자는 사라진다. password가 null이면 비밀번호를 비교하지 않는다(데모 계정).
 const accounts = [
-  ...MOCK_USERS.map(({ loginId, user }) => ({ loginId, password: null, locked: false, ...DEMO_ACCOUNT_CONTACTS[loginId], user: { ...user } })),
+  ...MOCK_USERS.map(({ loginId, user }) => ({ loginId, password: null, locked: false, lockType: null, ...DEMO_ACCOUNT_CONTACTS[loginId], user: { ...user } })),
   { ...LOCKED_DEMO_ACCOUNT, password: null, user: { ...LOCKED_DEMO_ACCOUNT.user } },
 ]
 const sentCodes = new Map() // '목적:이메일' → 만료 시각
@@ -61,6 +65,21 @@ function fieldError(field, message) {
 function assertName(name) {
   const nameError = validateName(name)
   if (nameError) throw fieldError('name', nameError)
+}
+
+// FP-297 찾기·재설정 이름 — 가입 형식은 보지 않고 빈 값·최대 길이만 400 name 칸(서버 AuthErrors.requireFindName과 같음).
+function assertFindName(name) {
+  const nameError = validateFindName(name)
+  if (nameError) throw fieldError('name', nameError)
+}
+
+// FP-297 관리자가 잠근 회원(423 ACCOUNT_LOCKED_BY_ADMIN, 서버 AuthErrors.accountLockedByAdmin과 같음). 재설정으로 풀 수 없다.
+function lockedByAdminError() {
+  return new ApiError(423, ACCOUNT_LOCKED_BY_ADMIN_MESSAGE, { code: AUTH_ERROR_CODES.ACCOUNT_LOCKED_BY_ADMIN })
+}
+
+function isLockedByAdmin(account) {
+  return account.locked && account.lockType === LOCK_TYPES.ADMIN
 }
 
 // 이메일 인증 토큰이 없거나 맞지 않을 때(400, 서버 EmailVerificationService.verificationRequired와 같은 code).
@@ -180,10 +199,14 @@ function maskLoginId(loginId) {
   return loginId.slice(0, visible) + '*'.repeat(loginId.length - visible)
 }
 
-// FP-258 5분 제한의 남은 분(올림). 실패가 정확히 5회이고 5회째 실패에서 5분이 안 지났을 때만 0보다 크다(서버 remainingBlockMinutes와 같음).
+// FP-258 제한의 남은 분(올림). 실패가 정확히 5회면 5분, FP-297 관리자이고 10회 이상이면 30분을 마지막 실패부터 잰다(서버 remainingBlockMinutes와 같음).
 function remainingBlockMinutes(account) {
-  if (account.loginFailCount !== LOGIN_TEMP_BLOCK_FAILURES || !account.lastLoginFailureAt) return 0
-  const leftMs = account.lastLoginFailureAt + LOGIN_TEMP_BLOCK_MINUTES * 60 * 1000 - Date.now()
+  if (!account.lastLoginFailureAt) return 0
+  let minutes
+  if (account.user.role === ROLES.ADMIN && account.loginFailCount >= LOGIN_MAX_FAILURES) minutes = LOGIN_ADMIN_BLOCK_MINUTES
+  else if (account.loginFailCount === LOGIN_TEMP_BLOCK_FAILURES) minutes = LOGIN_TEMP_BLOCK_MINUTES
+  else return 0
+  const leftMs = account.lastLoginFailureAt + minutes * 60 * 1000 - Date.now()
   return leftMs > 0 ? Math.ceil(leftMs / 60000) : 0
 }
 
@@ -193,31 +216,33 @@ function loginBlockedError(minutes) {
 }
 
 // FP-258 잠긴 계정 오류(423) — 관리자는 다른 관리자에게 풀어 달라는 안내(ADMIN_ACCOUNT_LOCKED), 회원은 비밀번호 찾기 안내(ACCOUNT_LOCKED).
+// FP-297 관리자가 잠근 회원은 관리자 문의 안내(ACCOUNT_LOCKED_BY_ADMIN, 서버 AuthErrors.lockedFor와 같음).
 export function lockedAccountError(account) {
   if (account.user.role === ROLES.ADMIN) {
     return new ApiError(423, ADMIN_ACCOUNT_LOCKED_MESSAGE, { code: AUTH_ERROR_CODES.ADMIN_ACCOUNT_LOCKED })
   }
+  if (isLockedByAdmin(account)) return lockedByAdminError()
   return new ApiError(423, ACCOUNT_LOCKED_MESSAGE, { code: AUTH_ERROR_CODES.ACCOUNT_LOCKED })
 }
 
 // N-01 아이디·비밀번호 확인 — 로그인과 소셜 계정 연결(AUTH-05)이 같은 규칙을 쓴다(서버 AuthService.authenticate와 같은 순서). 맞으면 계정을 돌려준다.
-//   잠긴 계정은 비밀번호가 맞을 때만 423(관리자는 ADMIN_ACCOUNT_LOCKED), 5회째 실패부터 5분 동안 429(횟수는 그대로), 누적 10회째면 잠그고 423.
+//   FP-297 잠긴 계정은 비밀번호와 상관없이 423(잠금 종류별 안내, 횟수 안 셈), 5회째 실패부터 5분 동안 429(횟수는 그대로),
+//   회원은 누적 10회째면 잠그고(AUTO_FAIL) 423, 관리자는 잠그지 않고 10회째와 그 뒤 실패마다 30분 동안 429.
 export function authenticateMockAccount(loginId, password) {
   const account = findMockAccount(normalizeLoginId(loginId))
   if (!account) throw new ApiError(401, LOGIN_FAILED_MESSAGE)
   const passwordMatches = account.password === null || account.password === password
-  if (account.locked) {
-    if (!passwordMatches) throw new ApiError(401, LOGIN_FAILED_MESSAGE)
-    throw lockedAccountError(account)
-  }
+  if (account.locked) throw lockedAccountError(account)
   const blockedMinutes = remainingBlockMinutes(account)
   if (blockedMinutes > 0) throw loginBlockedError(blockedMinutes)
   if (!passwordMatches) {
-    account.loginFailCount = (account.loginFailCount ?? 0) + 1
+    account.loginFailCount = Math.min((account.loginFailCount ?? 0) + 1, 99)
     account.lastLoginFailureAt = Date.now()
+    // FP-297 관리자는 10회째부터 잠그지 않고 30분 제한(서버 ADMIN_BLOCKED와 같음).
+    if (account.user.role === ROLES.ADMIN && account.loginFailCount >= LOGIN_MAX_FAILURES) throw loginBlockedError(LOGIN_ADMIN_BLOCK_MINUTES)
     if (account.loginFailCount >= LOGIN_MAX_FAILURES) {
       account.locked = true
-      // FP-258 10회째에 잠기는 관리자도 관리자 안내(서버와 같음).
+      account.lockType = LOCK_TYPES.AUTO_FAIL
       throw lockedAccountError(account)
     }
     if (account.loginFailCount === LOGIN_TEMP_BLOCK_FAILURES) throw loginBlockedError(LOGIN_TEMP_BLOCK_MINUTES)
@@ -273,9 +298,10 @@ registerMockHandlers({
   },
 
   // N-02·N-03 인증코드 확인 — 맞으면 이후 요청에 붙일 인증 토큰을 준다. 재설정 목적이면 아이디·이메일·이름(FP-258)이 같은 계정인지도 본다.
-  // FP-258 FIND_ID 목적은 계정을 보지 않고(찾기 요청이 확인), 재설정 목적은 이름 형식을 먼저 본다(틀리면 400 name 칸).
+  // FP-258 FIND_ID 목적은 계정을 보지 않고(찾기 요청이 확인), 재설정 목적은 이름(FP-297 빈 값·길이만)을 먼저 본다(틀리면 400 name 칸).
+  // FP-297 재설정 목적에서 찾은 회원이 관리자가 잠근 계정이면 423 ACCOUNT_LOCKED_BY_ADMIN(코드는 그대로 남음).
   'POST /api/auth/email/verify': ({ body }) => {
-    if (body?.purpose === EMAIL_PURPOSES.RESET_PASSWORD) assertName(body.name)
+    if (body?.purpose === EMAIL_PURPOSES.RESET_PASSWORD) assertFindName(body.name)
     const email = normalizeEmail(body?.email)
     const loginId = body?.loginId === undefined ? undefined : normalizeLoginId(body.loginId)
     const key = `${body?.purpose}:${email}`
@@ -284,8 +310,9 @@ registerMockHandlers({
       throw new ApiError(400, '인증코드가 올바르지 않거나 만료되었습니다.')
     }
     if (body.purpose === EMAIL_PURPOSES.RESET_PASSWORD) {
-      const found = accounts.some((item) => item.loginId === loginId && item.email === email && nameMatches(item, body.name))
+      const found = accounts.find((item) => item.loginId === loginId && item.email === email && nameMatches(item, body.name))
       if (!found) throw new ApiError(404, NO_MATCH_MESSAGE)
+      if (isLockedByAdmin(found)) throw lockedByAdminError()
     }
     sentCodes.delete(key)
     sequence += 1
@@ -391,9 +418,9 @@ registerMockHandlers({
   },
 
   // N-03-1 아이디 찾기(FP-258) — { method: PHONE | EMAIL, name, phone 또는 email, verificationToken(FIND_ID) }. 서버와 같은 순서로 본다:
-  //   이름 형식(400 name) → 방법(400 method) → 토큰(휴대폰 400 phone 칸, 이메일 400) → 이름이 같은 일반 회원(없으면 404, 토큰은 남음) → 토큰 사용.
+  //   이름(FP-297 빈 값·길이만, 400 name) → 방법(400 method) → 토큰(휴대폰 400 phone 칸, 이메일 400) → 이름이 같은 일반 회원(없으면 404, 토큰은 남음) → 토큰 사용.
   'POST /api/auth/find-id': ({ body }) => {
-    assertName(body?.name)
+    assertFindName(body?.name)
     if (body?.method !== FIND_ID_METHODS.PHONE && body?.method !== FIND_ID_METHODS.EMAIL) {
       throw fieldError('method', '아이디를 찾을 방법을 골라 주세요.')
     }
@@ -417,15 +444,16 @@ registerMockHandlers({
     return { maskedLoginId: maskLoginId(account.loginId), loginId: account.loginId }
   },
 
-  // N-03 비밀번호 재설정 — 이름 형식(400 name 칸) → 아이디·이메일·이름(FP-258)이 같은 계정(없으면 404, 토큰은 남음) → 이메일 인증 토큰 사용 순서로 보고
-  //   새 비밀번호로 바꾼다. 서버처럼 잠금과 실패 횟수도 푼다.
+  // N-03 비밀번호 재설정 — 이름(FP-297 빈 값·길이만, 400 name 칸) → 아이디·이메일·이름(FP-258)이 같은 계정(없으면 404, 토큰은 남음)
+  //   → FP-297 관리자가 잠근 회원이면 423(토큰은 남음) → 이메일 인증 토큰 사용 순서로 보고 새 비밀번호로 바꾼다. 서버처럼 10회 실패 잠금과 실패 횟수도 푼다.
   'POST /api/auth/password/reset': ({ body }) => {
-    assertName(body?.name)
+    assertFindName(body?.name)
     if (!isValidPassword(body?.newPassword)) throw new ApiError(400, '비밀번호 규칙을 지켜 주세요.')
     const loginId = normalizeLoginId(body.loginId)
     const email = normalizeEmail(body.email)
     const account = accounts.find((item) => item.loginId === loginId && item.email === email && nameMatches(item, body.name))
     if (!account) throw new ApiError(404, NO_MATCH_MESSAGE)
+    if (isLockedByAdmin(account)) throw lockedByAdminError()
     consumeVerification(body.emailVerificationToken, {
       purpose: EMAIL_PURPOSES.RESET_PASSWORD,
       email,
@@ -433,6 +461,7 @@ registerMockHandlers({
     })
     account.password = body.newPassword
     account.locked = false
+    account.lockType = null
     account.loginFailCount = 0
     account.lastLoginFailureAt = null
     return {}

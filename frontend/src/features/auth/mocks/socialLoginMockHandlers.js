@@ -10,7 +10,7 @@ import {
   SOCIAL_EXCHANGE_RESULTS,
   SOCIAL_PATHS,
 } from '../socialLoginConfig.js'
-import { authenticateMockAccount, findMockAccountByUserId } from './authMockHandlers.js'
+import { authenticateMockAccount, findMockAccountByUserId, lockedAccountError } from './authMockHandlers.js'
 import { countMockFailures } from './authMockRateLimits.js'
 import { MOCK_SOCIAL_PROFILE, mockLinkKeys, mockSocialLinks, mockSocialSettings } from './socialLoginMockData.js'
 
@@ -62,6 +62,8 @@ registerMockHandlers({
         // a 연결된 계정 — 이 제공자의 연결 기록으로 계정을 찾는다. 탈퇴로 기록이 지워졌거나 계정이 없으면 '처음 연결' 흐름으로 보낸다(N-04-7).
         const account = findMockAccountByUserId(mockSocialLinks.get(provider))
         if (!account) return linkRequiredResponse(provider)
+        // FP-297 잠긴 계정은 잠금 종류별 안내(서버 SocialLoginService와 같은 AuthErrors.lockedFor 규칙)
+        if (account.locked) throw lockedAccountError(account)
         return { result: SOCIAL_EXCHANGE_RESULTS.LINKED, ...toLoginResponse(account) }
       }
     }
