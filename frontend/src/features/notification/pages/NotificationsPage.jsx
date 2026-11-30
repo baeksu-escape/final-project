@@ -6,7 +6,7 @@ import { adaptNotifications } from '../adapters/notificationAdapter.js'
 import { fetchNotifications, markNotificationRead } from '../api/notificationApi.js'
 import '../styles/notification.css'
 import { emitNotificationsChanged, NOTIFICATIONS_CHANGED_EVENT } from '../components/useNotifications.js'
-import { relativeTime } from '../adapters/notificationTime.js'
+import { navigationStamp, relativeTime } from '../adapters/notificationTime.js'
 
 import { useReadAllSnapshot, applyReadAll, paginationVersion } from '../components/readAllSnapshot.js'
 
@@ -29,9 +29,6 @@ const dateTime = (value) => {
 }
 
 // D-23 알림 기록은 종류별 목록과 before 커서를 이 페이지 안에서 관리한다.
-// D-23 알림에서 열 때 상세를 다시 읽도록 이동 시각을 돌려준다(클릭할 때만 호출한다).
-const navigationStamp = () => Date.now()
-
 export default function NotificationsPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const navigate = useNavigate()
