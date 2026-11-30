@@ -103,6 +103,7 @@
 --  C21 [2026-11-30 · A팀 우찬] APP_USER에 잠금 종류 LOCK_TYPE_CODE(AUTO_FAIL=비밀번호 10회 실패, ADMIN=관리자 잠금)와 CK_APU_LOCK_TYPE 추가(N-01-3·N-03-3·N-27-3, FP-297). 표 수(48)는 그대로다.
 --     LOCKED일 때만 값이 있고 그 밖에는 NULL. 비밀번호 재설정은 AUTO_FAIL만 푼다. ACCOUNT_STATUS_CODE 값·이름은 그대로다.
 --     기존 DB는 alter_app_user_lock_type.sql(잠긴 행 종류 채우기, 10회 실패로 잠긴 관리자는 풀기, 다시 실행 가능).
+--     PR #205 검수: LOCKED 쪽 조건에 LOCK_TYPE_CODE IS NOT NULL을 넣어 LOCKED + 종류 NULL(조건 결과 UNKNOWN이라 통과되던 구멍)을 막았다. 같은 alter가 제약을 지우고 다시 만든다.
 -- ====================================================================
 
 
@@ -201,7 +202,8 @@ CREATE TABLE APP_USER (
     CONSTRAINT CK_APU_WITHDRAWN_AT CHECK ((ACCOUNT_STATUS_CODE = 'WITHDRAWN' AND WITHDRAWN_AT IS NOT NULL)
                                       OR (ACCOUNT_STATUS_CODE <> 'WITHDRAWN' AND WITHDRAWN_AT IS NULL)),
     -- v0.3.2 (C21) 잠긴 계정만 잠금 종류를 갖는다(AUTO_FAIL=비밀번호 10회 실패, ADMIN=관리자 잠금).
-    CONSTRAINT CK_APU_LOCK_TYPE CHECK ((ACCOUNT_STATUS_CODE = 'LOCKED' AND LOCK_TYPE_CODE IN ('AUTO_FAIL', 'ADMIN'))
+    --     LOCK_TYPE_CODE IS NOT NULL이 없으면 LOCKED + NULL은 IN 결과가 UNKNOWN이라 CHECK를 통과하므로 따로 적는다.
+    CONSTRAINT CK_APU_LOCK_TYPE CHECK ((ACCOUNT_STATUS_CODE = 'LOCKED' AND LOCK_TYPE_CODE IS NOT NULL AND LOCK_TYPE_CODE IN ('AUTO_FAIL', 'ADMIN'))
                                     OR (ACCOUNT_STATUS_CODE <> 'LOCKED' AND LOCK_TYPE_CODE IS NULL)),
     -- v0.3.2 (W1) 탈퇴 회원은 개인정보 칸이 표시값이어야 하고, 탈퇴 회원이 아니면 표시값을 쓸 수 없다.
     -- 표시값은 암호문(v1:...)·HMAC(16진수 64자)과 겹치지 않는다. 회원 번호를 붙여 UNIQUE를 지킨다.
