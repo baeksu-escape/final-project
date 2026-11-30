@@ -260,11 +260,16 @@ function nameMatches(account, name) {
 // 이메일 인증 토큰이 목적·이메일(재설정이면 아이디까지)과 맞는지 확인하고 맞으면 꺼내서 지운다(한 번만 사용).
 // N-04-3 이메일 변경 mock도 이 함수로 인증 토큰을 확인한다.
 export function consumeVerification(token, { purpose, email, loginId }) {
+  assertVerification(token, { purpose, email, loginId })
+  verifications.delete(token)
+}
+
+// FP-297 토큰이 맞는지만 보고 지우지 않는다. 재설정은 이걸로 먼저 확인하고, 뒤 검사(423·SAME_PASSWORD)를 모두 통과한 뒤에 지운다(서버의 트랜잭션 되돌림과 같은 결과).
+function assertVerification(token, { purpose, email, loginId }) {
   const saved = verifications.get(token)
   const matches = saved && saved.purpose === purpose && saved.email === email && (loginId === undefined || saved.loginId === loginId)
   // FP-258 재설정 화면이 이 code로 인증 단계로 돌아간다.
   if (!matches) throw emailVerificationRequired()
-  verifications.delete(token)
 }
 
 registerMockHandlers({
@@ -446,8 +451,9 @@ registerMockHandlers({
   },
 
   // N-03 비밀번호 재설정 — 이름(FP-297 빈 값·길이만, 400 name 칸) → 아이디·이메일·이름(FP-258)이 같은 계정(없으면 404, 토큰은 남음)
-  //   → FP-297 관리자가 잠근 회원이면 423(토큰은 남음) → 지금 비밀번호와 같으면 400 SAME_PASSWORD(newPassword 칸, 잠금 그대로)
-  //   → 이메일 인증 토큰 사용 순서로 보고 새 비밀번호로 바꾼다. 서버처럼 10회 실패 잠금과 실패 횟수도 푼다.
+  //   → 이메일 인증 토큰 확인(없거나 틀리면 400 EMAIL_VERIFICATION_REQUIRED) → FP-297 관리자가 잠근 회원이면 423
+  //   → 지금 비밀번호와 같으면 400 SAME_PASSWORD(newPassword 칸, 잠금 그대로) 순서로 보고 새 비밀번호로 바꾼다(PR #205 검수: 토큰이 맞을 때만 423·SAME_PASSWORD).
+  //   423·SAME_PASSWORD면 서버 트랜잭션이 되돌아가듯 토큰을 지우지 않는다. 서버처럼 10회 실패 잠금과 실패 횟수도 푼다.
   //   비밀번호가 없는 데모 계정(password null)은 같은지 비교하지 않는다.
   'POST /api/auth/password/reset': ({ body }) => {
     assertFindName(body?.name)
@@ -456,6 +462,11 @@ registerMockHandlers({
     const email = normalizeEmail(body.email)
     const account = accounts.find((item) => item.loginId === loginId && item.email === email && nameMatches(item, body.name))
     if (!account) throw new ApiError(404, NO_MATCH_MESSAGE)
+    assertVerification(body.emailVerificationToken, {
+      purpose: EMAIL_PURPOSES.RESET_PASSWORD,
+      email,
+      loginId,
+    })
     if (isLockedByAdmin(account)) throw lockedByAdminError()
     if (account.password !== null && account.password === body.newPassword) {
       throw new ApiError(400, SAME_PASSWORD_MESSAGE, {
@@ -463,11 +474,7 @@ registerMockHandlers({
         fieldErrors: [{ field: 'newPassword', message: SAME_PASSWORD_MESSAGE }],
       })
     }
-    consumeVerification(body.emailVerificationToken, {
-      purpose: EMAIL_PURPOSES.RESET_PASSWORD,
-      email,
-      loginId,
-    })
+    verifications.delete(body.emailVerificationToken)
     account.password = body.newPassword
     account.locked = false
     account.lockType = null
