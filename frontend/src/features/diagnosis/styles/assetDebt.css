@@ -12,10 +12,12 @@
 .ad-inputs .card__body { gap: var(--sp-4); }
 .ad-fields { display: grid; gap: var(--sp-3); }
 .ad-summary-values { display: grid; gap: var(--sp-1); padding: var(--sp-4); border-radius: var(--r-sm); background: var(--panel2); }
-.ad-summary-values dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-3); margin: 0; }
-.ad-summary-values dl > div { display: grid; gap: 2px; min-width: 0; }
+/* 순자산·연 상환액 — 한 줄에 하나씩, 이름 왼쪽·금액 오른쪽. 금액은 숫자 중간에서 쪼개지 않고(nowrap),
+   좁으면 금액째 다음 줄로 내려간다(flex-wrap). 좁은 왼쪽 열을 두 칸으로 나누면 큰 금액이 "235,000,00 / 0원"처럼 깨졌다(PR #201 리뷰). */
+.ad-summary-values dl { display: grid; grid-template-columns: 1fr; gap: var(--sp-2); margin: 0; }
+.ad-summary-values dl > div { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 var(--sp-3); min-width: 0; }
 .ad-summary-values dt { font-size: 13px; color: var(--mut2); }
-.ad-summary-values dd { margin: 0; font-size: 18px; font-weight: 700; color: var(--fg); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.ad-summary-values dd { margin: 0 0 0 auto; font-size: 18px; font-weight: 700; color: var(--fg); font-variant-numeric: tabular-nums; white-space: nowrap; }
 /* 계산 중 문구 자리 — 비어 있어도 높이를 지켜 아래 버튼이 움직이지 않게 한다 */
 .ad-calc-status { margin: 0; min-height: 1.5em; font-size: 12.5px; color: var(--mut2); }
 .ad-inputs .button { width: 100%; }
@@ -114,10 +116,12 @@
   font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ad-summary-card[data-field='annualIncomeAmount'] .ad-summary-card__pct { --tone: var(--mint); --tone-bg: var(--ok-bg); }
 .ad-summary-card[data-field='totalDebtAmount'] .ad-summary-card__pct { --tone: var(--bad); --tone-bg: color-mix(in srgb, var(--bad) 12%, var(--panel)); }
-.ad-summary-card__value { font-size: 20px; font-weight: 800; letter-spacing: -0.02em; color: var(--fg); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+/* 금액은 숫자 중간에서 쪼개지 않는다(nowrap). 칸이 좁으면 글자 크기가 칸 폭(cqi)에 맞춰 줄어든다 */
+.ad-summary-card { container-type: inline-size; }
+.ad-summary-card__value { font-size: clamp(15px, 9cqi, 20px); font-weight: 800; letter-spacing: -0.02em; color: var(--fg); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ad-summary-card__avg { display: grid; gap: 2px; padding-top: var(--sp-2); border-top: 1px solid var(--line); }
 .ad-summary-card__avg-label { font-size: 12px; color: var(--mut2); }
-.ad-summary-card__avg-value { font-size: 14px; font-weight: 600; color: var(--fg2); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.ad-summary-card__avg-value { font-size: 14px; font-weight: 600; color: var(--fg2); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ad-summary-card__avg-reason { font-size: 12px; line-height: 1.5; color: var(--mut); }
 /* 초록색 상태/안내 배너 카드 */
 .ad-green-banner {
