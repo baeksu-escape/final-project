@@ -3,7 +3,7 @@
 > A팀(우찬·경환) API의 요청·응답 상세다. 관리: A팀. 작성 규칙은 [README](README.md) 3장, 전체 목록과 ID는 [API 정의서](api_definition.md)에 있다.
 >
 > - **원본:** 우찬 님 「A팀 API 명세 — 반영 요청(11/16)」. develop `bfe6b94`(PR #50·#52·#53 병합 후)의 실제 Spring Controller·DTO에서 뽑은 내용이다. 🆕 11/18 이 파일로 옮겼다(그 전에는 정의서에 요약만 있었다). 그 뒤 코드가 바뀌면 A팀이 이 파일을 고친다.
-> - 🆕 최근 변경 (12/01, FP-291): 간편 로그인 REAL 모드(Google) — 시작 주소가 Google로 보내고, AUTH-04 요청에 `state` 추가(REAL 필수), 새 오류 400 `INVALID_SOCIAL_STATE`·`SOCIAL_PROVIDER_NOT_CONFIGURED`, 502 `SOCIAL_PROVIDER_FAILED`, REAL 응답 `devMode: false`(AUTH-04·05)
+> - 🆕 최근 변경 (12/01, FP-291): 간편 로그인 REAL 모드(Google) — 시작 주소가 Google로 보내고, AUTH-04 요청에 `state`·`nonce` 추가(REAL 필수, 2차: 시작한 브라우저만 교환 — 로그인 CSRF 막기, 시작 주소 `?nonce=`), 새 오류 400 `INVALID_SOCIAL_STATE`·`SOCIAL_PROVIDER_NOT_CONFIGURED`, 502 `SOCIAL_PROVIDER_FAILED`, REAL 응답 `devMode: false`(AUTH-04·05)
 > - 🆕 최근 변경 (11/30, FP-297): 잠금 종류(`lockTypeCode` `AUTO_FAIL`·`ADMIN`, DDL C21). AUTH-01·04·05 잠긴 계정은 비밀번호와 상관없이 423, 관리자가 잠근 회원 423 `ACCOUNT_LOCKED_BY_ADMIN`, 관리자 계정은 10회째부터 잠그지 않고 30분 429. AUTH-08(재설정)·10 관리자가 잠근 회원 423, 찾기 이름은 빈 값·50자만 400(가입 형식 안 봄, AUTH-09도). ADM-06 관리자 계정 잠금 409 `CANNOT_LOCK_ADMIN`, ADM-05·06·08 `lockTypeCode` 추가. 보완: AUTH-10 지금과 같은 비밀번호 400 `SAME_PASSWORD`(MEM-04와 같음), 관리자 계정은 잠그는 SQL에서도 잠기지 않음
 > - 🆕 최근 변경 (11/27, FP-258 PR #173 검수): AUTH-06 필수 동의 `agreeTerms`·`agreePrivacy` 각각 검사(`agreeCreditInfo` 삭제), AUTH-06·10, MEM-04 64자 초과 문구, AUTH-01·05 10회째 잠기는 관리자·AUTH-11 잠긴 관리자 423 `ADMIN_ACCOUNT_LOCKED`, AUTH-01·05 IP 실패 제한을 요청 전에 셈, AUTH-07·14 하루 상한을 동시 요청에도 지킴
 > - 🆕 최근 변경 (11/27, FP-258 13차-1): 같은 IP 반복 시도 제한 429 `TOO_MANY_REQUESTS`(AUTH-01·05·07·13·14·16), 인증코드 하루 10회 상한 429 `CODE_SEND_DAILY_LIMIT`(AUTH-07·14), AUTH-06 필수 동의 2개 따로 받기(`agreeTerms`·`agreePrivacy`), 새 비밀번호 ASCII 출력 문자만(AUTH-06·10, MEM-04), AUTH-01·05 실패 횟수를 계정 행 잠금으로 셈
@@ -45,7 +45,7 @@
 | AUTH-01 | `POST /api/auth/login` | `{ loginId, password }` | 일반: `{ accessToken, user }`<br>관리자: `{ twoFactorRequired: true, challengeToken, maskedEmail }` | 없음 | ✅ (관리자 응답 추가) 🆕 11/26 FP-258 틀리면 401, 5회째 실패하면 5분 동안 비밀번호와 상관없이 429 `LOGIN_TEMPORARILY_BLOCKED`(남은 분 문구, 제한 중 횟수 그대로), 누적 10회째 잠금 423. 잠긴 계정은 틀리면 401·맞으면 423 그대로. 🆕 11/27 잠긴 관리자가 맞으면 423 `ADMIN_ACCOUNT_LOCKED`(비밀번호 찾기 안내 없음). 🆕 11/30 FP-297 잠긴 계정은 **비밀번호와 상관없이 423**(횟수 안 셈): 10회 실패 `ACCOUNT_LOCKED`, 관리자가 잠근 회원 `ACCOUNT_LOCKED_BY_ADMIN`, 관리자 `ADMIN_ACCOUNT_LOCKED`. 관리자 계정은 10회째와 그 뒤 실패마다 잠그지 않고 30분 429 `LOGIN_TEMPORARILY_BLOCKED` |
 | AUTH-02 | `POST /api/auth/logout` | — | `{}` | ACCESS | ✅ |
 | AUTH-03 | `GET /api/auth/me` | — | `{ user }` | ACCESS | ✅ |
-| AUTH-04 | `POST /api/auth/social/exchange` | `{ code, state }` 🆕 12/01 (`state`는 REAL만) | `{ result: LINKED \| LINK_REQUIRED, accessToken, user, linkKey, provider, profile, devMode }` | 없음 | ✅ 🆕 11/30 FP-297 연결된 계정이 잠겼으면 AUTH-01과 같은 잠금 종류별 423 |
+| AUTH-04 | `POST /api/auth/social/exchange` | `{ code, state, nonce }` 🆕 12/01 (`state`·`nonce`는 REAL만) | `{ result: LINKED \| LINK_REQUIRED, accessToken, user, linkKey, provider, profile, devMode }` | 없음 | ✅ 🆕 11/30 FP-297 연결된 계정이 잠겼으면 AUTH-01과 같은 잠금 종류별 423 |
 | AUTH-05 | `POST /api/auth/social/link` | `{ linkKey, loginId, password }` | `{ accessToken, user }` | 없음 | ✅ 🆕 11/30 FP-297 아이디·비밀번호 확인은 AUTH-01과 같은 규칙(잠긴 계정 늘 423, 관리자 30분 제한). 관리자가 잠근 회원은 423 `ACCOUNT_LOCKED_BY_ADMIN` — 콜백·계정 연결 화면 모두 관리자 문의 안내(PR #205 검수) |
 | AUTH-06 | `POST /api/auth/signup` | `{ loginId, name, nickname, phone, email, password, birthYear, ageGroup, agreeTerms, agreePrivacy, agreeMarketing, emailVerificationToken, socialLinkKey, phoneVerificationToken }` 🆕 11/27 | `{ userId }` | 없음 | ✅ (🆕 11/18 `phoneVerificationToken` 필수, 아래 설명) |
 | AUTH-07 | `POST /api/auth/email/send` | `{ email, purpose, loginId }` | `{ expiresInSeconds }` | 없음 | ✅ 🆕 11/26 `purpose`에 `FIND_ID`(가입 여부와 상관없이 보냄). 🆕 11/27 이메일 형식은 `SIGNUP`·`CHANGE_EMAIL`만 새 규칙, `FIND_ID`·`RESET_PASSWORD`는 기본 형식(@·점·100자)만 본다(기존 이메일 허용) |
@@ -73,6 +73,14 @@
       | `social_provider_not_configured` | 키 없음, 카카오·네이버 |
       | `social_busy` | state가 1만 건 쌓임 |
       | `access_denied` | 사용자가 Google에서 취소 |
+      | `social_nonce_missing` | 🆕 12/01 2차: REAL 시작에 `nonce`가 없거나 16~128자가 아님 |
+
+  - 🆕 12/01 2차 **로그인 CSRF 막기**:
+    - 프론트는 시작할 때 32바이트 무작위 값(Base64URL 43자)을 만들어 sessionStorage(`avenue.socialLoginNonce`)에 둔다. 시작 주소에는 `?nonce=`로 붙인다.
+    - 서버는 원문 대신 SHA-256만 state와 묶어 둔다.
+    - AUTH-04에서 `nonce`가 없거나 다르면 400 `INVALID_SOCIAL_STATE`(state 문제와 같은 거절)이고 Google을 부르지 않는다. 그 state는 이미 쓰인 것으로 끝난다.
+    - 콜백 화면은 값을 쓰고 나면(성공·실패 모두) sessionStorage에서 지운다.
+    - DEV는 `nonce`를 보지 않는다(state를 보지 않는 것과 같은 기준). 로그·`toString`에는 `***`로 가린다.
 
   - AUTH-04 REAL 순서:
     1. state를 확인한다(실패하면 Google을 부르지 않고 400 `INVALID_SOCIAL_STATE`).

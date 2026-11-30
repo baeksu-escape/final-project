@@ -138,9 +138,9 @@
 | AUTH-01 | `POST /api/auth/login` | N-01-1 로그인 (관리자는 `{ twoFactorRequired, challengeToken, maskedEmail }`로 2단계 인증 시작, [다시 보내기]도 이 경로·1분 1번). 🆕 11/26 FP-258 5회째 실패하면 5분 동안 429 `LOGIN_TEMPORARILY_BLOCKED`, 누적 10회째 잠금 423. 🆕 11/30 FP-297 잠긴 계정은 비밀번호와 상관없이 423(관리자가 잠근 회원 `ACCOUNT_LOCKED_BY_ADMIN`), 관리자는 10회째부터 잠그지 않고 30분 429 | `APP_USER` | 없음 | ✅ |
 | AUTH-02 | `POST /api/auth/logout` | N-01-4 로그아웃 | — | USER·ADMIN | ✅ |
 | AUTH-03 | `GET /api/auth/me` | N-01-2 역할별 첫 화면 이동 (로그인 정보) | `APP_USER` | USER·ADMIN | ✅ |
-| AUTH-04 | `POST /api/auth/social/exchange` | N-01-6 소셜 로그인 (코드 교환) | `USER_SOCIAL_ACCOUNT` | 없음 | ✅ 🆕 12/01 FP-291 요청 `{ code, state }` — REAL(실제 Google)이면 state 필수(없음·틀림·재사용·10분 만료 400 `INVALID_SOCIAL_STATE`), Google 실패·시간 초과 502 `SOCIAL_PROVIDER_FAILED`, 응답 `devMode: false` |
+| AUTH-04 | `POST /api/auth/social/exchange` | N-01-6 소셜 로그인 (코드 교환) | `USER_SOCIAL_ACCOUNT` | 없음 | ✅ 🆕 12/01 FP-291 요청 `{ code, state, nonce }` — REAL(실제 Google)이면 state·nonce 필수(없음·틀림·재사용·10분 만료·시작한 브라우저의 nonce와 다름 400 `INVALID_SOCIAL_STATE`), Google 실패·시간 초과 502 `SOCIAL_PROVIDER_FAILED`, 응답 `devMode: false` |
 | AUTH-05 | `POST /api/auth/social/link` | N-01-6 소셜 로그인 (계정 연결) | `USER_SOCIAL_ACCOUNT` | 없음 | ✅ 🆕 12/01 FP-291 REAL에서도 같음(`devMode: false`) |
-| — | `GET /oauth2/authorization/{provider}` | N-01-6 소셜 로그인 시작 주소(브라우저 이동, 302) | — | 없음 | ✅ 🆕 12/01 FP-291 DEV는 프론트 콜백 `?code=`, REAL은 Google 인증 주소(state 포함). 키 없는 제공자는 콜백 `?error=social_provider_not_configured` |
+| — | `GET /oauth2/authorization/{provider}` | N-01-6 소셜 로그인 시작 주소(브라우저 이동, 302) | — | 없음 | ✅ 🆕 12/01 FP-291 DEV는 프론트 콜백 `?code=`, REAL은 Google 인증 주소(state 포함). 키 없는 제공자는 콜백 `?error=social_provider_not_configured`. 2차: REAL은 `?nonce=`(프론트 sessionStorage 일회용 값, 해시만 state와 묶음) 필수, 없으면 `?error=social_nonce_missing` |
 | AUTH-06 | `POST /api/auth/signup` | N-02-1 가입 정보 입력·형식 검사, N-02-2 필수 동의, N-02-4 계정 생성·개인정보 암호화 저장. 휴대폰 인증 필수(`phoneVerificationToken`), 이름 한글 2~20자, 닉네임 2~7자 | `APP_USER`, `USER_CONSENT` | 없음 | ✅ |
 | AUTH-07 | `POST /api/auth/email/send` | N-02-3 이메일 인증코드 발송·확인 (발송. 🆕 11/26 `purpose`에 `FIND_ID` 추가 — 가입 여부와 상관없이 보냄, FP-258) | `VERIFICATION_CODE` | 없음 | ✅ |
 | AUTH-08 | `POST /api/auth/email/verify` | N-02-3 이메일 인증코드 발송·확인 (확인. 🆕 11/26 재설정 목적은 `name`도 받아 아이디·이메일·이름이 같은 계정만 통과, 아니면 404. 🆕 11/30 FP-297 관리자가 잠근 회원이면 423 `ACCOUNT_LOCKED_BY_ADMIN`) | `VERIFICATION_CODE` | 없음 | ✅ |

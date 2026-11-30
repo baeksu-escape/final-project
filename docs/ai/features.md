@@ -153,6 +153,11 @@
   - **Google 콘솔:** 리디렉션 URI `http://localhost:5173/oauth/callback`(STS)·`http://localhost:18888/oauth/callback`(Docker)을 등록한다.
   - **테스트 사용자 제한:** Google 동의 화면이 "테스트" 상태이면 콘솔에 등록한 테스트 사용자 계정만 로그인된다.
   - **아직 안 된 것:** 카카오·네이버는 REAL에서 아직 키·연동이 없어 같은 "쓸 수 없음" 안내다.
+  - **로그인 CSRF 막기:** [Google]을 누른 브라우저 탭이 일회용 값(nonce)을 sessionStorage에 두고 시작 주소에 붙인다. 서버는 그 해시를 state와 묶어 둔다. 교환 때 같은 값이 와야만 Google을 부른다. 다른 브라우저나 다른 사람이 연 콜백 주소는 "요청이 만료되었습니다. 처음부터 다시" 안내로 거절한다. DEV는 지금처럼 이 값을 보지 않는다. 🆕 12/01 2차
+  - **결정(12/01 우찬):** `USER_SOCIAL_ACCOUNT.PROVIDER_USER_ID`에는 Google의 `sub`를 그대로 저장한다. 비밀 값이 아니고 DEV(`dev-google-user`)와 같은 방식이다. DDL 주석의 "결정 예정" 문구는 고치지 않았다.
+  - **팀 안내:** `application.properties`는 각자 파일이다. REAL을 쓰려면 아래 두 가지가 필요하다. 키가 없으면 DEV로 쓴다. Google 콘솔이 "테스트" 상태라 테스트 사용자로 등록한 계정만 로그인된다(`backend/README.md`).
+    - google 두 줄
+    - 환경변수 `AVENUE_SOCIAL_GOOGLE_CLIENT_ID`·`AVENUE_SOCIAL_GOOGLE_CLIENT_SECRET`
 
 ### N-02 회원가입 · 회원·인증 · P0
 기본 개인정보와 필수 동의, 이메일 인증을 거쳐 계정을 만든다. 직군은 로그인 후 고른다(N-05-1).
