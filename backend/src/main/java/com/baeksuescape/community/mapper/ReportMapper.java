@@ -39,19 +39,11 @@ public interface ReportMapper {
     // N-34-2 한 대상의 신고 전체(최근순)
     List<ReportRow> selectReportsByTarget(@Param("targetType") String targetType, @Param("targetId") long targetId);
 
+    // D-23 FP-301 닫기 전에 한 대상의 미처리 신고자 번호를 중복 없이 읽는다. 신고자가 없는 행은 빼고 알림 수신자만 준다.
+    List<Long> selectOpenReporterUserIds(@Param("targetType") String targetType, @Param("targetId") long targetId);
+
     // N-34-3 한 대상의 미처리 신고를 모두 처리 완료·반려로 닫는다. 닫은 건수를 돌려준다.
     int closeOpenReports(@Param("targetType") String targetType, @Param("targetId") long targetId, @Param("statusCode") String statusCode,
             @Param("resultCode") String resultCode, @Param("handlerUserId") long handlerUserId, @Param("memo") String memo,
             @Param("now") LocalDateTime now);
-
-    // N-34-3 처리할 신고 번호와 알림을 받을 신고자 번호를 함께 조회한다.
-    List<PendingReport> selectPendingReports(@Param("targetType") String targetType, @Param("targetId") long targetId);
-
-    // N-34-3 조회한 신고 한 건이 아직 미처리일 때만 닫는다.
-    int closeOpenReport(@Param("reportId") long reportId, @Param("statusCode") String statusCode,
-            @Param("resultCode") String resultCode, @Param("handlerUserId") long handlerUserId,
-            @Param("memo") String memo, @Param("now") LocalDateTime now);
-
-    // N-34-3 신고 처리와 알림에 같은 조회 결과를 사용한다.
-    record PendingReport(long reportId, Long reporterUserId) {}
 }

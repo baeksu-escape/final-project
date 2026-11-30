@@ -1,5 +1,5 @@
 {
-  "ddl_sha256": "28500be9ae03b3b5bbd63666510fd20f5c26a8e9b2b183edbd795230e13a1f9d",
+  "ddl_sha256": "510a0b9ba3d3cd35ee8eb8ac4bb722e7f2f779a867ac3bb2aa795122b993f215",
   "table_count": 48,
   "rows": {
     "DIM_WORKER_TYPE": 3,
