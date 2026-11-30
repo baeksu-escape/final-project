@@ -106,6 +106,82 @@
 - 재설정 SQL이 0행일 때, 관리자 잠금이 아니면(그사이 탈퇴 등) 예전처럼 조용히 끝난다.
 - 명세 N-27-2는 "역할별 접근 제한"이라, 관리자 잠금 내용은 실제 잠금 기능인 N-27-3에 적었다.
 
+## 보완 (2026-11-30, 화면 확인 후속)
+화면을 확인하다가 세 가지가 나와 같은 브랜치에서 고쳤다. DB 구조(DDL·alter·제약)는 바꾸지 않았다.
+
+| 지적 | 원인 | 고친 것 |
+|------|------|---------|
+| 계정 목록 상태 Chip "잠김(10회 실패)"·"잠김(관리자)"가 잘림 | 상태 열이 80px라 칸 안쪽이 56px였다. Chip 너비는 각각 102px·85px | `admin.css` 상태 열을 128px로 넓혔다. 늘어난 48px는 다른 고정 열의 남는 폭에서 덜었다(1280px 실측, 열마다 3px 이상 남김) |
+| 비밀번호 찾기 재설정은 지금과 같은 비밀번호로 바꿀 수 있었음 | 마이페이지 변경(FP-222)에만 `SAME_PASSWORD` 검사가 있었다 | 아래 「같은 비밀번호」 |
+| 관리자 계정은 서비스 검사로만 잠기지 않았음 | 잠그는 SQL 두 개에 관리자 조건이 없었다 | 아래 「관리자 잠금 SQL」 |
+
+### 상태 열 너비 (1280px)
+| 열 | 전 | 후 |
+|----|----|----|
+| 이름 | 104 | 98 |
+| 권한 | 84 | 82 |
+| 직군 | 92 | 86 |
+| 최근 대안 점수 | 112 | 100 |
+| 상태 | 80 | 128 |
+| 작성 글 신고 | 100 | 88 |
+| 가입일 | 108 | 104 |
+| 관리 | 200 | 194 |
+
+- 고정 열 합계(880px)가 같아 아이디·닉네임 열은 113px 그대로다.
+- 상태 열만 넓히면 두 열이 89px로 줄어 아이디 4개·닉네임 1개가 말줄임됐다. 그래서 다른 고정 열에서 덜어 냈다.
+- 상세 패널(`MemberDetailPanel`)의 상태 값은 338px 칸에 68px 한 줄이라 원래 잘리지 않았고, 고치지 않았다.
+
+### 같은 비밀번호
+- **서버**: `AuthService.resetPassword`는 관리자 잠금 거절(423) 다음, 토큰을 쓰기 전에 검사한다. 새 비밀번호가 지금 비밀번호와 같으면(BCrypt) 400 `SAME_PASSWORD`(`newPassword` 칸)다. 토큰·비밀번호·잠금은 모두 그대로다.
+- **문구는 한 곳에서 가져다 쓴다**: `AuthErrors.SAME_PASSWORD_MESSAGE`와 `samePassword()`로 모았다. `MyPageService.SAME_PASSWORD_MESSAGE`는 이름을 그대로 두고 이 값을 가리킨다. 마이페이지 응답은 전과 같다.
+- **프론트**: `FindPasswordPage`가 이 오류를 새 비밀번호 칸 아래에 보인다. mock 재설정도 같은 응답을 준다(비밀번호가 없는 데모 계정은 비교하지 않음).
+
+### 관리자 잠금 SQL
+- **`AdminAccountMapper.updateLocked`**: `AND ROLE_CODE <> 'ROLE_ADMIN'`을 더해, 관리자 행은 0행이다.
+- **`AdminAccountService.lock`**: 0행이면 다시 읽는다. 탈퇴가 아니면 409 `CANNOT_LOCK_ADMIN`, 탈퇴면 기존처럼 409 `ACCOUNT_WITHDRAWN`이다. 앞선 서비스 검사는 그대로다.
+- **`UserAccountMapper.updateLoginFailure`**:
+  - lock일 때 잠금 칸 네 개를 `CASE WHEN ROLE_CODE = 'ROLE_ADMIN' THEN 지금 값 ELSE 잠금 값 END`로 쓴다.
+  - 관리자 행은 실패 횟수·마지막 실패 시각만 남아 30분 제한이 그대로 동작한다.
+- 두 곳 모두 "서비스 검사와 별도로 SQL에서도 지킨다"는 주석을 달았다.
+
+### 확인
+- **단위 시험** 6개 클래스 111건 통과:
+
+  | 클래스 | 건수 |
+  |---|---|
+  | `AuthServiceTest` | 52 |
+  | `AdminAccountServiceTest` | 13 |
+  | `LoginAttemptServiceTest` | 9 |
+  | `UserAccountMapperLoginFailXmlTest` | 5 |
+  | `SocialAndMyPageServiceTest` | 16 |
+  | `UserApiContractTest` | 16 |
+
+  새로 넣은 경우:
+  - 같은 비밀번호로 재설정하면 400이다.
+  - 10회 실패로 잠긴 회원이 같은 비밀번호로 재설정하면 400이고 잠금은 그대로다.
+  - 관리자가 잠근 회원은 같은 비밀번호여도 423이 먼저다.
+  - SQL이 0행이면 409 `CANNOT_LOCK_ADMIN`이고, 탈퇴였으면 `ACCOUNT_WITHDRAWN`이다.
+  - XML에 관리자 조건이 들어 있다.
+- **IT**(로컬 DB, `-Ddb.it=true`) 5개 클래스 9건 통과:
+
+  | 클래스 | 건수 |
+  |---|---|
+  | 새 `AdminNeverLockedSqlIT` | 3 |
+  | `UserAccountLoginFailIT` | 2 |
+  | `UserAccountLoginFailConcurrencyIT` | 1 |
+  | `LoginFailPoolIT` | 2 |
+  | `LoginSuccessFailureRaceIT` | 1 |
+
+  - `AdminNeverLockedSqlIT`: 관리자 행은 `updateLocked`가 0행이고, `updateLoginFailure(lock=true)`로도 ACTIVE에 실패 10회와 시각만 남는다. 회원 행은 그대로 AUTO_FAIL로 잠긴다.
+  - `UserAccountLoginFailIT`는 가장 작은 USER_ID의 ACTIVE 회원(데모 계정일 수 있음)을 쓰던 것을, 시험 안에서 만든 `qa1127it` 계정으로 바꿨다(트랜잭션으로 되돌림).
+- **프론트**: `npm run lint` 오류 0, `npm run build` 성공.
+- **헤드리스 Edge**(1280×900, mock, 관리자 로그인):
+  - 1·2쪽 모든 상태 Chip이 칸 안에 한 줄로 들어갔다. "잠김(관리자)"는 85px, "잠김(10회 실패)"는 102px이고 칸 안쪽은 104px다.
+  - 다른 열에 넘치는 칸이 없다.
+  - 표 1106px와 상자 1106px가 같아 가로 스크롤이 없다.
+  - 전·후 캡처로 "잠김(10회 …" → "잠김(10회 실패)"를 눈으로 확인했다.
+- **확인 못 함**: mock 화면의 같은 비밀번호 재설정 흐름은 헤드리스로 돌리지 않았다. 데모 계정은 비밀번호가 없어 같은 값을 만들 수 없다. 서버 시험과 lint·build만 확인했다.
+
 ## 검수
 > 검수 담당: 문서 담당자 · 형상 관리자 · 조장 (`README.md` 참고)
 

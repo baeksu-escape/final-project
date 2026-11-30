@@ -76,7 +76,7 @@
 | 400 | `INVALID_INPUT` | 입력 형식 오류(`fieldErrors` 포함) |
 | 400 | `INVALID_PASSWORD` | 비밀번호 확인 실패(MEM-02·MEM-07 등) |
 | 400 | `INVALID_VERIFICATION_CODE`, `VERIFICATION_CODE_EXPIRED`, `VERIFICATION_ATTEMPTS_EXCEEDED` | 인증번호 틀림·만료·5회 초과 |
-| 400 | `EMAIL_VERIFICATION_REQUIRED`, `SAME_EMAIL`, `SAME_PASSWORD`, `SAME_NICKNAME` | 이메일 인증 누락, 같은 값으로 변경(SAME_NICKNAME은 MEM-08, FP-222) 🆕 11/23 |
+| 400 | `EMAIL_VERIFICATION_REQUIRED`, `SAME_EMAIL`, `SAME_PASSWORD`, `SAME_NICKNAME` | 이메일 인증 누락, 같은 값으로 변경(SAME_NICKNAME은 MEM-08, FP-222) 🆕 11/23. 🆕 11/30 `SAME_PASSWORD`는 AUTH-10 비밀번호 찾기 재설정에도 쓴다(MEM-04와 같은 문구, FP-297) |
 | 400 | `SAME_JOB_TYPE` | 지금 직군과 같은 직군으로 변경(MEM-05, FP-298) 🆕 11/28 |
 | 400 | `ADMIN_CHALLENGE_INVALID`, `PASSWORD_SETUP_INVALID` | 관리자 1회용 토큰 만료·재사용 |
 | 400 | `ACCESS_REASON_REQUIRED` | ADM-08 사유 없음 |
@@ -142,7 +142,7 @@
 | AUTH-07 | `POST /api/auth/email/send` | N-02-3 이메일 인증코드 발송·확인 (발송. 🆕 11/26 `purpose`에 `FIND_ID` 추가 — 가입 여부와 상관없이 보냄, FP-258) | `VERIFICATION_CODE` | 없음 | ✅ |
 | AUTH-08 | `POST /api/auth/email/verify` | N-02-3 이메일 인증코드 발송·확인 (확인. 🆕 11/26 재설정 목적은 `name`도 받아 아이디·이메일·이름이 같은 계정만 통과, 아니면 404. 🆕 11/30 FP-297 관리자가 잠근 회원이면 423 `ACCOUNT_LOCKED_BY_ADMIN`) | `VERIFICATION_CODE` | 없음 | ✅ |
 | AUTH-09 | `POST /api/auth/find-id` | N-03-1 아이디 찾기 (관리자 계정은 찾지 않음). 🆕 11/26 FP-258 `{ method: PHONE\|EMAIL, name, phone 또는 email, verificationToken }` → `{ maskedLoginId, loginId }` — 휴대폰(AUTH-14·15)·이메일(AUTH-07·08) `FIND_ID` 인증 토큰 필수, 통과하면 가리지 않은 아이디 | `APP_USER`(HMAC 조회), `VERIFICATION_CODE` | 없음 | ✅ |
-| AUTH-10 | `POST /api/auth/password/reset` | N-03-2 비밀번호 찾기 본인 확인, N-03-3 비밀번호 재설정 (관리자 아이디는 "없는 계정"과 같은 404). 🆕 11/26 `name` 추가 — 아이디·이메일·이름이 같은 계정만, 아니면 같은 404. 🆕 11/30 FP-297 10회 실패 잠금만 풀고, 관리자가 잠근 회원은 423 `ACCOUNT_LOCKED_BY_ADMIN` | `APP_USER`, `VERIFICATION_CODE` | 없음 | ✅ |
+| AUTH-10 | `POST /api/auth/password/reset` | N-03-2 비밀번호 찾기 본인 확인, N-03-3 비밀번호 재설정 (관리자 아이디는 "없는 계정"과 같은 404). 🆕 11/26 `name` 추가 — 아이디·이메일·이름이 같은 계정만, 아니면 같은 404. 🆕 11/30 FP-297 10회 실패 잠금만 풀고, 관리자가 잠근 회원은 423 `ACCOUNT_LOCKED_BY_ADMIN`. 새 비밀번호가 지금과 같으면 400 `SAME_PASSWORD`(MEM-04와 같음, 잠금 그대로) | `APP_USER`, `VERIFICATION_CODE` | 없음 | ✅ |
 | AUTH-11 | `POST /api/auth/admin/verify-code` | 관리자 로그인 2단계 인증 (6자리 번호). 통과 `{ token, user }`, 임시 비밀번호면 `{ passwordChangeRequired, passwordSetupToken }` | `VERIFICATION_CODE`(`ADMIN_LOGIN`) | 없음(challengeToken) | ✅ |
 | AUTH-12 | `POST /api/auth/admin/password-setup` | 관리자 첫 비밀번호 설정 `{ passwordSetupToken, newPassword }` → `{ token, user }` | `APP_USER` | 없음(setup 토큰) | ✅ (새 경로) |
 | AUTH-13 | `POST /api/auth/nickname/check` | N-02-1 닉네임 중복 확인 `{ nickname }` → `{ available }` (주소에 닉네임을 남기지 않으려고 POST, 가입 때 서버가 다시 막음) | `APP_USER` | 없음 | ✅ (FP-219, PR #89) |

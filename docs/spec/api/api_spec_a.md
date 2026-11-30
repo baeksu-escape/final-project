@@ -3,7 +3,7 @@
 > A팀(우찬·경환) API의 요청·응답 상세다. 관리: A팀. 작성 규칙은 [README](README.md) 3장, 전체 목록과 ID는 [API 정의서](api_definition.md)에 있다.
 >
 > - **원본:** 우찬 님 「A팀 API 명세 — 반영 요청(11/16)」. develop `bfe6b94`(PR #50·#52·#53 병합 후)의 실제 Spring Controller·DTO에서 뽑은 내용이다. 🆕 11/18 이 파일로 옮겼다(그 전에는 정의서에 요약만 있었다). 그 뒤 코드가 바뀌면 A팀이 이 파일을 고친다.
-> - 🆕 최근 변경 (11/30, FP-297): 잠금 종류(`lockTypeCode` `AUTO_FAIL`·`ADMIN`, DDL C21). AUTH-01·04·05 잠긴 계정은 비밀번호와 상관없이 423, 관리자가 잠근 회원 423 `ACCOUNT_LOCKED_BY_ADMIN`, 관리자 계정은 10회째부터 잠그지 않고 30분 429. AUTH-08(재설정)·10 관리자가 잠근 회원 423, 찾기 이름은 빈 값·50자만 400(가입 형식 안 봄, AUTH-09도). ADM-06 관리자 계정 잠금 409 `CANNOT_LOCK_ADMIN`, ADM-05·06·08 `lockTypeCode` 추가
+> - 🆕 최근 변경 (11/30, FP-297): 잠금 종류(`lockTypeCode` `AUTO_FAIL`·`ADMIN`, DDL C21). AUTH-01·04·05 잠긴 계정은 비밀번호와 상관없이 423, 관리자가 잠근 회원 423 `ACCOUNT_LOCKED_BY_ADMIN`, 관리자 계정은 10회째부터 잠그지 않고 30분 429. AUTH-08(재설정)·10 관리자가 잠근 회원 423, 찾기 이름은 빈 값·50자만 400(가입 형식 안 봄, AUTH-09도). ADM-06 관리자 계정 잠금 409 `CANNOT_LOCK_ADMIN`, ADM-05·06·08 `lockTypeCode` 추가. 보완: AUTH-10 지금과 같은 비밀번호 400 `SAME_PASSWORD`(MEM-04와 같음), 관리자 계정은 잠그는 SQL에서도 잠기지 않음
 > - 🆕 최근 변경 (11/27, FP-258 PR #173 검수): AUTH-06 필수 동의 `agreeTerms`·`agreePrivacy` 각각 검사(`agreeCreditInfo` 삭제), AUTH-06·10, MEM-04 64자 초과 문구, AUTH-01·05 10회째 잠기는 관리자·AUTH-11 잠긴 관리자 423 `ADMIN_ACCOUNT_LOCKED`, AUTH-01·05 IP 실패 제한을 요청 전에 셈, AUTH-07·14 하루 상한을 동시 요청에도 지킴
 > - 🆕 최근 변경 (11/27, FP-258 13차-1): 같은 IP 반복 시도 제한 429 `TOO_MANY_REQUESTS`(AUTH-01·05·07·13·14·16), 인증코드 하루 10회 상한 429 `CODE_SEND_DAILY_LIMIT`(AUTH-07·14), AUTH-06 필수 동의 2개 따로 받기(`agreeTerms`·`agreePrivacy`), 새 비밀번호 ASCII 출력 문자만(AUTH-06·10, MEM-04), AUTH-01·05 실패 횟수를 계정 행 잠금으로 셈
 > - 🆕 최근 변경 (11/27, FP-258 12차): AUTH-16 아이디 중복 확인 추가(가입 4단계 [중복 확인], AUTH-13과 같은 모양)
@@ -50,7 +50,7 @@
 | AUTH-07 | `POST /api/auth/email/send` | `{ email, purpose, loginId }` | `{ expiresInSeconds }` | 없음 | ✅ 🆕 11/26 `purpose`에 `FIND_ID`(가입 여부와 상관없이 보냄). 🆕 11/27 이메일 형식은 `SIGNUP`·`CHANGE_EMAIL`만 새 규칙, `FIND_ID`·`RESET_PASSWORD`는 기본 형식(@·점·100자)만 본다(기존 이메일 허용) |
 | AUTH-08 | `POST /api/auth/email/verify` | `{ email, code, purpose, loginId, name }` 🆕 11/26 | `{ verificationToken }` | 없음 | ✅ 🆕 11/26 `RESET_PASSWORD`는 아이디·이메일·이름이 같은 계정만(아니면 404), `FIND_ID`는 계정을 보지 않음. 🆕 11/26 2차 `RESET_PASSWORD`는 이름 형식(가입과 같은 규칙)을 코드보다 먼저 보고 틀리면 400 `INVALID_INPUT`(`name` 칸). 🆕 11/30 FP-297 이름은 가입 형식을 보지 않고 빈 값·50자 초과만 400, 찾은 회원이 관리자가 잠근 계정이면 423 `ACCOUNT_LOCKED_BY_ADMIN`(코드는 확인 처리 안 함) |
 | AUTH-09 | `POST /api/auth/find-id` | `{ method, name, phone, email, verificationToken }` 🆕 11/26 | `{ maskedLoginId, loginId }` 🆕 11/26 | 없음 | ✅ (관리자 계정은 찾지 않음) 🆕 11/26 FP-258 `method` `PHONE`이면 `phone` + AUTH-15 토큰, `EMAIL`이면 `email` + AUTH-08 토큰(둘 다 목적 `FIND_ID`). 방법이 틀리면 400 `INVALID_INPUT`(`method` 칸), 토큰이 없으면 가입과 같은 400(휴대폰 `phone` 칸·이메일 `EMAIL_VERIFICATION_REQUIRED`). 이름이 같은 일반 회원이 없으면 404(토큰은 쓰지 않은 채 남음). 🆕 11/26 2차 이름 형식이 틀리면 맨 먼저 400 `INVALID_INPUT`(`name` 칸). 🆕 11/30 FP-297 이름은 가입 형식을 보지 않고 빈 값·50자 초과만 400, 같은지는 저장된 이름과 비교 |
-| AUTH-10 | `POST /api/auth/password/reset` | `{ loginId, name, email, emailVerificationToken, newPassword }` 🆕 11/26 | `{}` | 없음 | ✅ (관리자 아이디는 "없는 계정"과 같은 404) 🆕 11/26 아이디·이메일·이름이 같은 계정만, 아니면 같은 404. 2차 이름 형식이 틀리면 맨 먼저 400 `INVALID_INPUT`(`name` 칸). 🆕 11/30 FP-297 이름은 빈 값·50자 초과만 400. 10회 실패 잠금(`AUTO_FAIL`)만 풀고, 관리자가 잠근 회원은 토큰을 쓰기 전에 423 `ACCOUNT_LOCKED_BY_ADMIN` |
+| AUTH-10 | `POST /api/auth/password/reset` | `{ loginId, name, email, emailVerificationToken, newPassword }` 🆕 11/26 | `{}` | 없음 | ✅ (관리자 아이디는 "없는 계정"과 같은 404) 🆕 11/26 아이디·이메일·이름이 같은 계정만, 아니면 같은 404. 2차 이름 형식이 틀리면 맨 먼저 400 `INVALID_INPUT`(`name` 칸). 🆕 11/30 FP-297 이름은 빈 값·50자 초과만 400. 10회 실패 잠금(`AUTO_FAIL`)만 풀고, 관리자가 잠근 회원은 토큰을 쓰기 전에 423 `ACCOUNT_LOCKED_BY_ADMIN`. 그다음 새 비밀번호가 지금 비밀번호와 같으면 400 `SAME_PASSWORD`(`newPassword` 칸, "지금 쓰는 비밀번호와 같습니다. 다른 비밀번호를 입력해 주세요.", MEM-04와 같음) — 토큰은 쓰지 않고 잠금·비밀번호도 그대로 |
 | AUTH-11 | `POST /api/auth/admin/verify-code` | `{ challengeToken, code }` | 통과: `{ token, user, passwordChangeRequired: false }`<br>임시 비밀번호: `{ passwordChangeRequired: true, passwordSetupToken }` | 없음(challengeToken) | ✅ |
 | AUTH-12 🟡 | `POST /api/auth/admin/password-setup` | `{ passwordSetupToken, newPassword }` | `{ token, user }` | 없음(setup 토큰) | ✅ |
 | AUTH-13 | `POST /api/auth/nickname/check` | `{ nickname }` | `{ available }` | 없음 | ✅ (FP-219, PR #89 · ID는 정의서에서 확정 🆕 11/19) |
@@ -175,7 +175,7 @@
 | 400 | `INVALID_INPUT` | 입력 형식 오류(`fieldErrors` 포함) |
 | 400 | `INVALID_PASSWORD` | 비밀번호 확인 실패(MEM-02·MEM-07 등) |
 | 400 | `INVALID_VERIFICATION_CODE`, `VERIFICATION_CODE_EXPIRED`, `VERIFICATION_ATTEMPTS_EXCEEDED` | 인증번호 틀림·만료·5회 초과 (🆕 11/18 휴대폰 인증 포함 — 휴대폰·이메일은 세 경우 모두 `INVALID_VERIFICATION_CODE`) |
-| 400 | `EMAIL_VERIFICATION_REQUIRED`, `SAME_EMAIL`, `SAME_PASSWORD`, `SAME_NICKNAME` 🆕 11/23 | 이메일 인증 누락, 같은 값으로 변경(`SAME_NICKNAME`은 MEM-08) |
+| 400 | `EMAIL_VERIFICATION_REQUIRED`, `SAME_EMAIL`, `SAME_PASSWORD`, `SAME_NICKNAME` 🆕 11/23 | 이메일 인증 누락, 같은 값으로 변경(`SAME_NICKNAME`은 MEM-08). 🆕 11/30 `SAME_PASSWORD`는 MEM-04와 AUTH-10 재설정이 같은 문구로 쓴다(FP-297) |
 | 400 | `SAME_JOB_TYPE` 🆕 11/28 | 지금 직군과 같은 직군으로 변경(MEM-05) — "지금 직군과 같습니다. 다른 직군을 골라 주세요." |
 | 400 | `ADMIN_CHALLENGE_INVALID`, `PASSWORD_SETUP_INVALID` | 관리자 1회용 토큰 만료·재사용 |
 | 400 | `ACCESS_REASON_REQUIRED` | ADM-08 사유 없음 |
