@@ -43,6 +43,8 @@ export default function LandingCinema() {
     const v = sceneValues(p)
     section.style.setProperty('--shrink', v.shrink.toFixed(4))
     section.style.setProperty('--title', v.title.toFixed(4))
+    // 첫 문구가 다 사라지면 표시를 달아 CSS가 [시작하기]째로 숨긴다 — 보이지 않는 버튼이 눌리거나 포커스를 받지 않게
+    section.toggleAttribute('data-intro-gone', v.title >= 1)
     section.style.setProperty('--swap', v.swap.toFixed(4))
     section.style.setProperty('--screen', v.screen.toFixed(4))
     section.style.setProperty('--screen-out', v.screenOut.toFixed(4))

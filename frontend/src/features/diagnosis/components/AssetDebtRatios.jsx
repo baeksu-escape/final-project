@@ -22,6 +22,11 @@ const OVERALL_MESSAGES = {
   caution: '주의 단계인 지표가 있어요. 아래 지표를 확인해 보세요.',
   danger: '위험 단계인 지표가 있어요. 부채 부담을 먼저 살펴보세요.',
   unavailable: '판단할 수 있는 지표가 부족해요. 입력값을 확인해 주세요.',
+
+  // 계산 결과가 없을 때(상태 배너와 같은 이유 구분)
+  invalid: '금액 형식을 확인해 주세요. 잘못된 금액으로는 계산하지 않아요.',
+  failed: '건전성을 계산하지 못했어요. 잠시 뒤 다시 시도해 주세요.',
+  pending: '입력한 금액으로 계산하는 중이에요.',
 }
 
 // 반원 게이지 크기 — 신용 리포트 ScoreGauge와 같은 모양(각진 굵은 띠, 구간별 옅은 색, 경계마다 흰 눈금과 숫자)
@@ -42,14 +47,16 @@ function arc(from, to, max, radius) {
 }
 
 // N-16-1·N-16-2 종합 상태 줄과 지표 게이지 카드 3장. 그래프 범위를 넘거나 계산할 수 없는 경우를 안내한다.
-export default function AssetDebtRatios({ result }) {
-  const incomplete = METRICS.some(({ key }) => result?.ratios?.[key]?.value == null)
+//   statusKey: 페이지가 정한 상태(결과가 있으면 overallRisk, 없으면 invalid·failed·pending) — 상태 배너와 같은 값
+export default function AssetDebtRatios({ result, statusKey }) {
+  const incomplete = result != null && METRICS.some(({ key }) => result.ratios?.[key]?.value == null)
   const overall = result?.overallRisk ?? 'unavailable'
+  const messageKey = statusKey ?? overall
   return <>
     <section className={`ad-overall ad-risk--${overall}`} aria-label="건전성 진단 종합">
       <div className="ad-overall__text">
         <h2>건전성 진단</h2>
-        <p>{OVERALL_MESSAGES[overall] ?? OVERALL_MESSAGES.unavailable}</p>
+        <p>{OVERALL_MESSAGES[messageKey] ?? OVERALL_MESSAGES.unavailable}</p>
         {incomplete && <p className="ad-hint">일부 비율은 계산할 수 없습니다. 확인 가능한 지표의 위험·주의 단계는 그대로 표시합니다.</p>}
       </div>
       <Chip>종합 {LABELS[overall] ?? '계산 불가'}</Chip>

@@ -150,6 +150,11 @@
   pointer-events: none;
 }
 
+/* 첫 문구가 다 사라진 뒤 — 투명해진 [시작하기]가 클릭·키보드 포커스를 받지 않게 숨긴다(LandingCinema가 data-intro-gone을 단다) */
+.cinema[data-intro-gone] .cinema__intro {
+  visibility: hidden;
+}
+
 .cinema__eyebrow {
   font-size: clamp(15px, 1.4vw, 20px);
   font-weight: 700;

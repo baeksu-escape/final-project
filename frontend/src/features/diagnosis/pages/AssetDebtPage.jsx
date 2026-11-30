@@ -36,6 +36,10 @@ const BANNER_COPY = {
   caution: { title: '주의가 필요한 지표가 있어요', desc: '주의 단계인 지표를 위에서 확인하고, 시나리오로 상환 부담이 어떻게 달라지는지 비교해 보세요.' },
   danger: { title: '부채 부담을 먼저 점검해 보세요', desc: '위험 단계인 지표가 있어요. 시나리오로 상환액·부채를 바꿨을 때를 비교해 보세요.' },
   unavailable: { title: '아직 판단할 수 있는 지표가 부족해요', desc: '총자산·연소득·총부채를 입력하면 건전성 단계를 바로 보여 드려요.' },
+  // 계산 결과(result)가 없을 때 — "입력해 주세요"와 구분한다
+  invalid: { title: '금액 형식을 확인해 주세요', desc: '잘못된 금액으로는 건전성을 계산하지 않아요. 내 재무 상태의 입력 칸을 확인해 주세요.' },
+  failed: { title: '건전성을 계산하지 못했어요', desc: '잠시 뒤 다시 시도하거나 금액을 바꿔 다시 계산해 보세요.' },
+  pending: { title: '건전성을 계산하는 중이에요', desc: '입력한 금액으로 상환 부담률과 부채 비율을 계산하고 있어요.' },
 }
 
 // N-16-1·N-16-2·N-16-3 회원의 저장 기준값으로 건전성을 비교한다. 입력 변경은 저장하지 않는다.
@@ -88,7 +92,9 @@ export default function AssetDebtPage() {
   const calculating = !invalid && !(previewInScope && preview.signature === valuesSignature)
   const workerLabel = JOB_TYPE_LABELS[user?.jobType] ?? '내 직군'
   const overall = result?.overallRisk ?? 'unavailable'
-  const banner = BANNER_COPY[overall] ?? BANNER_COPY.unavailable
+  // 결과가 없으면 이유를 나눈다: 형식 오류 / 계산 실패 / 첫 계산 중. 결과가 있을 때만 종합 단계 문구를 쓴다.
+  const bannerKey = result ? overall : invalid ? 'invalid' : calculationError ? 'failed' : calculating ? 'pending' : overall
+  const banner = BANNER_COPY[bannerKey] ?? BANNER_COPY.unavailable
 
   // 재무 요약 — 내 금액과 내 연령대 평균 대비 %. 연령대 이름은 서버 ageBandCode에서(30대·50대 이상 등).
   // 평균이 없으면(조회 실패·형식 오류·출생연도 없음·인원 부족) 이유를 쓰고 직군 평균으로 대신 채우지 않는다.
@@ -142,7 +148,7 @@ export default function AssetDebtPage() {
       </div>
       {/* 오른쪽: 종합 상태 → 게이지 3장 → 평균 비교 → 재무 요약 정보 */}
       <div className="ad-main">
-        <AssetDebtRatios result={result} />
+        <AssetDebtRatios result={result} statusKey={bannerKey} />
         <AssetDebtPeerComparison values={values} peer={baseline.peer} workerLabel={workerLabel} />
         <Card title="재무 요약 정보" className="ad-summary-section">
           <div className="ad-summary-grid">
