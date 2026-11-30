@@ -14,9 +14,9 @@ function errorMessage(error) {
 }
 
 // N-31-2 AI 요약 카드 — 버튼을 누르면 RPT-04로 평가 한 건을 3문장으로 요약해 보여 준다.
-// 이미 저장된 요약(리포트 응답의 aiSummary)이 있으면 처음부터 그 문장을 보여 준다.
-export default function AiSummaryCard({ requestId, initialSummary }) {
-  const [summary, setSummary] = useState(initialSummary || '')
+// 리포트를 열 때마다 버튼부터 보인다. 이미 저장된 요약이 있으면 버튼을 눌렀을 때 서버가 AI를 다시 부르지 않고 바로 돌려준다.
+export default function AiSummaryCard({ requestId }) {
+  const [summary, setSummary] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
   const activeRef = useRef(true)

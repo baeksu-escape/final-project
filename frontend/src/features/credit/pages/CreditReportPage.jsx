@@ -94,7 +94,7 @@ export default function CreditReportPage() {
           {/* N-31-2 FP-182 요약 그래프 아래에 AI 요약 카드를 붙이고 두 열의 아래 끝을 맞춘다 */}
           <div className="ai-summary-side">
             <CreditReportSummaryCard factors={report.shap?.factors} />
-            <AiSummaryCard requestId={report.requestId} initialSummary={report.aiSummary} />
+            <AiSummaryCard requestId={report.requestId} />
           </div>
         </div>
       )}
