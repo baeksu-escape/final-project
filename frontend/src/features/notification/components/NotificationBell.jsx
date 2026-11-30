@@ -23,6 +23,9 @@ const CloseIcon = () => (
 // D-23 헤더 알림 패널은 안 읽은 알림을 최근 5건까지만 보여 주고(나머지는 전체 보기), 읽음 처리 후 내부 화면으로 이동하며 바깥 클릭·Esc로 닫는다.
 const PANEL_LIMIT = 5
 
+// D-23 알림에서 열 때 상세를 다시 읽도록 이동 시각을 돌려준다(클릭할 때만 호출한다).
+const navigationStamp = () => Date.now()
+
 export default function NotificationBell({ enabled = true }) {
   const [open, setOpen] = useState(false)
   const [actionError, setActionError] = useState('')
@@ -37,12 +40,9 @@ export default function NotificationBell({ enabled = true }) {
 
   useEffect(() => {
     if (!open) return undefined
-    // D-23 패널 바깥 클릭은 닫고 종 버튼으로 포커스를 돌린다.
+    // D-23 패널 바깥을 누르면 패널만 닫고, 누른 곳의 포커스는 그대로 둬 댓글칸·입력칸 입력이 막히지 않게 한다.
     const closeOutside = (event) => {
-      if (!rootRef.current?.contains(event.target)) {
-        setOpen(false)
-        window.requestAnimationFrame(() => triggerRef.current?.focus())
-      }
+      if (!rootRef.current?.contains(event.target)) setOpen(false)
     }
     // D-23 Esc는 알림 패널을 닫고 다시 연 종 버튼에 포커스를 둔다.
     const closeEscape = (event) => {
@@ -62,7 +62,8 @@ export default function NotificationBell({ enabled = true }) {
     try {
       if (!item.read && !(await notifications.markRead(item.notificationId))) return
       setOpen(false)
-      if (item.linkUrl) navigate(item.linkUrl)
+      // D-23 같은 주소의 새 댓글 알림도 다시 불러오도록 이동 시각을 state로 실어 보낸다.
+      if (item.linkUrl) navigate(item.linkUrl, { state: { notificationRefresh: navigationStamp() } })
     } catch { setActionError('읽음 처리에 실패했어요.') }
   }
   // D-23 X 버튼 — 이동하지 않고 읽음 처리만 해서 드롭다운에서 뺀다(알림 페이지에는 읽음으로 남음).

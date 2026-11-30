@@ -24,21 +24,26 @@
          ORDER BY NOTIFICATION_ID DESC
          FETCH FIRST #{limit} ROWS ONLY
     </select>
+    <!-- FP-284·D-23 본인 안 읽은 알림 개수를 센다. -->
     <select id="countUnread" resultType="long">
         SELECT COUNT(*) FROM USER_NOTIFICATION WHERE USER_ID = #{userId} AND READ_AT IS NULL
     </select>
+    <!-- FP-284·D-23 본인 알림 한 건을 번호와 회원 번호가 모두 맞을 때만 조회한다. -->
     <select id="selectOwned" resultType="com.baeksuescape.notification.dto.NotificationRow">
         SELECT <include refid="columns"/> FROM USER_NOTIFICATION
          WHERE USER_ID = #{userId} AND NOTIFICATION_ID = #{notificationId}
     </select>
+    <!-- FP-284·D-23 본인 안 읽은 알림 한 건만 READ_AT을 채운다. 이미 읽었으면 갱신 건수는 0이다. -->
     <update id="markRead">
         UPDATE USER_NOTIFICATION SET READ_AT = #{now}
          WHERE USER_ID = #{userId} AND NOTIFICATION_ID = #{notificationId} AND READ_AT IS NULL
     </update>
+    <!-- FP-284·D-23 본인 안 읽은 알림 전체의 READ_AT을 채운다. -->
     <update id="markAllRead">
         UPDATE USER_NOTIFICATION SET READ_AT = #{now}
          WHERE USER_ID = #{userId} AND READ_AT IS NULL
     </update>
+    <!-- FP-284·D-23 알림 한 건을 저장하고 생성된 NOTIFICATION_ID를 객체에 돌려준다. -->
     <insert id="insert" useGeneratedKeys="true" keyProperty="notificationId" keyColumn="NOTIFICATION_ID">
         INSERT INTO USER_NOTIFICATION
             (USER_ID, NOTIFICATION_TYPE_CODE, TITLE, CONTENT, LINK_URL, CREATED_AT)
