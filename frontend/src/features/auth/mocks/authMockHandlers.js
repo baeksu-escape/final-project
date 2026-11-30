@@ -16,6 +16,7 @@ import {
   LOGIN_TEMP_BLOCK_FAILURES,
   LOGIN_TEMP_BLOCK_MINUTES,
   PHONE_PURPOSES,
+  SAME_PASSWORD_MESSAGE,
   loginTemporarilyBlockedMessage,
 } from '../authConstants.js'
 import {
@@ -445,7 +446,9 @@ registerMockHandlers({
   },
 
   // N-03 비밀번호 재설정 — 이름(FP-297 빈 값·길이만, 400 name 칸) → 아이디·이메일·이름(FP-258)이 같은 계정(없으면 404, 토큰은 남음)
-  //   → FP-297 관리자가 잠근 회원이면 423(토큰은 남음) → 이메일 인증 토큰 사용 순서로 보고 새 비밀번호로 바꾼다. 서버처럼 10회 실패 잠금과 실패 횟수도 푼다.
+  //   → FP-297 관리자가 잠근 회원이면 423(토큰은 남음) → 지금 비밀번호와 같으면 400 SAME_PASSWORD(newPassword 칸, 잠금 그대로)
+  //   → 이메일 인증 토큰 사용 순서로 보고 새 비밀번호로 바꾼다. 서버처럼 10회 실패 잠금과 실패 횟수도 푼다.
+  //   비밀번호가 없는 데모 계정(password null)은 같은지 비교하지 않는다.
   'POST /api/auth/password/reset': ({ body }) => {
     assertFindName(body?.name)
     if (!isValidPassword(body?.newPassword)) throw new ApiError(400, '비밀번호 규칙을 지켜 주세요.')
@@ -454,6 +457,12 @@ registerMockHandlers({
     const account = accounts.find((item) => item.loginId === loginId && item.email === email && nameMatches(item, body.name))
     if (!account) throw new ApiError(404, NO_MATCH_MESSAGE)
     if (isLockedByAdmin(account)) throw lockedByAdminError()
+    if (account.password !== null && account.password === body.newPassword) {
+      throw new ApiError(400, SAME_PASSWORD_MESSAGE, {
+        code: AUTH_ERROR_CODES.SAME_PASSWORD,
+        fieldErrors: [{ field: 'newPassword', message: SAME_PASSWORD_MESSAGE }],
+      })
+    }
     consumeVerification(body.emailVerificationToken, {
       purpose: EMAIL_PURPOSES.RESET_PASSWORD,
       email,

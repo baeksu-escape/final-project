@@ -38,6 +38,7 @@ import org.springframework.transaction.support.TransactionOperations;
 import com.baeksuescape.admin.service.AdminAuthService;
 import com.baeksuescape.global.TestKeys;
 import com.baeksuescape.global.exception.ApiException;
+import com.baeksuescape.global.exception.ErrorResponse.FieldErrorItem;
 import com.baeksuescape.global.log.SystemLogMapper;
 import com.baeksuescape.global.log.SystemLogService;
 import com.baeksuescape.global.security.JwtTokenProvider;
@@ -758,6 +759,43 @@ class AuthServiceTest {
                 });
         verify(emailVerification, never()).consume(anyString(), any(), anyString(), anyLong());
         verify(userMapper, never()).updatePasswordAndUnlock(anyLong(), anyString(), any());
+    }
+
+    // FP-297 지금 비밀번호와 같은 새 비밀번호는 마이페이지 변경과 같은 400 SAME_PASSWORD(newPassword 칸) — 토큰을 쓰지 않고 비밀번호도 그대로다.
+    @Test
+    void 재설정은_지금_비밀번호와_같으면_400_SAME_PASSWORD이고_바꾸지_않는다() {
+        given(userMapper.selectUserByLoginIdAndEmailHmac("employee", HMAC.email("employee@example.com"))).willReturn(UserFixtures.user(7L, "employee"));
+        assertThatThrownBy(() -> service.resetPassword(new AuthRequests.PasswordReset("employee", "employee@example.com", "token", PASSWORD, "홍길동")))
+                .isInstanceOfSatisfying(ApiException.class, e -> {
+                    assertThat(e.getStatus().value()).isEqualTo(400);
+                    assertThat(e.getCode()).isEqualTo("SAME_PASSWORD");
+                    assertThat(e.getMessage()).isEqualTo("지금 쓰는 비밀번호와 같습니다. 다른 비밀번호를 입력해 주세요.");
+                    assertThat(e.getFieldErrors()).extracting(FieldErrorItem::field).containsExactly("newPassword");
+                });
+        verify(emailVerification, never()).consume(anyString(), any(), anyString(), anyLong());
+        verify(userMapper, never()).updatePasswordAndUnlock(anyLong(), anyString(), any());
+    }
+
+    // FP-297 10회 실패로 잠긴 회원이 같은 비밀번호로 재설정해도 400 SAME_PASSWORD이고 잠금은 그대로(풀리지 않음).
+    @Test
+    void 잠긴_회원도_같은_비밀번호로는_재설정되지_않고_잠금이_남는다() {
+        UserAccount locked = UserFixtures.account(7L, "employee", UserAccount.ROLE_USER, UserAccount.LOCKED);
+        locked.setLockTypeCode(UserAccount.LOCK_AUTO_FAIL);
+        given(userMapper.selectUserByLoginIdAndEmailHmac("employee", HMAC.email("employee@example.com"))).willReturn(locked);
+        assertThat(codeOf(() -> service.resetPassword(new AuthRequests.PasswordReset("employee", "employee@example.com", "token", PASSWORD, "홍길동"))))
+                .isEqualTo("400 SAME_PASSWORD");
+        verify(userMapper, never()).updatePasswordAndUnlock(anyLong(), anyString(), any());
+        verify(emailVerification, never()).consume(anyString(), any(), anyString(), anyLong());
+    }
+
+    // FP-297 관리자가 잠근 회원은 같은 비밀번호여도 423이 먼저다(순서: 관리자 잠금 거절 → 같은 비밀번호 검사).
+    @Test
+    void 관리자가_잠근_회원은_같은_비밀번호여도_423이_먼저다() {
+        UserAccount locked = UserFixtures.account(7L, "employee", UserAccount.ROLE_USER, UserAccount.LOCKED);
+        locked.setLockTypeCode(UserAccount.LOCK_ADMIN);
+        given(userMapper.selectUserByLoginIdAndEmailHmac("employee", HMAC.email("employee@example.com"))).willReturn(locked);
+        assertThat(codeOf(() -> service.resetPassword(new AuthRequests.PasswordReset("employee", "employee@example.com", "token", PASSWORD, "홍길동"))))
+                .isEqualTo("423 ACCOUNT_LOCKED_BY_ADMIN");
     }
 
     // FP-297 10회 실패로 잠긴 회원(AUTO_FAIL)은 지금처럼 재설정하면 풀린다.

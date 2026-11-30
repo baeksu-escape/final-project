@@ -89,6 +89,16 @@ public final class AuthErrors {
         if (error != null) throw invalidField("name", error);
     }
 
+    // FP-222 새 비밀번호가 지금 비밀번호와 같을 때 문구(프론트 authConstants.js SAME_PASSWORD_MESSAGE와 같음).
+    // FP-297 마이페이지 변경(MEM-04)과 비밀번호 찾기 재설정(AUTH-10)이 이 문구·오류 하나를 함께 쓴다.
+    public static final String SAME_PASSWORD_MESSAGE = "지금 쓰는 비밀번호와 같습니다. 다른 비밀번호를 입력해 주세요.";
+
+    // 400 SAME_PASSWORD(newPassword 칸).
+    public static ApiException samePassword() {
+        return new ApiException(HttpStatus.BAD_REQUEST, "SAME_PASSWORD", SAME_PASSWORD_MESSAGE,
+                List.of(new FieldErrorItem("newPassword", SAME_PASSWORD_MESSAGE)));
+    }
+
     public static ApiException duplicateLoginId() {
         return new ApiException(HttpStatus.CONFLICT, "DUPLICATE_LOGIN_ID", "이미 사용 중인 아이디입니다.");
     }

@@ -29,7 +29,8 @@ public class MyPageService {
     // DIM_WORKER_TYPE 코드(프론트 common/config/jobTypes.js와 같은 값).
     static final Set<String> JOB_TYPES = Set.of("EMPLOYEE", "SELF_EMPLOYED", "FREELANCER");
     // FP-222 MEM-04 새 비밀번호가 지금 비밀번호와 같을 때 문구(프론트 authConstants.js SAME_PASSWORD_MESSAGE와 같음).
-    static final String SAME_PASSWORD_MESSAGE = "지금 쓰는 비밀번호와 같습니다. 다른 비밀번호를 입력해 주세요.";
+    // FP-297 문구는 AuthErrors 한 곳에 두고(비밀번호 찾기 재설정과 함께 씀) 이 이름은 그대로 둔다.
+    static final String SAME_PASSWORD_MESSAGE = AuthErrors.SAME_PASSWORD_MESSAGE;
     // FP-222 MEM-08 새 닉네임이 지금 닉네임과 같을 때 문구(프론트 authConstants.js SAME_NICKNAME_MESSAGE와 같음).
     static final String SAME_NICKNAME_MESSAGE = "지금 쓰는 닉네임과 같습니다.";
     // FP-298 N-04-8 지금 직군과 같은 직군으로 바꾸려 할 때 문구.
@@ -130,10 +131,7 @@ public class MyPageService {
         // FP-258 64자를 넘으면 길이 안내 문구(가입·재설정과 같음).
         String passwordError = AccountRules.newPasswordError(request.newPassword(), "비밀번호 규칙을 지켜 주세요.");
         if (passwordError != null) throw AuthErrors.invalidField("newPassword", passwordError);
-        if (passwordMatches(account, request.newPassword())) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "SAME_PASSWORD", SAME_PASSWORD_MESSAGE,
-                    List.of(new FieldErrorItem("newPassword", SAME_PASSWORD_MESSAGE)));
-        }
+        if (passwordMatches(account, request.newPassword())) throw AuthErrors.samePassword();
         userMapper.updatePassword(userId, passwordEncoder.encode(request.newPassword()), LocalDateTime.now(clock));
     }
 
