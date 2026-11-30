@@ -1,0 +1,8 @@
+# FP-286 백엔드 이미지에 넣지 않는 것 — 비밀값 설정 파일(실행할 때 연결), 빌드 결과, 테스트, 편집기 파일
+src/main/resources/application*.properties
+target/
+src/test/
+.mvn/wrapper/maven-wrapper.jar
+.idea/
+*.iml
+.vscode/
