@@ -78,8 +78,9 @@ public class LoungeSearchIndexer {
         } catch (RuntimeException e) {
             finishRebuilding();
             // ES·DB·설정 파일 어느 쪽이 실패해도 서버 시작은 멈추지 않는다
-            log.warn("라운지 검색 색인을 다시 만들지 못했습니다({}). 라운지 검색은 기존 방식으로 동작합니다(elasticsearch/README.md).",
-                    e.getClass().getSimpleName());
+            // 색인 이름을 넣어 성공 로그와 같은 낱말(lounge_posts)로 찾을 수 있게 한다(elasticsearch/README.md 6장)
+            log.warn("라운지 검색 색인 {}을(를) 다시 만들지 못했습니다({}). 라운지 검색은 기존 방식으로 동작합니다(elasticsearch/README.md).",
+                    LoungeSearchIndex.INDEX_NAME, e.getClass().getSimpleName());
             return;
         }
         // 준비됨을 먼저 켜야 그 뒤의 변경은 바로 맞추고, 그 전의 변경은 아래에서 맞춰 빠지는 글이 없다
@@ -105,8 +106,8 @@ public class LoungeSearchIndexer {
             return true;
         } catch (RuntimeException e) {
             // ES뿐 아니라 DB 오류도 여기서 멈춘다. 커밋 뒤 처리의 예외가 밖으로 나가면 이미 저장된 글이 화면에는 오류로 보인다.
-            log.warn("라운지 글 {} 검색 색인을 맞추지 못했습니다({}). 서버를 다시 켤 때까지 라운지 검색은 기존 방식으로 동작합니다.", id,
-                    e.getClass().getSimpleName());
+            log.warn("라운지 글 {} 검색 색인 {}을(를) 맞추지 못했습니다({}). 서버를 다시 켤 때까지 라운지 검색은 기존 방식으로 동작합니다.", id,
+                    LoungeSearchIndex.INDEX_NAME, e.getClass().getSimpleName());
             return false;
         }
     }

@@ -96,7 +96,8 @@ Elasticsearch가 꺼져 있거나 주소가 틀리면 백엔드는 그대로 켜
 ## 6. 시연할 때
 검색을 켠 PC(시연 PC) 한 대로 시연한다는 기준이다.
 1. 시드 SQL 등 데이터를 **다 넣은 뒤에** 시연 PC에서 켠다. 맨 위 `.env`에 `COMPOSE_PROFILES=search`를 넣고 `docker compose up -d`.
-2. 색인이 만들어졌는지 본다: `docker compose logs backend | findstr lounge_posts` → `다시 만들었습니다. 글 N건`. "다시 만들지 못했습니다"면 검색은 기존 방식이다.
+2. 색인이 만들어졌는지 본다: `docker compose logs --since 5m backend | findstr lounge_posts`의 **마지막 줄**이 `다시 만들었습니다. 글 N건`이면 된 것이다. `다시 만들지 못했습니다`·`맞추지 못했습니다`면 검색은 기존 방식이다.
+   - `--since 5m`(최근 5분)을 붙여야 예전 성공 기록에 속지 않는다. 켠 지 5분이 넘었으면 숫자를 늘린다(예: `--since 30m`).
    - **PC를 다시 켰으면**(Docker Desktop이 컨테이너를 알아서 켠 경우) `docker compose restart backend` 뒤에 이 로그를 다시 본다. 이때는 검색 서버가 준비되기 전에 backend가 먼저 켜질 수 있고, 그러면 다시 켤 때까지 기존 검색이다(켜는 순서는 `docker compose up` 때만 지켜진다).
 3. 글 쓰기·검색은 **시연 PC 화면에서만** 한다. 다른 PC의 backend로 같은 DB에 쓴 글은 시연 PC 검색에 안 나온다(위 5장).
 4. 한 PC에서 STS backend와 Docker backend를 **같은 검색 서버(19200)에 같이 붙이지 않는다.** 나중에 켠 쪽이 자기 DB 기준으로 색인을 덮는다.
