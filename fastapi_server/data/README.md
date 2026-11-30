@@ -32,7 +32,7 @@ fastapi_server/data/
    └─ .handoff_bundle       파일 목록 (지우지 않는다)
 ```
 
-- 생성 코드: `fastapi_server/data_generation/` (v3.7.0 패키지. 서비스 시연 회원·외부 API 더미 출력은 v3.6.1과 같다). 입력 원본 CSV(`financial_credit_synthetic_155746x207.csv`)는 Git에 없다
+- 생성 코드: `fastapi_server/data_generation/` (v3.7.0 패키지. 2026-11-30부터 서비스 시연 회원에도 v3.7.0 소득·지출 규칙을 적용하고 29세 이하의 총자산에 0.5를 곱한다. 학습 데이터 값은 그대로다). 입력 원본 CSV(`financial_credit_synthetic_155746x207.csv`)는 Git에 없다
 - 서비스 DB 더미(학습에 쓰지 않음): `docs/spec/sql/dummy_db/` (DDL·시드·생성기를 한 폴더에 보관)
 - 지금 쓰는 데이터의 폴더 이름(`training/`)에는 버전을 넣지 않는다. 새 버전을 받으면 `training/`을 통째로 교체하고 위 표의 버전만 고친다. 이전 모델을 다시 확인해야 해서 남기는 폴더만 `training_v<버전>/`으로 이름을 바꿔 둔다
 - 공유 드라이브 경로: 팀 디스코드 #파일공유 채널 참고
