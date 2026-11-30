@@ -37,6 +37,7 @@ import com.baeksuescape.community.dto.PostRow;
 import com.baeksuescape.community.mapper.BoardMapper;
 import com.baeksuescape.global.exception.ApiException;
 import com.baeksuescape.global.search.SearchUnavailableException;
+import com.baeksuescape.notification.service.NotificationService;
 
 // FP-192 N-06 신용 라운지 글·댓글 규칙 — 목록·상세(N-06-1), 작성(N-06-2), 댓글(N-06-3), 내 글 수정·삭제(N-06-5·6). DB는 mock으로 대신한다.
 @ExtendWith(MockitoExtension.class)
@@ -54,12 +55,14 @@ class BoardServiceTest {
     private ApplicationEventPublisher events;
     @Mock
     private LoungeSearchService loungeSearch;
+    @Mock
+    private NotificationService notificationService;
 
     private BoardService service;
 
     @BeforeEach
     void setUp() {
-        service = new BoardService(boardMapper, new ContentStatusService(boardMapper, events), events, loungeSearch, CLOCK);
+        service = new BoardService(boardMapper, new ContentStatusService(boardMapper, events), events, loungeSearch, CLOCK, notificationService);
     }
 
     static PostRow post(long postId, long userId, String status) {
@@ -265,7 +268,38 @@ class BoardServiceTest {
         }).given(boardMapper).insertComment(any());
 
         assertThat(service.addComment(ME, 1L, new BoardDtos.CommentWrite(" 좋은 정보네요 ")).commentId()).isEqualTo(21L);
+        verify(notificationService).notifyQuietly(OTHER, "COMMENT_NEW", "내 글에 새 댓글이 달렸어요", "「제목1」에 새 댓글이 달렸어요.", "/lounge?post=1");
         verify(boardMapper, never()).insertPostLog(anyLong(), anyString(), anyString(), any(), any(), anyString(), isNull(), eq(NOW));
+    }
+
+    @Test
+    void commentByAuthor_doesNotNotify() {
+        given(boardMapper.selectPost(1L)).willReturn(post(1, ME, "VISIBLE"));
+        willAnswer(invocation -> {
+            ((CommentRow) invocation.getArgument(0)).setCommentId(22L);
+            return 1;
+        }).given(boardMapper).insertComment(any());
+
+        service.addComment(ME, 1L, new BoardDtos.CommentWrite("내 글에 다는 댓글"));
+
+        verify(notificationService, never()).notifyQuietly(anyLong(), anyString(), anyString(), anyString(), anyString());
+    }
+
+    // N-06-3 글쓴이가 NULL인 글에 댓글을 달아도 댓글은 저장되고, 알림 대상이 없어 알림은 보내지 않는다.
+    @Test
+    @DisplayName("작성자가 NULL인 글에 댓글을 달아도 댓글은 저장되고 알림은 안 보낸다")
+    void 작성자가_NULL인_글에_댓글을_달아도_알림은_안_보낸다() {
+        PostRow orphan = post(1, OTHER, "VISIBLE");
+        orphan.setUserId(null);
+        given(boardMapper.selectPost(1L)).willReturn(orphan);
+        willAnswer(invocation -> {
+            ((CommentRow) invocation.getArgument(0)).setCommentId(23L);
+            return 1;
+        }).given(boardMapper).insertComment(any());
+
+        assertThat(service.addComment(ME, 1L, new BoardDtos.CommentWrite("좋은 글이에요")).commentId()).isEqualTo(23L);
+        verify(boardMapper).insertComment(any());
+        verify(notificationService, never()).notifyQuietly(anyLong(), anyString(), anyString(), anyString(), anyString());
     }
 
     @Test

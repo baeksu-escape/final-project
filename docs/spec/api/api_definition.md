@@ -281,7 +281,7 @@
 
 - 게시글 본문은 DDL C9로 `CLOB` → `VARCHAR2(1300 CHAR)`(PR #80). 기존 DB는 `docs/spec/sql/alter_board_post_content_varchar2.sql`. 공용 DB는 11/18 적용 완료(범영). CLOB 상태의 DB에서도 글쓰기·검색·수정·삭제가 동작하는 것을 11/17 로컬에서 확인했다.
 - 글 카테고리(`BOARD_POST.CATEGORY_CODE`, DDL C15): `CREDIT_SCORE` 신용점수, `LOAN` 대출·상환, `CARD` 카드·결제, `FREE` 자유(기본값). 기존 DB는 `docs/spec/sql/alter_board_post_category.sql`을 실행해야 라운지가 열린다. 🆕 11/25
-- 탈퇴 회원 글은 그대로 두고 작성자만 "탈퇴한 회원"으로 표시한다. 알림(D-25)은 넣지 않았다.
+- 탈퇴 회원 글은 그대로 두고 작성자만 "탈퇴한 회원"으로 표시한다. 알림은 2-9-1(FP-284·FP-300)로 제공한다.
 - 신고로 숨겨진 글·댓글은 작성자도 수정·삭제할 수 없고 관리자만 처리한다(ADM-13). 반려로 숨김이 풀리면 다시 고치거나 지울 수 있다. 숨기기 전 평상시에는 신고가 들어와 있어도 본인이 고치거나 지울 수 있다. 🆕 11/25
 
 ### 2-9. 도움말·AI — 담당 광희 (FP-179)
@@ -293,6 +293,17 @@
 | HELP-03 | `POST /api/chatbot/questions` | N-32-2 자유 질문 AI 설명 (하루 10회, 질문 글은 저장 안 함) | `CHATBOT_QUESTION_LOG`, `APP_SETTING` | USER | ✅ FP-181 🆕 11/26 |
 
 - 서비스 AI는 OpenAI다(decisions.md 1-1, 🆕 11/26 Gemini에서 변경). AI 요약(RPT-04)에는 계산된 숫자·라벨만 넘긴다. 자유 질문(HELP-03)에는 사용자가 쓴 질문 글만 넘긴다(AGENTS.md 5장, D-21).
+
+### 2-9-1. 알림 — 담당 경환 (FP-284) 🆕 11/27
+
+| ID | 메서드 · 경로 | 기능 | 주요 표 | 인증 | 상태 |
+|---|---|---|---|---|---|
+| NOTI-01 | `GET /api/members/me/notifications` | 알림 목록(최신 20건, `unreadOnly`·`type`·`before` 선택, `size` 기본 20·최대 50)·전체 안 읽은 개수 `unreadCount`·다음 페이지 여부 `hasMore` (D-23, 11/27). `unreadOnly`만 쓰고 `type`·`before`가 없는 조회(헤더 드롭다운)는 목록과 `unreadCount`를 같은 시점 기준으로 센다 | `USER_NOTIFICATION` | USER | ✅ 🆕 11/27 |
+| NOTI-02 | `PATCH /api/members/me/notifications/{notificationId}/read` | 알림 읽음 처리(본인 것만, 이미 읽었으면 그대로 200, 남의 것·없는 번호는 404 `NOT_FOUND`) | `USER_NOTIFICATION` | USER | ✅ 🆕 11/27 |
+| NOTI-03 | `PATCH /api/members/me/notifications/read-all` | 안 읽은 알림 모두 읽음 처리, 응답 `updatedCount` | `USER_NOTIFICATION` | USER | ✅ 🆕 11/27 |
+| NOTI-04 | `GET /api/members/me/notifications/stream` | 새 알림 SSE 스트림(`text/event-stream`). 이벤트: `connected`(연결 직후), `notification`(알림 1건, NOTI-01 항목과 같은 모양), 회원 연결 상한 초과로 종료할 때 `replaced`(`{"reason":"limit"}`), 토큰 만료 때 `expired`(`{"reason":"token"}`), 25초마다 `ping` 주석. 로그인은 `Authorization` 헤더(화면은 `fetch` 스트림으로 읽음). 연결 30분 제한·회원당 5개 상한(넘으면 가장 오래된 연결에 `replaced`를 보낸 뒤 종료). 끊기면 화면이 목록을 다시 불러온다 | `USER_NOTIFICATION` | USER | ✅ 🆕 11/27 |
+
+- 알림 종류(`typeCode`)는 `SCORE_NEW`·`COMMENT_NEW`·`REPORT_RESULT`·`WELCOME`이고 `linkUrl`은 서비스 내부 경로만 담는다. 제목·내용에 개인정보 원문을 넣지 않는다.
 
 ### 2-10. 관리자
 
@@ -346,7 +357,7 @@
 
 | 기능 | 이유 |
 |---|---|
-| N-19 금융 이력·자산 이력 알림 | P3, DDL에 표 없음 (D-23 미정) |
+| N-19 금융 이력·자산 이력 알림 | 헤더 알림(FP-284)은 2-9-1로 구현, N-19 전월 대비 부족 팝업은 그대로 P3 (DDL에 표 없음, D-23 미정) |
 | N-29 다국어 지원 | P3, DDL에 표 없음 |
 | N-10 메인(홍보) 페이지 홍보 그래프 | P3, 고정 화면 |
 | N-23 가산점, N-36 비회원 간이 예측 | 삭제된 기능 |
