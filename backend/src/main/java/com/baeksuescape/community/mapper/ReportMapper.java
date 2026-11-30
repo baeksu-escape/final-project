@@ -39,6 +39,9 @@ public interface ReportMapper {
     // N-34-2 한 대상의 신고 전체(최근순)
     List<ReportRow> selectReportsByTarget(@Param("targetType") String targetType, @Param("targetId") long targetId);
 
+    // D-23 FP-301 닫기 전에 한 대상의 미처리 신고자 번호를 중복 없이 읽는다. 신고자가 없는 행은 빼고 알림 수신자만 준다.
+    List<Long> selectOpenReporterUserIds(@Param("targetType") String targetType, @Param("targetId") long targetId);
+
     // N-34-3 한 대상의 미처리 신고를 모두 처리 완료·반려로 닫는다. 닫은 건수를 돌려준다.
     int closeOpenReports(@Param("targetType") String targetType, @Param("targetId") long targetId, @Param("statusCode") String statusCode,
             @Param("resultCode") String resultCode, @Param("handlerUserId") long handlerUserId, @Param("memo") String memo,

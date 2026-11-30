@@ -102,6 +102,8 @@ export default function LoungePage() {
 
   // 상세 — 고른 글이 바뀌거나 댓글·신고 뒤에 다시 읽는다
   const postId = view.postId
+  // D-23 알림으로 들어온 이동 시각. 같은 주소라도 값이 바뀌면 상세를 다시 읽는다.
+  const notificationRefresh = location.state?.notificationRefresh
   useEffect(() => {
     if (postId == null) return undefined
     let alive = true
@@ -111,7 +113,7 @@ export default function LoungePage() {
     return () => {
       alive = false
     }
-  }, [postId, detailVersion])
+  }, [postId, detailVersion, notificationRefresh])
 
   const reloadAll = () => {
     setListVersion((v) => v + 1)

@@ -5,6 +5,7 @@ import static com.baeksuescape.community.service.CommunityCodes.ACTION_RESTORE;
 import static com.baeksuescape.community.service.CommunityCodes.ACTOR_ADMIN;
 import static com.baeksuescape.community.service.CommunityCodes.DELETED;
 import static com.baeksuescape.community.service.CommunityCodes.HIDDEN;
+import static com.baeksuescape.community.service.CommunityCodes.POST;
 import static com.baeksuescape.community.service.CommunityCodes.REASONS;
 import static com.baeksuescape.community.service.CommunityCodes.REPORT_DONE;
 import static com.baeksuescape.community.service.CommunityCodes.REPORT_IN_REVIEW;
@@ -36,6 +37,7 @@ import com.baeksuescape.community.dto.ReportRow;
 import com.baeksuescape.community.mapper.ReportMapper;
 import com.baeksuescape.global.exception.ApiException;
 import com.baeksuescape.global.util.PiiMasking;
+import com.baeksuescape.notification.service.NotificationService;
 
 // FP-193 N-34 신고 접수 게시판(관리자) — 같은 대상의 신고를 묶은 목록(N-34-1), 상세(N-34-2), 처리 결과 저장(N-34-3).
 // 처리는 대상 단위다: 신고 한 건을 골라 처리하면 그 글·댓글의 미처리 신고가 모두 같은 결과로 닫힌다.
@@ -46,12 +48,15 @@ public class AdminReportService {
     private final ContentStatusService contentStatus;
     private final AppSettingService settings;
     private final Clock clock;
+    private final NotificationService notificationService;
 
-    public AdminReportService(ReportMapper reportMapper, ContentStatusService contentStatus, AppSettingService settings, Clock clock) {
+    public AdminReportService(ReportMapper reportMapper, ContentStatusService contentStatus, AppSettingService settings, Clock clock,
+            NotificationService notificationService) {
         this.reportMapper = reportMapper;
         this.contentStatus = contentStatus;
         this.settings = settings;
         this.clock = clock;
+        this.notificationService = notificationService;
     }
 
     // N-34-1 신고 목록 — 필터(상태·사유·기간, 모두 선택)에 맞는 신고를 대상별로 묶는다. 숨김 대상이 먼저, 그다음 최근 신고순.
@@ -85,7 +90,7 @@ public class AdminReportService {
     }
 
     // N-34-3 처리 결과 저장 — 삭제는 대상에 반영하고, 반려는 숨김을 푼다(FP-224부터 숨김 유지 없음). 처리자·시각·메모를 남긴다.
-    // 알림(신고자·작성자)은 D-25에 따라 만들지 않는다.
+    // D-23 FP-301 처리 결과와 삭제·숨김 알림을 해당 회원에게 보내며, 신고자이자 작성자면 한 건만 보낸다.
     @Transactional
     public ReportDtos.ReportProcessed process(long adminUserId, long reportId, ReportDtos.ReportProcess request) {
         ReportRow report = requireReport(reportId);
@@ -109,8 +114,33 @@ public class AdminReportService {
             changeOrFail(type, id, before, after, ACTION_RESTORE, adminUserId, reportId, now);
         }
 
+        // D-23 닫기 전에 알림 받을 신고자 번호를 읽는다. 동시 처리에서 진 요청은 닫은 건수가 0이라 아래에서 알림을 보내지 않는다.
+        List<Long> reporterUserIds = reportMapper.selectOpenReporterUserIds(type, id);
         String reportStatus = RESULT_REJECT.equals(result) ? REPORT_REJECTED : REPORT_DONE;
         int handled = reportMapper.closeOpenReports(type, id, reportStatus, result, adminUserId, blankToNull(request.memo()), now);
+        if (handled < 1) {
+            return new ReportDtos.ReportProcessed(result, after, handled);
+        }
+        long postId = target.parentPostId() == null ? target.targetId() : target.parentPostId();
+        Long ownerUserId = target.ownerUserId();
+        boolean ownerGetsStateNotification = !VISIBLE.equals(after) && !after.equals(before) && ownerUserId != null;
+        if (ownerGetsStateNotification) {
+            reporterUserIds = reporterUserIds.stream().filter(reporterUserId -> !ownerUserId.equals(reporterUserId)).toList();
+        }
+        // D-23 대상이 댓글이면(부모 글이 있으면) '댓글', 아니면 '글'로 안내한다. 알림 링크는 신고자·작성자 모두 같은 규칙을 쓴다.
+        String noun = target.parentPostId() == null ? "글" : "댓글";
+        String link = noticeLink(target, after, postId);
+        // D-23 FP-301 닫히는 신고자 모두에게 처리 결과(삭제·반려)를 문구로 바로 알리고, 작성자 알림은 아래에서 별도로 보낸다.
+        String reporterContent = RESULT_DELETE.equals(result)
+                ? "신고하신 " + noun + "이 운영 정책에 따라 삭제 처리됐어요."
+                : "신고하신 " + noun + "은 운영 정책 위반이 아니라고 판단했어요.";
+        reporterUserIds.forEach(reporterUserId ->
+                notificationService.notifyQuietly(reporterUserId, "REPORT_RESULT", "신고 처리 결과가 있어요", reporterContent, link));
+        if (ownerGetsStateNotification) {
+            String title = DELETED.equals(after) ? "내 " + noun + "이 운영 정책에 따라 삭제됐어요" : "내 " + noun + "이 운영 정책에 따라 숨겨졌어요";
+            String content = DELETED.equals(after) ? "운영 정책에 따라 " + noun + "이 삭제 처리됐어요." : "운영 정책에 따라 " + noun + "이 숨김 처리됐어요.";
+            notificationService.notifyQuietly(ownerUserId, "REPORT_RESULT", title, content, link);
+        }
         return new ReportDtos.ReportProcessed(result, after, handled);
     }
 
@@ -140,6 +170,13 @@ public class AdminReportService {
     // 신고자는 가린 닉네임으로 보여 준다(N-34-2). 탈퇴 회원은 '탈퇴한 회원'
     private static String maskReporter(ReportRow row) {
         return "Y".equals(row.getReporterWithdrawn()) ? WITHDRAWN_NAME : PiiMasking.name(row.getReporterNickname());
+    }
+
+    // D-23 처리 결과 알림 링크. 글은 삭제되면 라운지 목록으로 보낸다. 댓글은 부모 글이 없거나 보이지 않으면 목록으로, 보이면 댓글 상태와 상관없이 그 글을 연다.
+    private String noticeLink(ContentTarget target, String after, long postId) {
+        if (target.parentPostId() == null) return DELETED.equals(after) ? "/lounge" : "/lounge?post=" + postId;
+        ContentTarget parent = contentStatus.find(POST, postId);
+        return parent != null && VISIBLE.equals(parent.statusCode()) ? "/lounge?post=" + postId : "/lounge";
     }
 
     private void changeOrFail(String type, long id, String before, String after, String action, long adminUserId, long reportId,
