@@ -50,7 +50,7 @@
 
 | 항목 | 규칙 | 근거 |
 |---|---|---|
-| 호출 구조 | React → Spring Boot(`/api/**`) → FastAPI(`/v1/**`, 내부 호출 — 1차·시연은 한 PC `localhost:8000`, Docker는 2차 후보). React는 FastAPI와 가상 기관을 직접 부르지 않는다 | AGENTS.md 1장 |
+| 호출 구조 | React → Spring Boot(`/api/**`) → FastAPI(`/v1/**`, 내부 호출 — 1차·시연은 한 PC `localhost:8000`, 2차 개발은 Docker도 사용 — 컨테이너 안에서는 `http://fastapi:8000` 🆕 11/30). React는 FastAPI와 가상 기관을 직접 부르지 않는다 | AGENTS.md 1장 |
 | 인증 | `Authorization: Bearer {JWT}`. 로그인·가입·찾기 API만 인증 없이 부른다 | 프론트 `client.js` |
 | 권한 | `ROLE_USER` / `ROLE_ADMIN` (`DIM_ROLE`). `/api/admin/**`는 관리자만 쓴다 | DDL `DIM_ROLE` |
 | 내 데이터 | 로그인한 본인 자료는 `/api/members/me/**`로 부른다. URL에 회원 번호(`USER_ID`)를 넣지 않는다 | 기존 경로 |
