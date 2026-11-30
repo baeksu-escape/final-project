@@ -45,7 +45,7 @@ def make_service(plan,loans,cfg):
  return {cid:v.tolist() for cid,v in service.items()},pd.DataFrame(loan_months)
 
 def run(out,per_cohort=600,seed=20261030,input_rules=True):
- # v3.7.0 input_rules=False면 소득·지출 생성 규칙을 끈다(서비스 시연 회원 생성이 이 값을 쓴다).
+ # v3.7.0 input_rules=False면 소득·지출 생성 규칙을 끈다(v3.6.1 방식 값을 다시 확인할 때 쓴다).
  out=Path(out);out.mkdir(parents=True,exist_ok=True)
  plan=make_plan(per_cohort,seed)
  base,dictionary,summary,ledgers=generate(plan,seed,no_credit_exposure_probability=NO_CREDIT_EXPOSURE_PROBABILITY,sparse_history_exposure_probability=SPARSE_HISTORY_EXPOSURE_PROBABILITY)
