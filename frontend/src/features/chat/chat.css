@@ -166,6 +166,19 @@
   letter-spacing: 0;
 }
 
+/* 위쪽 바의 숫자는 버튼 오른쪽 위에 겹쳐 띄운다. 폭에 넣으면 숫자가 생길 때마다 옆 메뉴가 밀린다. 왼쪽을 고정해 자릿수가 늘어도 글자를 가리지 않는다 */
+.chat-link {
+  position: relative;
+  /* 99+가 옆 버튼(테마 아이콘)을 가리지 않게 비워 둔다. 숫자가 없을 때도 같은 폭이라 밀리지 않는다 */
+  margin-right: var(--sp-3);
+}
+
+.chat-link > .chat-badge {
+  position: absolute;
+  top: 0;
+  left: calc(100% - var(--sp-3));
+}
+
 .chat-pager {
   display: flex;
   align-items: center;

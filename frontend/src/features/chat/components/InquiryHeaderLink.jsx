@@ -37,7 +37,7 @@ export default function InquiryHeaderLink({ admin }) {
   }, [admin, pathname])
 
   return (
-    <NavLink to={admin ? CHAT_PATHS.ADMIN_INQUIRY : CHAT_PATHS.INQUIRY} className="app-header__text-btn">
+    <NavLink to={admin ? CHAT_PATHS.ADMIN_INQUIRY : CHAT_PATHS.INQUIRY} className="app-header__text-btn chat-link">
       1:1 문의
       {count > 0 && <span className="chat-badge" aria-label={`안 읽은 메시지 ${count}개`}>{count > 99 ? '99+' : count}</span>}
     </NavLink>
