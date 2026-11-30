@@ -2,6 +2,7 @@ import { Fragment, useState } from 'react'
 import Button from '../../../common/components/Button.jsx'
 import Card from '../../../common/components/Card.jsx'
 import { formatWithComma } from '../../../common/utils/number.js'
+import GlossaryTip from '../../ai/components/GlossaryTip.jsx'
 import '../credit.css'
 
 // N-12 SHAP 값 표시 — 단위에 맞춰 보여 준다. 0/1은 없음·있음, 비율은 ×100 %, 원은 콤마, 그 밖은 값 뒤에 단위를 붙인다.
@@ -57,7 +58,7 @@ export default function ShapFactorsCard({ shap, alternativeScore }) {
     : alternativeScore - shap.baseScore
 
   return (
-    <Card title="영역별 영향도 (SHAP)">
+    <Card title={<>영역별 영향도 (SHAP)<GlossaryTip term="SHAP 영향도" /></>}>
       {factors.length === 0 ? <p>표시할 항목이 없습니다.</p> : (
         <div className="l-stack">
           <div className="shap-summary-row">

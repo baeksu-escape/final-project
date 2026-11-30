@@ -1,4 +1,5 @@
 import { Card } from '../../../common/components/index.js'
+import GlossaryTip from '../../ai/components/GlossaryTip.jsx'
 
 const won = (value) => (Number.isFinite(value) ? `${Math.round(value).toLocaleString('ko-KR')}원` : '—')
 const signedWon = (value) => (Number.isFinite(value)
@@ -12,7 +13,7 @@ const dsrTone = (before, after) => (!Number.isFinite(before) || !Number.isFinite
 const ROWS = [
   { key: 'monthlyIncomeAmount', label: '월 소득' },
   { key: 'monthlyExpenseAmount', label: '월 지출 (할부·정기결제 포함)' },
-  { key: 'monthlyPaymentAmount', label: '대출 갚는 돈' },
+  { key: 'monthlyPaymentAmount', label: '대출 갚는 돈', term: '원리금' },
   { key: 'monthlySurplusAmount', label: '월 여유 자금', surplus: true },
 ]
 
@@ -42,7 +43,7 @@ export default function ScenarioResult({ result, assumptions, stale, calcError }
       </div>
       <dl className="sc-lines">
         <div>
-          <dt>소득 중 빚 갚는 비율</dt>
+          <dt>소득 중 빚 갚는 비율<GlossaryTip term="DSR" /></dt>
           <dd className={dsrTone(current.dsrPct, changed.dsrPct)}>{pct(current.dsrPct)} → <strong>{pct(changed.dsrPct)}</strong>{dsrStep(changed.dsrPct)}</dd>
         </div>
         <div>
@@ -55,7 +56,7 @@ export default function ScenarioResult({ result, assumptions, stale, calcError }
         <div className="sc-bars">
           {ROWS.map((row) => (
             <div key={row.key} className="sc-bar-row">
-              <span className="sc-bar-row__title">{row.label}</span>
+              <span className="sc-bar-row__title">{row.label}{row.term && <GlossaryTip term={row.term} />}</span>
               <span className="sc-hint">지금</span>
               <span className="sc-track"><i className="sc-fill sc-fill--current" style={{ width: width(current[row.key]) }} /></span>
               <span className="sc-hint sc-num">{won(current[row.key])}</span>
