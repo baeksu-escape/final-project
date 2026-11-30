@@ -49,12 +49,14 @@
          WHERE u.USER_ID = #{userId}
     </select>
 
-    <!-- ADM-06 잠금·해제. 탈퇴 계정은 바꾸지 않는다. FP-297 관리자 잠금은 잠금 종류 ADMIN, 해제하면 종류를 비운다(DDL C21). -->
+    <!-- ADM-06 잠금·해제. 탈퇴 계정은 바꾸지 않는다. FP-297 관리자 잠금은 잠금 종류 ADMIN, 해제하면 종류를 비운다(DDL C21).
+         FP-297 관리자 계정(ROLE_ADMIN)은 잠그지 않아 0행이 된다(서비스 검사와 별도로 SQL에서도 지킨다). 해제(updateUnlocked)는 관리자도 된다. -->
     <update id="updateLocked">
         UPDATE APP_USER
            SET ACCOUNT_STATUS_CODE = 'LOCKED', LOCK_REASON = #{reason}, LOCKED_AT = #{now}, LOCK_TYPE_CODE = 'ADMIN', UPDATED_AT = #{now}
          WHERE USER_ID = #{userId}
            AND ACCOUNT_STATUS_CODE &lt;&gt; 'WITHDRAWN'
+           AND ROLE_CODE &lt;&gt; 'ROLE_ADMIN'
     </update>
 
     <update id="updateUnlocked">

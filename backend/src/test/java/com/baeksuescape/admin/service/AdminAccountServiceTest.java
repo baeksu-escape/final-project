@@ -193,6 +193,18 @@ class AdminAccountServiceTest {
         assertThat(unlocked.lockTypeCode()).isEqualTo(UserAccount.LOCK_AUTO_FAIL);
     }
 
+    // FP-297 서비스 검사를 지난 뒤 잠그는 SQL이 0행이면(관리자 행은 SQL이 바꾸지 않음) 409 CANNOT_LOCK_ADMIN, 탈퇴였으면 기존처럼 409 ACCOUNT_WITHDRAWN.
+    @Test
+    void lockReturnsCannotLockAdminWhenSqlChangesNoRow() {
+        given(adminMapper.selectUser(7L)).willReturn(row(7L, "employee", CRYPTO.encrypt("홍길동"), "ACTIVE"));
+        given(adminMapper.updateLocked(eq(7L), anyString(), any())).willReturn(0);
+        assertThat(codeOf(() -> service.lock(1L, 7L, new AdminDtos.LockRequest(true, "테스트")))).isEqualTo("409 CANNOT_LOCK_ADMIN");
+
+        given(adminMapper.selectUser(7L)).willReturn(row(7L, "employee", CRYPTO.encrypt("홍길동"), "ACTIVE"), row(7L, "wd_7", "WITHDRAWN", "WITHDRAWN"));
+        assertThat(codeOf(() -> service.lock(1L, 7L, new AdminDtos.LockRequest(true, "테스트")))).isEqualTo("409 ACCOUNT_WITHDRAWN");
+        verify(systemLogMapper, never()).insertLog(eq("AUTH"), eq("admin-service"), anyString(), eq(1L), any());
+    }
+
     // FP-297 목록·잠금 응답에 잠금 종류(lockTypeCode)를 그대로 싣는다.
     @Test
     void rowCarriesLockType() {

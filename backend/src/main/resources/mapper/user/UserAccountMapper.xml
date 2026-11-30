@@ -96,12 +96,17 @@
          WHERE USER_ID = #{userId}
     </update>
 
-    <!-- FP-297 10회 실패 잠금은 잠금 종류 AUTO_FAIL(비밀번호 재설정으로 풀린다, DDL C21). -->
+    <!-- FP-297 10회 실패 잠금은 잠금 종류 AUTO_FAIL(비밀번호 재설정으로 풀린다, DDL C21).
+         FP-297 관리자 계정(ROLE_ADMIN)은 lock이어도 잠금 칸을 그대로 두고 실패 횟수·마지막 실패 시각만 남긴다(30분 제한이 이 값으로 잰다).
+         서비스 검사(LoginAttemptService는 관리자에게 lock을 넘기지 않음)와 별도로 SQL에서도 지킨다. -->
     <update id="updateLoginFailure">
         UPDATE APP_USER
            SET LOGIN_FAIL_COUNT = #{failCount}, LAST_LOGIN_FAIL_AT = #{now}
         <if test="lock">
-             , ACCOUNT_STATUS_CODE = 'LOCKED', LOCKED_AT = #{now}, LOCK_REASON = '비밀번호 10회 실패', LOCK_TYPE_CODE = 'AUTO_FAIL'
+             , ACCOUNT_STATUS_CODE = CASE WHEN ROLE_CODE = 'ROLE_ADMIN' THEN ACCOUNT_STATUS_CODE ELSE 'LOCKED' END
+             , LOCKED_AT = CASE WHEN ROLE_CODE = 'ROLE_ADMIN' THEN LOCKED_AT ELSE #{now} END
+             , LOCK_REASON = CASE WHEN ROLE_CODE = 'ROLE_ADMIN' THEN LOCK_REASON ELSE '비밀번호 10회 실패' END
+             , LOCK_TYPE_CODE = CASE WHEN ROLE_CODE = 'ROLE_ADMIN' THEN LOCK_TYPE_CODE ELSE 'AUTO_FAIL' END
         </if>
              , UPDATED_AT = #{now}
          WHERE USER_ID = #{userId}
