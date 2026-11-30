@@ -1,8 +1,9 @@
 import { ApiError } from '../../../common/api/ApiError.js'
 import { registerMockHandlers } from '../../../common/mocks/mockHandlers.js'
+import { JOB_TYPES } from '../../../common/config/jobTypes.js'
 import { ROLES } from '../../../common/config/roles.js'
 import { addMockAccount, listMockAccounts } from '../../auth/mocks/authMockHandlers.js'
-import { isValidEmail } from '../../auth/validation.js'
+import { isBasicEmail } from '../../auth/validation.js'
 import { ACCOUNT_STATUS, ADMIN_ERROR_CODES, ADMIN_LOGIN_ID_PATTERN, ADMIN_LOGIN_ID_RULE_TEXT } from '../adminConstants.js'
 import { ADMIN_VIEW_EXTRAS, EMPTY_ALT_DATA_SUMMARY } from './adminMockData.js'
 import { maskEmail, maskLogLoginId, maskLoginId, maskPhone } from './adminMockMasking.js'
@@ -51,6 +52,11 @@ function registerUserHandlers(userId) {
       const account = findAccount(userId)
       if (toStatus(account) === ACCOUNT_STATUS.WITHDRAWN) throw new ApiError(409, '탈퇴한 계정은 바꿀 수 없습니다.', { code: 'ACCOUNT_WITHDRAWN' })
       account.locked = locked
+      // FP-258 잠금 해제는 서버(updateUnlocked)처럼 실패 횟수와 마지막 실패 시각도 비운다.
+      if (!locked) {
+        account.loginFailCount = 0
+        account.lastLoginFailureAt = null
+      }
       addSystemLog('AUTH', 'admin-service', `관리자가 ${locked ? '계정 잠금' : '계정 잠금 해제'} (${maskLogLoginId(account.loginId)})`)
       return toAdminRow(account)
     },
@@ -97,10 +103,15 @@ registerMockHandlers({
     const q = (query.get('q') ?? '').trim().toLowerCase()
     const role = query.get('role') ?? ''
     const status = query.get('status') ?? ''
+    // FP-273 직군 조건 — 백엔드처럼 빈 값은 거르지 않고, 코드 3개 밖의 값은 400 INVALID_INPUT.
+    const rawWorkerType = query.get('workerType') ?? ''
+    const workerType = rawWorkerType.trim() ? rawWorkerType : ''
+    if (workerType && !Object.values(JOB_TYPES).includes(workerType)) throw invalidInput('workerType', '직군 값을 확인해 주세요.')
     const rows = listMockAccounts()
       .filter((account) => !q || account.loginId.toLowerCase().includes(q) || String(account.nickname ?? '').toLowerCase().includes(q))
       .map(toAdminRow)
       .filter((row) => (!role || row.role === role) && (!status || row.status === status))
+      .filter((row) => !workerType || row.workerTypeCode === workerType)
       .sort((a, b) => String(b.createdAt ?? '').localeCompare(String(a.createdAt ?? '')))
     rows.forEach((row) => registerUserHandlers(row.userId))
     return paginate(rows, query)
@@ -115,7 +126,8 @@ registerMockHandlers({
     const workEmail = String(body?.workEmail ?? '').trim()
     if (!ADMIN_LOGIN_ID_PATTERN.test(loginId)) throw invalidInput('loginId', `아이디는 ${ADMIN_LOGIN_ID_RULE_TEXT}로 넣어 주세요.`)
     if (!name) throw invalidInput('name', '이름을 넣어 주세요.')
-    if (!isValidEmail(workEmail)) throw invalidInput('workEmail', '업무 이메일 형식이 올바르지 않습니다.')
+    // FP-258 업무 이메일은 develop처럼 기본 형식만 본다(새 이메일 규칙은 회원 가입·이메일 변경만, 서버 AdminAccountService와 같음).
+    if (!isBasicEmail(workEmail)) throw invalidInput('workEmail', '업무 이메일 형식이 올바르지 않습니다.')
     if (listMockAccounts().some((account) => account.loginId === loginId)) {
       throw new ApiError(409, '이미 사용 중인 아이디입니다.', { code: 'DUPLICATE_LOGIN_ID' })
     }
