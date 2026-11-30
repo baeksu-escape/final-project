@@ -141,9 +141,10 @@ public class NotificationService {
         if (COMMENT_NEW.equals(typeCode) && linkUrl != null) {
             NotificationRow existing = notificationMapper.selectUnreadByLink(userId, typeCode, linkUrl);
             Matcher matcher = existing == null ? null : COMMENT_CONTENT.matcher(existing.getContent());
-            if (matcher != null && matcher.matches()) {
+            // 조회 뒤 사용자가 먼저 읽었으면 삭제 건수가 0이라 묶지 않고 새 알림을 그대로 둔다.
+            if (matcher != null && matcher.matches()
+                    && notificationMapper.deleteOwned(userId, existing.getNotificationId()) == 1) {
                 text = commentContent(matcher.group(1), Integer.parseInt(matcher.group(2)) + 1);
-                notificationMapper.deleteOwned(userId, existing.getNotificationId());
             }
         }
         NotificationRow row = new NotificationRow();
