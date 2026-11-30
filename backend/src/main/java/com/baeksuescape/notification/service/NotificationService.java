@@ -36,16 +36,16 @@ public class NotificationService {
     private final NotificationMapper notificationMapper;
     private final ApplicationEventPublisher eventPublisher;
     private final TransactionTemplate notificationTransaction;
-    private final NotificationTaskRunner notificationExecutor;
+    private final NotificationTaskRunner notificationTaskRunner;
     private final Clock clock;
 
     public NotificationService(NotificationMapper notificationMapper, ApplicationEventPublisher eventPublisher,
             @Qualifier("notificationTransaction") TransactionTemplate notificationTransaction,
-            @Qualifier("notificationTaskRunner") NotificationTaskRunner notificationExecutor, Clock clock) {
+            @Qualifier("notificationTaskRunner") NotificationTaskRunner notificationTaskRunner, Clock clock) {
         this.notificationMapper = notificationMapper;
         this.eventPublisher = eventPublisher;
         this.notificationTransaction = notificationTransaction;
-        this.notificationExecutor = notificationExecutor;
+        this.notificationTaskRunner = notificationTaskRunner;
         this.clock = clock;
     }
 
@@ -53,7 +53,7 @@ public class NotificationService {
     public void notifyQuietly(long userId, String typeCode, String title, String content, String linkUrl) {
         Runnable submit = () -> {
             try {
-                notificationExecutor.execute(() -> saveQuietly(userId, typeCode, title, content, linkUrl));
+                notificationTaskRunner.execute(() -> saveQuietly(userId, typeCode, title, content, linkUrl));
             } catch (RejectedExecutionException e) {
                 log.warn("알림 생성 작업 폐기 typeCode={} userId={} exception={}", typeCode, userId, e.getClass().getSimpleName());
             } catch (RuntimeException e) {

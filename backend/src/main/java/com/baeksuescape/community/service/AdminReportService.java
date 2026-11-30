@@ -178,10 +178,9 @@ public class AdminReportService {
         return "Y".equals(row.getReporterWithdrawn()) ? WITHDRAWN_NAME : PiiMasking.name(row.getReporterNickname());
     }
 
-    // D-23 처리 결과 알림 링크. 삭제된 대상, 또는 부모 글이 없거나 보이지 않는 댓글은 열 수 없어 라운지 목록으로 보내고, 보이는 글이면 그 글을 연다.
+    // D-23 처리 결과 알림 링크. 글은 삭제되면 라운지 목록으로 보낸다. 댓글은 부모 글이 없거나 보이지 않으면 목록으로, 보이면 댓글 상태와 상관없이 그 글을 연다.
     private String noticeLink(ContentTarget target, String after, long postId) {
-        if (DELETED.equals(after)) return "/lounge";
-        if (target.parentPostId() == null) return "/lounge?post=" + postId;
+        if (target.parentPostId() == null) return DELETED.equals(after) ? "/lounge" : "/lounge?post=" + postId;
         ContentTarget parent = contentStatus.find(POST, postId);
         return parent != null && VISIBLE.equals(parent.statusCode()) ? "/lounge?post=" + postId : "/lounge";
     }

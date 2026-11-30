@@ -84,6 +84,16 @@ class AdminReportServiceTest {
         return row;
     }
 
+    // D-23 댓글 행 하나를 만든다(글 번호·작성자·상태만 채운다).
+    private static CommentRow comment(long commentId, long postId, long userId, String status) {
+        CommentRow comment = new CommentRow();
+        comment.setCommentId(commentId);
+        comment.setPostId(postId);
+        comment.setUserId(userId);
+        comment.setStatusCode(status);
+        return comment;
+    }
+
     private void assertError(Runnable call, int status, String code) {
         assertThatThrownBy(call::run).isInstanceOfSatisfying(ApiException.class, e -> {
             assertThat(e.getStatus().value()).isEqualTo(status);
@@ -252,6 +262,48 @@ class AdminReportServiceTest {
 
         verify(notificationService).notifyQuietly(9L, "REPORT_RESULT", "신고 처리 결과가 있어요",
                 "신고하신 댓글은 운영 정책 위반이 아니라고 판단했어요.", "/lounge?post=1");
+    }
+
+    // D-23 FP-301 댓글이 삭제돼도 부모 글이 보이면 결과 알림은 그 글을 연다.
+    @Test
+    void 댓글이_삭제돼도_부모_글이_보이면_링크는_부모_글이다() {
+        given(reportMapper.selectReport(5L)).willReturn(report(5, "COMMENT", 9, "ABUSE", "RECEIVED", "VISIBLE", NOW));
+        given(boardMapper.selectComment(9L)).willReturn(comment(9L, 1L, OTHER, "VISIBLE"));
+        given(reportMapper.selectPendingReports("COMMENT", 9L)).willReturn(List.of(new PendingReport(5L, 9L)));
+        given(boardMapper.selectPost(1L)).willReturn(post(1, OTHER, "VISIBLE"));
+        given(boardMapper.updateCommentStatus(9L, "VISIBLE", "DELETED", NOW)).willReturn(1);
+
+        service.process(ADMIN, 5L, new ReportDtos.ReportProcess("DELETE", null));
+
+        verify(notificationService).notifyQuietly(eq(9L), eq("REPORT_RESULT"), eq("신고 처리 결과가 있어요"), anyString(), eq("/lounge?post=1"));
+    }
+
+    // D-23 FP-301 부모 글 조회 결과가 없으면 댓글 삭제 결과 링크는 라운지 목록이다.
+    @Test
+    void 부모_글이_없으면_댓글_삭제_결과_링크는_목록이다() {
+        given(reportMapper.selectReport(5L)).willReturn(report(5, "COMMENT", 9, "ABUSE", "RECEIVED", "VISIBLE", NOW));
+        given(boardMapper.selectComment(9L)).willReturn(comment(9L, 1L, OTHER, "VISIBLE"));
+        given(reportMapper.selectPendingReports("COMMENT", 9L)).willReturn(List.of(new PendingReport(5L, 9L)));
+        given(boardMapper.selectPost(1L)).willReturn(null);
+        given(boardMapper.updateCommentStatus(9L, "VISIBLE", "DELETED", NOW)).willReturn(1);
+
+        service.process(ADMIN, 5L, new ReportDtos.ReportProcess("DELETE", null));
+
+        verify(notificationService).notifyQuietly(eq(9L), eq("REPORT_RESULT"), eq("신고 처리 결과가 있어요"), anyString(), eq("/lounge"));
+    }
+
+    // D-23 FP-301 댓글이 삭제되고 부모 글이 숨겨졌으면 결과 알림은 라운지 목록이다.
+    @Test
+    void 댓글_삭제_부모_글_숨김이면_링크는_목록이다() {
+        given(reportMapper.selectReport(5L)).willReturn(report(5, "COMMENT", 9, "ABUSE", "RECEIVED", "VISIBLE", NOW));
+        given(boardMapper.selectComment(9L)).willReturn(comment(9L, 1L, OTHER, "VISIBLE"));
+        given(reportMapper.selectPendingReports("COMMENT", 9L)).willReturn(List.of(new PendingReport(5L, 9L)));
+        given(boardMapper.selectPost(1L)).willReturn(post(1, OTHER, "HIDDEN_BY_REPORT"));
+        given(boardMapper.updateCommentStatus(9L, "VISIBLE", "DELETED", NOW)).willReturn(1);
+
+        service.process(ADMIN, 5L, new ReportDtos.ReportProcess("DELETE", null));
+
+        verify(notificationService).notifyQuietly(eq(9L), eq("REPORT_RESULT"), eq("신고 처리 결과가 있어요"), anyString(), eq("/lounge"));
     }
 
     // FP-224: 숨김 유지가 빠져서, 아직 보이는 댓글을 관리자가 내리려면 삭제한다. 댓글은 기록 표가 없어 상태만 바뀐다.

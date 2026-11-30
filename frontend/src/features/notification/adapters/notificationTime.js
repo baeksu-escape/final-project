@@ -7,3 +7,6 @@ export function relativeTime(value) {
   if (hours < 24) return `${hours}시간 전`
   return `${Math.floor(hours / 24)}일 전`
 }
+
+// D-23 알림에서 라운지로 이동할 때 상세를 다시 읽게 하는 이동 시각을 돌려준다. 클릭할 때만 호출한다.
+export const navigationStamp = () => Date.now()

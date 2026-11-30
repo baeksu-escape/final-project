@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useNotifications } from './useNotifications.js'
 import { PATHS } from '../../../common/config/navigation.js'
-import { relativeTime } from '../adapters/notificationTime.js'
+import { navigationStamp, relativeTime } from '../adapters/notificationTime.js'
 import '../styles/notification.css'
 
 // D-23 헤더 알림 버튼의 종 모양 — 글자색(currentColor)을 따라가는 선 아이콘.
@@ -22,9 +22,6 @@ const CloseIcon = () => (
 
 // D-23 헤더 알림 패널은 안 읽은 알림을 최근 5건까지만 보여 주고(나머지는 전체 보기), 읽음 처리 후 내부 화면으로 이동하며 바깥 클릭·Esc로 닫는다.
 const PANEL_LIMIT = 5
-
-// D-23 알림에서 열 때 상세를 다시 읽도록 이동 시각을 돌려준다(클릭할 때만 호출한다).
-const navigationStamp = () => Date.now()
 
 export default function NotificationBell({ enabled = true }) {
   const [open, setOpen] = useState(false)
