@@ -13,7 +13,7 @@ const dsrTone = (before, after) => (!Number.isFinite(before) || !Number.isFinite
 const ROWS = [
   { key: 'monthlyIncomeAmount', label: '월 소득' },
   { key: 'monthlyExpenseAmount', label: '월 지출 (할부·정기결제 포함)' },
-  { key: 'monthlyPaymentAmount', label: '대출 갚는 돈', term: '원리금' },
+  { key: 'monthlyPaymentAmount', label: '원리금', term: '원리금' },
   { key: 'monthlySurplusAmount', label: '월 여유 자금', surplus: true },
 ]
 
@@ -66,7 +66,7 @@ export default function ScenarioResult({ result, assumptions, stale, calcError }
             </div>
           ))}
         </div>
-        <p className="sc-hint">단위 원 · 대출 갚는 돈은 입력한 대출 기준이에요. 시연용 계산이며 실제 심사 결과가 아니에요.</p>
+        <p className="sc-hint">단위 원 · 원리금은 입력한 대출 기준이에요. 시연용 계산이며 실제 심사 결과가 아니에요.</p>
         {assumptions.length > 0 && <ul className="sc-hint">{assumptions.map((item, index) => <li key={index}>{item}</li>)}</ul>}
       </section>
     </Card>

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useAuth } from '../../../common/auth/useAuth.js'
 import { Button, Card, Chip } from '../../../common/components/index.js'
 import { getIncomeVolatility } from '../api/incomeVolatilityApi.js'
+import GlossaryTip from '../../ai/components/GlossaryTip.jsx'
 import '../styles/incomeVolatility.css'
 
 const VOLATILITY_WARNING_PCT = 12
@@ -132,12 +133,12 @@ export default function IncomeVolatilitySection({ data }) {
           <span>최근 12개월</span>
         </article>
         <article className={`iv-kpi${highVolatility ? ' iv-kpi--high' : ''}`}>
-          <h3>소득 변동계수</h3>
+          <h3>소득 변동계수<GlossaryTip term="변동계수" /></h3>
           <p className="iv-kpi__value">{formatPercent(stats?.coefficientOfVariationPct)}</p>
           <span>{volatilityLabel}</span>
         </article>
         <article className="iv-kpi">
-          <h3>고정지출 미달 월</h3>
+          <h3>고정지출 미달 월<GlossaryTip term="고정지출" /></h3>
           <p className="iv-kpi__value">{deficits == null ? '—' : `${deficits.length}개월`}</p>
           <span>소득이 월 고정지출보다 적은 달</span>
         </article>
@@ -163,7 +164,7 @@ export default function IncomeVolatilitySection({ data }) {
               <dt>가장 적게 번 달과 월 고정지출</dt>
               <dd>{lowMonthComparison}</dd>
             </div>
-            <div><dt>가장 많이 번 달과 적게 번 달의 차이</dt><dd>{formatWon(stats.gapAmount)}</dd></div>
+            <div><dt>가장 많이 번 달과 적게 번 달의 차이<GlossaryTip term="성수기·비수기" /></dt><dd>{formatWon(stats.gapAmount)}</dd></div>
           </dl>
         </Card>
       )}

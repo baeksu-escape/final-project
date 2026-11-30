@@ -3,7 +3,7 @@
   position: relative;
   display: inline-flex;
   align-items: center;
-  margin-left: 4px;
+  margin-left: var(--sp-1);
   vertical-align: middle;
 }
 
@@ -28,35 +28,41 @@
   background: color-mix(in srgb, var(--acc) 20%, transparent);
 }
 
-/* 말풍선 — 제목(h2·h3) 안에 있어도 글자 모양을 물려받지 않게 직접 정한다 */
+/* 말풍선 — 열렸을 때만 document.body에 그려진다(GlossaryTip.jsx). 표가 든 카드(.card__body:has(> table))가 넘치는 내용을 잘라서,
+   카드 밖 화면 기준(fixed)으로 띄운다. 좌표(--tip-*)는 GlossaryTip.jsx가 ?에 맞춰 넣는다. */
 .gloss-tip__bubble {
-  position: absolute;
-  left: 50%;
-  bottom: calc(100% + 10px);
-  z-index: 20;
-  display: none;
+  position: fixed;
+  left: var(--tip-left, 0);
+  top: var(--tip-top, 0);
+  z-index: 50;
+  display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--sp-1);
   width: 280px;
-  padding: 12px 14px;
+  padding: var(--sp-3);
   border-radius: var(--r);
   background: var(--fg);
   box-shadow: var(--shadow);
   color: var(--panel);
-  font-size: 13px;
+  font-size: var(--fs-sm);
   font-weight: 400;
   letter-spacing: normal;
   line-height: 1.6;
   text-align: left;
   white-space: normal;
-  transform: translateX(-50%);
+  /* 기본은 ? 위쪽. 위쪽 공간이 좁으면 data-placement="below"로 ? 아래쪽 */
+  transform: translateY(calc(-100% - 10px));
 }
 
-/* 아래쪽 꼬리 */
+.gloss-tip__bubble[data-placement='below'] {
+  transform: translateY(10px);
+}
+
+/* 꼬리 — ?를 가리킨다 */
 .gloss-tip__bubble::after {
   content: '';
   position: absolute;
-  left: 50%;
+  left: var(--tip-tail, 50%);
   bottom: -5px;
   width: 10px;
   height: 10px;
@@ -64,18 +70,13 @@
   transform: translateX(-50%) rotate(45deg);
 }
 
-.gloss-tip:hover .gloss-tip__bubble,
-.gloss-tip:focus-within .gloss-tip__bubble {
-  display: flex;
-}
-
-/* Esc로 닫은 뒤에는 마우스가 나가거나 포커스가 빠질 때까지 숨긴다 */
-.gloss-tip.is-dismissed .gloss-tip__bubble {
-  display: none;
+.gloss-tip__bubble[data-placement='below']::after {
+  top: -5px;
+  bottom: auto;
 }
 
 .gloss-tip__term {
-  font-size: 12px;
+  font-size: var(--fs-xs);
   opacity: 0.7;
 }
 

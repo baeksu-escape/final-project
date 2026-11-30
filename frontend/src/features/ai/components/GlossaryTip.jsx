@@ -1,4 +1,5 @@
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { getGlossary } from '../api/glossaryApi.js'
 import '../styles/glossaryTip.css'
 
@@ -34,31 +35,68 @@ function useGlossaryTerm(term) {
   return entry
 }
 
+const BUBBLE_WIDTH = 280
+const EDGE_GAP = 8
+// ? 위쪽 공간이 이보다 좁으면(위쪽 고정 바 근처) 말풍선을 아래로 띄운다.
+const MIN_SPACE_ABOVE = 200
+
+// 말풍선 위치(화면 기준 좌표) — ? 가운데에 맞추되 화면 양 끝을 넘지 않게 밀고, 꼬리는 ? 쪽을 가리키게 둔다.
+function bubblePosition(button) {
+  const rect = button.getBoundingClientRect()
+  const center = rect.left + rect.width / 2
+  const left = Math.min(Math.max(center - BUBBLE_WIDTH / 2, EDGE_GAP), window.innerWidth - BUBBLE_WIDTH - EDGE_GAP)
+  const below = rect.top < MIN_SPACE_ABOVE
+  return {
+    placement: below ? 'below' : 'above',
+    style: { '--tip-left': `${left}px`, '--tip-top': `${below ? rect.bottom : rect.top}px`, '--tip-tail': `${center - left}px` },
+  }
+}
+
 // N-30-2 쉬운 금융사전 툴팁 — 라벨 뒤에 작은 ? 표시를 두고, 마우스를 올리거나 Tab으로 가면 사전 풀이를 보여 준다.
 // 사용 예: <dt>소득 중 빚 갚는 비율 <GlossaryTip term="DSR" /></dt>
 // 사전에 없는 용어이거나 사전을 못 불러오면 아무것도 그리지 않는다(원래 라벨만 남는다). Esc를 누르면 말풍선을 닫는다.
+// 말풍선은 document.body에 그린다(createPortal) — 표가 든 카드는 넘치는 내용을 자르고(overflow), 페이지 등장 애니메이션은
+// transform을 남겨 fixed 기준을 바꾸므로, 화면 안 어디에 붙어도 잘리거나 엉뚱한 곳에 뜨지 않게 하려는 것이다.
 export default function GlossaryTip({ term }) {
   const entry = useGlossaryTerm(term)
   const bubbleId = useId()
-  const [dismissed, setDismissed] = useState(false)
+  const buttonRef = useRef(null)
+  // position이 있으면 열린 상태다(null이면 닫힘)
+  const [position, setPosition] = useState(null)
+  const isOpen = position != null
+  const open = () => setPosition(bubblePosition(buttonRef.current))
+  const close = () => setPosition(null)
+
+  // 말풍선이 떠 있는 동안 스크롤·창 크기가 바뀌면 ? 표시를 따라 위치를 다시 잡는다.
+  // 스크롤로 마우스가 벗어나 이미 닫힌 뒤에 늦게 온 스크롤 이벤트가 다시 열지 않게, 열려 있을 때만 고친다.
+  useEffect(() => {
+    if (!isOpen) return undefined
+    const follow = () => setPosition((current) => (current && buttonRef.current ? bubblePosition(buttonRef.current) : current))
+    window.addEventListener('scroll', follow, true)
+    window.addEventListener('resize', follow)
+    return () => {
+      window.removeEventListener('scroll', follow, true)
+      window.removeEventListener('resize', follow)
+    }
+  }, [isOpen])
+
   if (!entry) return null
 
   const handleKeyDown = (event) => {
-    if (event.key === 'Escape') setDismissed(true)
+    if (event.key === 'Escape') close()
   }
   return (
-    <span
-      className={dismissed ? 'gloss-tip is-dismissed' : 'gloss-tip'}
-      onKeyDown={handleKeyDown}
-      onMouseLeave={() => setDismissed(false)}
-      onBlur={() => setDismissed(false)}
-    >
-      <button type="button" className="gloss-tip__btn" aria-label={`${term} 뜻 보기`} aria-describedby={bubbleId}>?</button>
-      <span id={bubbleId} role="tooltip" className="gloss-tip__bubble">
-        <span className="gloss-tip__term">{term}</span>
-        <strong className="gloss-tip__easy">{entry.easyText}</strong>
-        {entry.explanation && <span className="gloss-tip__more">{entry.explanation}</span>}
-      </span>
+    <span className="gloss-tip" onKeyDown={handleKeyDown} onMouseEnter={open} onMouseLeave={close} onFocus={open} onBlur={close}>
+      <button ref={buttonRef} type="button" className="gloss-tip__btn" aria-label={`${term} 뜻 보기`}
+        aria-describedby={isOpen ? bubbleId : undefined}>?</button>
+      {isOpen && createPortal(
+        <span id={bubbleId} role="tooltip" className="gloss-tip__bubble" data-placement={position.placement} style={position.style}>
+          <span className="gloss-tip__term">{term}</span>
+          <strong className="gloss-tip__easy">{entry.easyText}</strong>
+          {entry.explanation && <span className="gloss-tip__more">{entry.explanation}</span>}
+        </span>,
+        document.body,
+      )}
     </span>
   )
 }
