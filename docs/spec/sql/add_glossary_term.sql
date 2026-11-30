@@ -1,6 +1,6 @@
 -- ====================================================================
--- N-30-1 쉬운 금융사전 기준 데이터 — 화면에 나오는 금융 용어 20개와 쉬운 말·뜻 풀이 (FP-180)
--- GLOSSARY_TERM 20행. 툴팁(N-30-2, FP-157)과 챗봇 용어 설명(N-32)이 HELP-01 GET /api/glossary로 읽는다.
+-- N-30-1 쉬운 금융사전 기준 데이터 — 화면에 나오는 금융 용어 21개와 쉬운 말·뜻 풀이 (FP-180, FP-157에서 1개 추가)
+-- GLOSSARY_TERM 21행. 툴팁(N-30-2, FP-157)과 챗봇 용어 설명(N-32)이 HELP-01 GET /api/glossary로 읽는다.
 --
 -- 주의
 --  - 교육용 프로토타입의 합성 문구다. 실제 금융기관·법령의 공식 정의를 옮긴 것이 아니다.
@@ -11,11 +11,20 @@
 -- 공용 DB는 PR 작성자가 병합 후 실행하고 DB 변경 채널에 남긴다(sql README 「공용 DB 적용 규칙」). 로컬 DB는 각자 실행한다.
 --
 -- 다시 실행해도 된다: 같은 용어(TERM, UNIQUE UK_GLT_TERM)가 있으면 쉬운 말·뜻 풀이만 이 파일 값으로 덮어쓴다.
--- 적용한 DB에서는 dummy_db/99_check.sql의 GLOSSARY_TERM 기대값(0)과 실제(20)가 다르게 나오는 것이 정상이다.
+-- 11/30(FP-157) 용어 '성수기·비수기'를 화면 표현(11/26)에 맞춰 '소득이 가장 많은 달·적은 달'로 바꿨다. MERGE는 TERM으로 찾으므로
+--   먼저 옛 이름 행의 TERM을 바꾼다(새 이름 행이 이미 있으면 옛 행만 지운다). 처음 넣는 DB에서는 바꿀 행이 없어 그냥 넘어간다.
+-- 적용한 DB에서는 dummy_db/99_check.sql의 GLOSSARY_TERM 기대값(0)과 실제(21)가 다르게 나오는 것이 정상이다.
 -- SQL*Plus/SQLcl/SQL Developer(F5 스크립트 실행)에서 대상 스키마 소유자로 실행한다.
 -- ====================================================================
 WHENEVER SQLERROR EXIT SQL.SQLCODE ROLLBACK
 WHENEVER OSERROR EXIT FAILURE ROLLBACK
+
+-- 11/30(FP-157) 옛 용어 이름 정리: '성수기·비수기' → '소득이 가장 많은 달·적은 달'(TERM_ID 유지)
+UPDATE GLOSSARY_TERM
+   SET TERM = '소득이 가장 많은 달·적은 달'
+ WHERE TERM = '성수기·비수기'
+   AND NOT EXISTS (SELECT 1 FROM GLOSSARY_TERM WHERE TERM = '소득이 가장 많은 달·적은 달');
+DELETE FROM GLOSSARY_TERM WHERE TERM = '성수기·비수기';
 
 MERGE INTO GLOSSARY_TERM t
 USING (
@@ -51,13 +60,16 @@ USING (
     UNION ALL SELECT '순자산',
            '가진 재산에서 빚을 뺀 나머지',
            '전체 자산에서 전체 부채를 뺀 금액입니다. 0보다 작으면 빚이 재산보다 많은 상태입니다.' FROM DUAL
+    UNION ALL SELECT '순자산 대비 부채 비율',
+           '빚을 다 갚고 남는 재산에 비해 빚이 얼마나 되는지',
+           '전체 빚을 순자산(자산에서 빚을 뺀 금액)으로 나눈 비율입니다. 100%를 넘으면 빚이 순자산보다 많다는 뜻입니다.' FROM DUAL
     -- 소득·현금흐름 (현금흐름·소득 변동성)
     UNION ALL SELECT '변동계수',
            '달마다 소득이 얼마나 들쭉날쭉한지 나타낸 값',
            '월 소득의 표준편차를 평균 소득으로 나눈 값입니다. 클수록 달마다 버는 돈의 차이가 크다는 뜻입니다.' FROM DUAL
-    UNION ALL SELECT '성수기·비수기',
+    UNION ALL SELECT '소득이 가장 많은 달·적은 달',
            '1년 중 소득이 가장 많은 달과 가장 적은 달',
-           '최근 12개월 중 소득이 가장 많은 달과 가장 적은 달입니다. 실제 계절과는 상관없습니다.' FROM DUAL
+           '최근 12개월 중 소득이 가장 많은 달과 가장 적은 달입니다. 두 달의 차이가 클수록 달마다 버는 돈이 고르지 않다는 뜻입니다.' FROM DUAL
     UNION ALL SELECT '고정지출',
            '매달 거의 같은 금액이 꼭 나가는 돈',
            '월세, 관리비, 통신비, 보험료처럼 쓰는 양과 상관없이 매달 비슷하게 나가는 지출입니다.' FROM DUAL
@@ -91,5 +103,6 @@ WHEN NOT MATCHED THEN INSERT (TERM, EASY_TEXT, EXPLANATION) VALUES (s.TERM, s.EA
 
 COMMIT;
 
--- 확인: 20행 이상이어야 한다(다른 용어를 더 넣었다면 그만큼 많다)
+-- 확인: 21행 이상이어야 한다(다른 용어를 더 넣었다면 그만큼 많다). 옛 이름 '성수기·비수기'는 0이어야 한다.
 SELECT COUNT(*) AS GLOSSARY_TERM_COUNT FROM GLOSSARY_TERM;
+SELECT COUNT(*) AS OLD_TERM_ZERO FROM GLOSSARY_TERM WHERE TERM = '성수기·비수기';

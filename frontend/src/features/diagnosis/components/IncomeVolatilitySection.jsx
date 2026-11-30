@@ -164,7 +164,7 @@ export default function IncomeVolatilitySection({ data }) {
               <dt>가장 적게 번 달과 월 고정지출</dt>
               <dd>{lowMonthComparison}</dd>
             </div>
-            <div><dt>가장 많이 번 달과 적게 번 달의 차이<GlossaryTip term="성수기·비수기" /></dt><dd>{formatWon(stats.gapAmount)}</dd></div>
+            <div><dt>가장 많이 번 달과 적게 번 달의 차이<GlossaryTip term="소득이 가장 많은 달·적은 달" /></dt><dd>{formatWon(stats.gapAmount)}</dd></div>
           </dl>
         </Card>
       )}

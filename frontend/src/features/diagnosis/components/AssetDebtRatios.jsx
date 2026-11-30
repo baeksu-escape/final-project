@@ -7,7 +7,7 @@ const LABELS = { safe: '안전', caution: '주의', danger: '위험', unavailabl
 const METRICS = [
   { key: 'dsr', label: '상환 부담률 (DSR)', term: '상환 부담률', max: 80, description: '연소득 중 1년간 빚을 갚는 데 쓰는 금액의 비율입니다.' },
   { key: 'debtToAsset', label: '자산 대비 부채', term: '자산 대비 부채 비율', max: 120, description: '가진 자산에 비해 부채가 얼마나 되는지 봅니다.' },
-  { key: 'debtToNetAsset', label: '순자산 대비 부채', term: '순자산', max: 200, description: '자산에서 부채를 뺀 순자산과 부채를 비교합니다.' },
+  { key: 'debtToNetAsset', label: '순자산 대비 부채', term: '순자산 대비 부채 비율', max: 200, description: '자산에서 부채를 뺀 순자산과 부채를 비교합니다.' },
 ]
 const REASONS = {
   income_zero: '연소득이 0원이어서 비율을 계산할 수 없습니다.',
