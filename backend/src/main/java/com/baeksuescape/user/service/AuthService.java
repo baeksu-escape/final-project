@@ -328,9 +328,11 @@ public class AuthService {
     // AUTH-10 비밀번호 재설정 — 이메일 인증 토큰(재설정 목적, 확인 때 찾은 계정)을 한 번 쓰고 새 비밀번호로 바꾼다. 잠긴 계정은 풀린다.
     // FP-258 아이디·이메일에 이름(복호화 비교)까지 같은 계정만 통과한다. 하나라도 다르면 같은 404.
     // FP-80 관리자는 쓸 수 없다: 조회가 일반 회원만 찾으므로(selectUserByLoginIdAndEmailHmac) 관리자 아이디는 "없는 계정"과 같은 404가 된다.
-    // FP-297 관리자가 잠근 회원(잠금 종류 ADMIN)은 토큰을 쓰기 전에 423 ACCOUNT_LOCKED_BY_ADMIN(재설정으로 풀 수 없다). 10회 실패 잠금(AUTO_FAIL)은 풀린다.
-    //   그다음 새 비밀번호가 지금과 같으면 400 SAME_PASSWORD(마이페이지 변경과 같음) — 잠금은 그대로 남는다.
-    //   확인 뒤 그사이 관리자가 잠가 SQL이 0행이면(updatePasswordAndUnlock이 ADMIN 잠금을 바꾸지 않음) 같은 423이고, 트랜잭션이 되돌아가 토큰도 그대로다.
+    // FP-297 검사 순서(PR #205 검수): 입력 형식(400) → 계정·이름 불일치(404) → 이메일 인증 토큰 확인(consume) → 관리자 잠금(423) → 같은 비밀번호(400).
+    //   관리자 잠금·같은 비밀번호는 토큰이 맞을 때만 본다. 토큰이 없거나 틀리면 비밀번호·잠금과 상관없이 같은 토큰 오류라, 토큰 없이 비밀번호를 대입해 볼 수 없다.
+    //   토큰 확인 뒤의 예외는 트랜잭션을 되돌리므로 토큰 사용도 취소되어, 같은 토큰으로 다른 비밀번호를 다시 시도할 수 있다.
+    //   관리자가 잠근 회원(잠금 종류 ADMIN)은 423 ACCOUNT_LOCKED_BY_ADMIN(재설정으로 풀 수 없다). 10회 실패 잠금(AUTO_FAIL)은 풀린다.
+    //   SQL이 0행이면(그사이 관리자 잠금·탈퇴 등) 항상 예외로 끝낸다 — 200을 주지 않고 트랜잭션을 되돌린다.
     @Transactional
     public void resetPassword(AuthRequests.PasswordReset request) {
         // 이름은 빈 값·최대 길이만 먼저 본다(FP-297 가입 형식은 보지 않는다).
@@ -340,15 +342,20 @@ public class AuthService {
         String email = AccountRules.normalizeEmail(request.email());
         UserAccount account = userMapper.selectUserByLoginIdAndEmailHmac(AccountRules.normalizeLoginId(request.loginId()), hmac.email(email));
         if (account == null || !AccountRules.nameMatches(request.name(), crypto.decrypt(account.getNameEnc()))) throw AuthErrors.accountNotFound();
-        if (account.isLockedByAdmin()) throw AuthErrors.accountLockedByAdmin();
-        // FP-297 지금 비밀번호와 같으면 마이페이지 변경(MEM-04)과 같은 400 SAME_PASSWORD(newPassword 칸). 토큰을 쓰기 전이라 잠금·비밀번호·토큰 모두 그대로다.
-        if (account.getPasswordHash() != null && passwordEncoder.matches(request.newPassword(), account.getPasswordHash())) throw AuthErrors.samePassword();
+        // 404 앞에서는 계정 상태(잠금·비밀번호)에 따라 응답이 달라지는 검사를 하지 않는다. 토큰이 없거나 틀리면 여기서 400 EMAIL_VERIFICATION_REQUIRED.
         emailVerification.consume(request.emailVerificationToken(), EmailPurpose.RESET_PASSWORD, email, account.getUserId());
+        if (account.isLockedByAdmin()) throw AuthErrors.accountLockedByAdmin();
+        // FP-297 지금 비밀번호와 같으면 마이페이지 변경(MEM-04)과 같은 400 SAME_PASSWORD(newPassword 칸). 트랜잭션이 되돌아가 잠금·비밀번호·토큰 모두 그대로다.
+        if (account.getPasswordHash() != null && passwordEncoder.matches(request.newPassword(), account.getPasswordHash())) throw AuthErrors.samePassword();
         int changed = userMapper.updatePasswordAndUnlock(account.getUserId(), passwordEncoder.encode(request.newPassword()), LocalDateTime.now(clock));
-        if (changed == 0) {
-            UserAccount current = userMapper.selectById(account.getUserId());
-            if (current != null && current.isLockedByAdmin()) throw AuthErrors.accountLockedByAdmin();
-        }
+        if (changed == 0) throw resetNotApplied(userMapper.selectById(account.getUserId()));
+    }
+
+    // FP-297 재설정 SQL이 0행일 때의 오류. 다시 읽은 행이 10회 실패가 아닌 잠금(관리자 잠금)이면 423, 없거나 탈퇴했거나 그사이 상태가 바뀌었으면 404.
+    //   어느 쪽이든 예외라 트랜잭션이 되돌아가 토큰은 다시 쓸 수 있다.
+    private static ApiException resetNotApplied(UserAccount current) {
+        if (current != null && current.isLocked() && !UserAccount.LOCK_AUTO_FAIL.equals(current.getLockTypeCode())) return AuthErrors.accountLockedByAdmin();
+        return AuthErrors.accountNotFound();
     }
 
     private static boolean isBlank(String value) {
