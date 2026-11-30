@@ -2,15 +2,15 @@
 // 입력하는 동안 PasswordRuleList가 이 목록으로 충족 여부를 보여 준다.
 // FP-258 N-02-4 새 비밀번호 최대 길이 — 서버 AccountRules.PASSWORD_MAX와 같다(BCrypt 72바이트 안).
 export const PASSWORD_MAX = 64
-// FP-258 64자를 넘은 새 비밀번호의 칸 오류 — 서버 AccountRules.PASSWORD_TOO_LONG_MESSAGE와 같다(잘라 내지 않고 알린다).
-export const PASSWORD_TOO_LONG_MESSAGE = `비밀번호는 ${PASSWORD_MAX}자 이하로 입력해 주세요.`
+// FP-258 64자를 넘은 새 비밀번호의 칸 오류 — 서버 AccountRules.PASSWORD_TOO_LONG_MESSAGE와 같다(잘라 내지 않고 알린다). FP-259 12차 문구 변경.
+export const PASSWORD_TOO_LONG_MESSAGE = `비밀번호가 너무 깁니다. ${PASSWORD_MAX}자 이하로 입력해 주세요.`
 
 export const PASSWORD_RULES = Object.freeze([
   { key: 'length', label: '8자 이상', test: (value) => value.length >= 8 },
   { key: 'letter', label: '영문 포함', test: (value) => /[A-Za-z]/.test(value) },
   { key: 'number', label: '숫자 포함', test: (value) => /\d/.test(value) },
-  // FP-258 길이 상한도 목록에 보여 준다(넘으면 이 줄만 안 지킨 것으로 보인다).
-  { key: 'max', label: `${PASSWORD_MAX}자 이하`, test: (value) => value.length <= PASSWORD_MAX },
+  // FP-259 12차 길이 상한은 검사에만 쓰고 조건 목록(PasswordRuleList)에는 보이지 않는다(listed: false). 넘으면 칸 오류로 알린다.
+  { key: 'max', label: `${PASSWORD_MAX}자 이하`, test: (value) => value.length <= PASSWORD_MAX, listed: false },
 ])
 
 // 비밀번호가 모든 규칙을 지키는지 돌려준다. FP-258 64자 이하·ASCII 출력 문자만(서버 isValidPassword와 같음).
@@ -107,9 +107,9 @@ export const filterName = (value) => cleanText(value, /[^가-힣ㄱ-ㅎㅏ-ㅣ]/
 export const filterEmailLocal = (value) => cleanText(value, /[^a-z0-9._-]/g, { lower: true, max: EMAIL_LOCAL_MAX })
 // N-02-1 이메일 도메인(직접 입력): 소문자로 바꾸고 a-z0-9 . - 만.
 export const filterEmailDomain = (value) => cleanText(value, /[^a-z0-9.-]/g, { lower: true })
-// FP-258 N-03-1·N-03-2 찾기 화면 이메일 앞부분(기존 이메일): + ' 같은 기호가 든 기존 이메일도 찾도록 공백과 @만 지우고 소문자로 바꾼다(64자).
-// 판정은 isBasicEmail, 직접 입력 도메인은 가입과 같은 filterEmailDomain이다.
-export const filterExistingEmailLocal = (value) => cleanText(value, /[\s@]/g, { lower: true, max: EMAIL_LOCAL_MAX })
+// FP-258 N-03-1·N-03-2 찾기 화면 이메일 앞부분(기존 이메일): 소문자로 바꾸고 a-z0-9 . _ - + 만 남긴다(64자).
+// FP-308 가입 규칙(. _ -)에 +를 더한 것이다 — 한글·! # 같은 글자는 들어가지 않는다. 판정은 isBasicEmail, 직접 입력 도메인은 가입과 같은 filterEmailDomain이다.
+export const filterExistingEmailLocal = (value) => cleanText(value, /[^a-z0-9._+-]/g, { lower: true, max: EMAIL_LOCAL_MAX })
 // N-04-3 한 칸 이메일(마이페이지 이메일 변경): 첫 @ 앞뒤를 따로 거르고 @는 하나만 남긴다.
 export function filterEmail(value) {
   const text = String(value ?? '')
