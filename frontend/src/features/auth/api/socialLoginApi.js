@@ -13,9 +13,10 @@ export function startSocialLogin(providerKey, navigate) {
   window.location.assign(`${API_BASE_URL}${SOCIAL_API.authorizationPath(providerKey)}`)
 }
 
-// N-01-6 일회용 코드 교환 — { code } → { result: 'LINKED', accessToken, user } | { result: 'LINK_REQUIRED', linkKey, provider, profile: { name, email } }
-export function exchangeSocialCode(code) {
-  return apiPost(SOCIAL_API.EXCHANGE, { code })
+// N-01-6 일회용 코드 교환 — { code, state } → { result: 'LINKED', accessToken, user } | { result: 'LINK_REQUIRED', linkKey, provider, profile: { name, email } }
+// FP-291 state는 REAL 모드(실제 Google)에서 제공자가 콜백에 돌려준 값이다. DEV·mock에는 없어서 보내지 않는다.
+export function exchangeSocialCode(code, state) {
+  return apiPost(SOCIAL_API.EXCHANGE, state ? { code, state } : { code })
 }
 
 // N-01-6 기존 계정에 연결 — { linkKey, loginId, password } → { accessToken, user }
