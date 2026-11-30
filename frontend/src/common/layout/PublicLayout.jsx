@@ -18,9 +18,11 @@ export default function PublicLayout() {
   useEffect(() => { window.scrollTo(0, 0) }, [pathname])
   const signedIn = status === 'authenticated'
   const hrefFor = signedIn ? (entry) => entry.path : () => AUTH_PATHS.LOGIN
+  // 메인(랜딩) 첫 화면에는 위쪽 고정 바를 두지 않는다(로그인 전·후 모두, [내 홈으로] 포함). 로그인으로 가는 길은 화면 안 [내 점수 확인하기].
+  const showBar = pathname !== PATHS.HOME
   return (
     <div className="public-shell">
-      <header className="public-bar">
+      {showBar && <header className="public-bar">
         <div className="public-bar__inner">
           <Link to={PATHS.HOME} className="app-header__brand">
             <span className="app-header__logo" aria-hidden="true">A</span>
@@ -34,7 +36,7 @@ export default function PublicLayout() {
               : <Link to={AUTH_PATHS.LOGIN} className="public-bar__cta">로그인/회원가입</Link>}
           </div>
         </div>
-      </header>
+      </header>}
       <main className="app-main public-shell__main">
         <div key={pathname} className="page-enter">
           <Outlet />

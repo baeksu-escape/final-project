@@ -26,6 +26,8 @@ export function adaptAssetDebtData(raw) {
     agePeer,
     agePeerInvalid: agePeer === null && (raw.peer.agePeer != null || raw.peer.agePeerInvalid === true),
     peerFailed: raw.peer.peerFailed ?? false,
+    // 연령대 이름표용 코드 — 모양이 틀려도 화면 전체를 막지 않고 이름만 비운다
+    ageBandCode: typeof raw.peer.ageBandCode === 'string' ? raw.peer.ageBandCode : null,
   }
   return { totalAssetAmount: raw.totalAssetAmount ?? null, annualIncomeAmount: raw.annualIncomeAmount ?? null,
     totalDebtAmount: raw.totalDebtAmount ?? null, annualPaymentAmount: raw.annualPaymentAmount ?? null, loans,
