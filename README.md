@@ -80,7 +80,7 @@ docker compose down              # 끄기(다음에 PC를 켜도 다시 켜지�
 - OpenAI 키는 Windows 환경 변수 `OPENAI_API_KEY`를 넘긴다(없을 때만 `.env` 값). 둘 다 없으면 AI 기능만 꺼진다.
 - 간편 로그인은 개발용 모드(실제 카카오·네이버 연동 없이 일회용 코드)라 Docker에서도 따로 등록할 것이 없다. 끝나면 `http://localhost:18888/oauth/callback`으로 돌아온다.
 - 모든 접속이 한 주소로 보여서 로그인 반복 시도 제한(FP-258)을 모든 사용자가 함께 쓴다(`frontend/nginx.conf` 주석).
-- 🆕 11/30 FP-305 검색 서버(Elasticsearch)도 같이 켜지고, Docker에서는 라운지 검색을 Elasticsearch로 한다(STS 기본값은 그대로 꺼짐). backend는 FastAPI와 검색 서버가 모두 준비된 뒤 켜진다. 검색 서버가 메모리를 약 1GB 더 쓴다. 검색을 기존 방식으로 돌리려면 `.env`에 `AVENUE_SEARCH_ENABLED=false`. 자세한 것은 [elasticsearch/README.md](elasticsearch/README.md)
+- 🆕 11/30 FP-305 검색 서버(Elasticsearch)도 같이 켜지고, Docker에서는 라운지 검색을 Elasticsearch로 한다(STS 기본값은 그대로 꺼짐). backend는 FastAPI와 검색 서버가 모두 준비된 뒤 켜진다. 검색 서버가 메모리를 약 1GB 더 쓴다. 메모리가 부족하면 `docker compose stop elasticsearch`(검색은 기존 방식으로 대신한다). 자세한 것은 [elasticsearch/README.md](elasticsearch/README.md)
 
 처음이라면 `docs/guide/`의 가이드 PDF 앞쪽 **한 장 요약**부터 읽어 주세요.
 

@@ -39,7 +39,7 @@ docker compose up -d elasticsearch      # 검색 서버만 (backend는 STS로 �
 docker compose stop elasticsearch       # 검색 서버만 끄기
 ```
 - Docker로 켠 검색 서버 주소는 **`http://localhost:19200`**이다(zip으로 켠 9200과 겹치지 않게). STS backend가 이 서버를 쓰려면 `application.properties`에 `avenue.search.url=http://localhost:19200`.
-- 전체를 Docker로 켜면 backend는 검색 서버가 준비된 뒤 켜지고, 검색 설정을 compose가 넘긴다(`AVENUE_SEARCH_ENABLED` 기본 true, 주소 `http://elasticsearch:9200`). 끄려면 맨 위 `.env`에 `AVENUE_SEARCH_ENABLED=false`.
+- 전체를 Docker로 켜면 backend는 검색 서버가 준비된 뒤 켜지고, 검색 설정을 compose가 넘긴다(`AVENUE_SEARCH_ENABLED` 기본 true, 주소 `http://elasticsearch:9200`). 메모리를 아끼려면 `docker compose stop elasticsearch`로 검색 서버만 끈다. backend는 그대로이고 검색은 경고만 남긴 채 기존 Oracle 방식으로 대신한다.
 - 색인은 `es-data` 볼륨에 남지만, 지워도 backend가 켜질 때 DB 기준으로 다시 만든다.
 
 ## 2. 확인

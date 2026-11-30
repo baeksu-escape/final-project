@@ -91,7 +91,8 @@ services:
       # 화면 주소(nginx) — 간편 로그인 콜백과 CORS 허용 주소
       AVENUE_AUTH_SOCIAL_CALLBACKURL: http://localhost:18888/oauth/callback
       AVENUE_CORS_ALLOWEDORIGINS: http://localhost:18888
-      # FP-305 Docker에서는 라운지 검색을 Elasticsearch로 한다(STS 기본값은 false 그대로). 끄려면 .env에 AVENUE_SEARCH_ENABLED=false
+      # FP-305 Docker에서는 라운지 검색을 Elasticsearch로 한다(STS 기본값은 false 그대로).
+      # 메모리를 아끼려면 docker compose stop elasticsearch — 검색은 기존 Oracle 방식으로 대신한다
       AVENUE_SEARCH_ENABLED: ${AVENUE_SEARCH_ENABLED:-true}
       AVENUE_SEARCH_URL: http://elasticsearch:9200
     ports:

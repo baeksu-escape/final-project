@@ -17,7 +17,7 @@
 | `docker-compose.yml` | `elasticsearch` 서비스(8.10.4 + nori, 힙 512MB, `127.0.0.1:19200`, 상태 확인, `es-data` 볼륨), backend `depends_on`·`AVENUE_SEARCH_ENABLED`(기본 true)·`AVENUE_SEARCH_URL` 추가. 기존 세 서비스 설정은 그대로 |
 | `elasticsearch/docker-compose.yml` | 삭제(루트 compose로 옮김) |
 | `elasticsearch/README.md` | 「방법 ② Docker」를 루트 compose 기준으로(전체·검색 서버만 켜기, 주소 19200), 메모리 문구 |
-| `.env.example` | 주석 처리된 `#AVENUE_SEARCH_ENABLED=false` 한 줄(Docker에서 검색을 끌 때) |
+| `backend/src/main/resources/application.properties.example` | 검색 설정 주석: Docker로 켜면 이 값은 쓰이지 않고, STS로 켤 때만 바꾼다(Docker 검색 서버면 19200) |
 | `README.md` | 「Docker로 켜기」 주소 표에 19200 검색 서버, 안내 한 줄 |
 
 ## DB·API 변경
@@ -32,7 +32,7 @@
 
 ## 다음 사람이 알아야 할 것
 - Docker로 켠 검색 서버는 **19200**, zip(방법 ①)으로 켠 검색 서버는 9200이다. 둘을 같이 켜도 부딪히지 않는다.
-- Docker에서 검색을 끄려면 맨 위 `.env`에 `AVENUE_SEARCH_ENABLED=false`. 검색 서버 컨테이너는 그래도 뜬다.
+- 메모리가 부족하면 `docker compose stop elasticsearch`. backend는 그대로이고 검색은 기존 Oracle 방식으로 대신한다(11/30 확인). `.env`로 검색만 끄는 안내는 넣지 않았다 — 컨테이너는 계속 떠서 메모리가 줄지 않는다(11/30 동주).
 - 검색 서버가 healthy가 되지 않으면 backend도 켜지지 않는다(`depends_on: service_healthy`). `docker compose logs elasticsearch`부터 본다.
 - 색인은 `es-data` 볼륨에 남지만 지워도 된다. backend가 켜질 때 다시 만든다.
 - Elasticsearch 검색은 낱말 단위라 글자 일부만 맞는 글은 안 나온다(예: "asd"로 "asdfs", "123"으로 "12312"는 안 찾음). 기존 Oracle 검색은 찾았다. 필요하면 FP-306에서 정한다.
