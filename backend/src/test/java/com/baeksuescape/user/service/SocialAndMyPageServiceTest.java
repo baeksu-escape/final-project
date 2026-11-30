@@ -37,6 +37,7 @@ import com.baeksuescape.global.config.AvenueProperties;
 import com.baeksuescape.global.exception.ApiException;
 import com.baeksuescape.global.exception.ErrorResponse.FieldErrorItem;
 import com.baeksuescape.global.security.JwtTokenProvider;
+import com.baeksuescape.notification.service.NotificationService;
 import com.baeksuescape.user.dto.AuthRequests;
 import com.baeksuescape.user.dto.AuthResponses;
 import com.baeksuescape.user.dto.MyPageDtos;
@@ -76,7 +77,7 @@ class SocialAndMyPageServiceTest {
         AuthService auth = new AuthService(userMapper, consentMapper, socialMapper, emailVerification, null, store, views, tokenProvider,
                 ENCODER, CRYPTO, HMAC, CLOCK, null,
                 new SystemLogService(mock(SystemLogMapper.class), TransactionOperations.withoutTransaction(), CLOCK),
-                new LoginAttemptService(userMapper, ENCODER, CLOCK));
+                new LoginAttemptService(userMapper, ENCODER, CLOCK), mock(NotificationService.class));
         social = new SocialLoginService(properties, store, socialMapper, userMapper, auth);
         myPage = new MyPageService(userMapper, new SystemLogService(systemLogMapper, TransactionOperations.withoutTransaction(), CLOCK),
                 emailVerification, views, ENCODER, CRYPTO, HMAC, CLOCK);

@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -20,6 +21,9 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
+import com.baeksuescape.notification.service.NotificationStreamService;
+import java.util.concurrent.atomic.AtomicReference;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import com.baeksuescape.admin.mapper.AdminAccountMapper;
 import com.baeksuescape.user.mapper.UserAccountMapper;
@@ -34,7 +38,6 @@ class SecurityConfigTest {
 
     @Autowired
     private MockMvc mvc;
-
     @Autowired
     private JwtTokenProvider tokenProvider;
 
@@ -43,6 +46,8 @@ class SecurityConfigTest {
     // FP-80 /api/admin/**의 비밀번호 변경 필요 확인(PasswordChangeRequiredInterceptor)이 DB 대신 쓰는 mock. 기본은 null(변경 필요 없음).
     @MockBean
     private AdminAccountMapper adminAccountMapper;
+    @MockBean
+    private NotificationStreamService notificationStreamService;
 
     @BeforeEach
     void activeByDefault() {
@@ -135,6 +140,30 @@ class SecurityConfigTest {
         mvc.perform(get("/api/other/__test/ping").header(HttpHeaders.AUTHORIZATION, bearer(7L, "ROLE_USER")))
                 .andExpect(status().isOk());
         mvc.perform(post("/api/auth/logout")).andExpect(status().isUnauthorized());
+    }
+
+    // FP-300 인증된 SSE 응답을 완료하면 ASYNC 재디스패치가 Security 권한 검사에서 차단되지 않는다.
+    @Test
+    void 인증된_SSE_emitter_완료_후_asyncDispatch가_응답을_마친다() throws Exception {
+        String token = tokenProvider.issue(7L, "ROLE_USER");
+        AtomicReference<SseEmitter> emitterReference = new AtomicReference<>();
+        given(notificationStreamService.register(anyLong(), org.mockito.ArgumentMatchers.any()))
+                .willAnswer(invocation -> {
+                    SseEmitter emitter = new SseEmitter();
+                    emitter.send(SseEmitter.event().name("connected").data("ok"));
+                    emitterReference.set(emitter);
+                    return emitter;
+                });
+
+        var opened = mvc.perform(get("/api/members/me/notifications/stream")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(request().asyncStarted())
+                .andReturn();
+        emitterReference.get().complete();
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.asyncDispatch(opened))
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content()
+                        .string("event:connected\ndata:ok\n\n"));
     }
 
     // 로그인·가입 API는 아직 없으므로(작업 2) 401이 아닌지만 본다. 지금은 404 NOT_FOUND.
