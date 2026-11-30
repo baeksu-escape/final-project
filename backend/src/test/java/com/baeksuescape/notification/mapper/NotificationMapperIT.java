@@ -77,6 +77,20 @@ class NotificationMapperIT {
         assertEquals(expected, rows.get(0).getUnreadTotal());
     }
 
+    // FP-301·D-23 묶기 삭제는 안 읽은 알림 한 건만 지우고, 조회 뒤 먼저 읽힌 알림은 건드리지 않는다.
+    @Test
+    @DisplayName("묶기 삭제는 안 읽은 알림만 지운다")
+    void deleteOwned_읽은_알림은_지우지_않는다() {
+        long read = insertLinked("COMMENT_NEW", true, "del-read", "/lounge?post=it-9");
+        long unread = insertLinked("COMMENT_NEW", false, "del-unread", "/lounge?post=it-9");
+        sqlSession.clearCache();
+
+        assertEquals(0, mapper.deleteOwned(userId, read));
+        assertEquals(1, mapper.deleteOwned(userId, unread));
+        assertEquals(1L, jdbc.queryForObject("SELECT COUNT(*) FROM USER_NOTIFICATION WHERE NOTIFICATION_ID = ?", Long.class, read));
+        assertEquals(0L, jdbc.queryForObject("SELECT COUNT(*) FROM USER_NOTIFICATION WHERE NOTIFICATION_ID = ?", Long.class, unread));
+    }
+
     // FP-301·D-23 수신자 회원 행 잠금 쿼리가 같은 회원 번호를 돌려주고, 없는 회원이면 null을 돌려준다.
     @Test
     @DisplayName("수신자 회원 행 잠금은 같은 회원 번호를 돌려준다")
