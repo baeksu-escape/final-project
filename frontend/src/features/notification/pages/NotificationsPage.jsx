@@ -11,6 +11,8 @@ import { relativeTime } from '../adapters/notificationTime.js'
 import { useReadAllSnapshot, applyReadAll, paginationVersion } from '../components/readAllSnapshot.js'
 
 const PAGE_SIZE = 20
+// D-23 탭마다 화면에 남기는 최대 알림 수. 더 보기를 계속 눌러도, 새 알림 때 다시 조회하는 요청이 무한정 늘지 않게 100개에서 멈춘다.
+const MAX_ITEMS = 100
 const TABS = [
   { code: 'ALL', label: '전체', empty: '새 알림이 없어요.' },
   { code: 'SCORE_NEW', label: '점수', empty: '새 점수 알림이 없어요.' },
@@ -54,14 +56,17 @@ export default function NotificationsPage() {
         let page = adaptNotifications(await fetchNotifications(query))
         const unreadCount = page.unreadCount
         const items = [...page.items]
-        while (request === scope.sequence && scope.oldest != null && page.hasMore && page.items.at(-1)?.notificationId > scope.oldest) {
+        // D-23 화면에 남길 수 있는 개수(MAX_ITEMS)를 넘기면 더 따라가지 않는다.
+        while (request === scope.sequence && scope.oldest != null && page.hasMore && items.length < MAX_ITEMS && page.items.at(-1)?.notificationId > scope.oldest) {
           page = adaptNotifications(await fetchNotifications({ ...query, before: page.items.at(-1).notificationId }))
           items.push(...page.items)
         }
         if (request !== scope.sequence) return
         const retained = scope.oldest == null ? items : items.filter((item) => item.notificationId >= scope.oldest)
-        scope.oldest = retained.at(-1)?.notificationId
-        setHistory({ type, items: retained, unreadCount, hasMore: page.hasMore || retained.length < items.length, loading: false, error: '' })
+        // D-23 탭당 최근 MAX_ITEMS개만 남기고, 남긴 마지막 항목을 다음 커서 기준으로 삼는다. 잘렸으면 더 있으므로 hasMore를 유지한다.
+        const kept = retained.slice(0, MAX_ITEMS)
+        scope.oldest = kept.at(-1)?.notificationId
+        setHistory({ type, items: kept, unreadCount, hasMore: page.hasMore || kept.length < items.length, loading: false, error: '' })
       } catch {
         if (request !== scope.sequence) return
         if (retry) retryTimer = window.setTimeout(() => refresh(false), 1000)
@@ -140,15 +145,19 @@ export default function NotificationsPage() {
     const scope = view.current
     const version = paginationVersion()
     const before = visible.items.at(-1)?.notificationId
-    if (version == null || !scope || scope.busy || before == null || !visible.hasMore) return
+    if (version == null || !scope || scope.busy || before == null || !visible.hasMore || visible.items.length >= MAX_ITEMS) return
     const request = scope.sequence
     scope.busy = true
     setLoadingMore(true)
     try {
       const page = adaptNotifications(await fetchNotifications({ type: type === 'ALL' ? undefined : type, before, size: PAGE_SIZE }))
       if (request !== scope.sequence || version !== paginationVersion()) return
-      scope.oldest = page.items.at(-1)?.notificationId ?? before
-      setHistory((current) => ({ ...current, items: [...current.items, ...page.items], unreadCount: page.unreadCount, hasMore: page.hasMore }))
+      // D-23 합친 뒤 MAX_ITEMS를 넘으면 앞에서 MAX_ITEMS개만 남기고, 남긴 마지막 항목을 다음 커서 기준으로 삼는다.
+      setHistory((current) => {
+        const merged = [...current.items, ...page.items].slice(0, MAX_ITEMS)
+        scope.oldest = merged.at(-1)?.notificationId ?? before
+        return { ...current, items: merged, unreadCount: page.unreadCount, hasMore: page.hasMore || merged.length < current.items.length + page.items.length }
+      })
       setActionError('')
     } catch {
       if (request === scope.sequence && version === paginationVersion()) setActionError('알림을 더 불러오지 못했어요.')
@@ -199,7 +208,8 @@ export default function NotificationsPage() {
               </li>)}</ul>}
         </>}
         {actionError && <p className="hint" role="status">{actionError}</p>}
-        {visible.hasMore && <div className="nt-more"><Button variant="weak" size="sm" disabled={readingAll || loadingMore} onClick={loadMore}>{loadingMore ? '불러오는 중…' : '더 보기'}</Button></div>}
+        {/* D-23 MAX_ITEMS개에 닿으면 더 보기 대신 안내 한 줄만 보여 준다. 정확히 그 개수이고 더 없으면 아무것도 보이지 않는다. */}
+        {visible.hasMore && (visible.items.length >= MAX_ITEMS ? <p className="hint">최근 알림 100개까지 보여 드려요.</p> : <div className="nt-more"><Button variant="weak" size="sm" disabled={readingAll || loadingMore} onClick={loadMore}>{loadingMore ? '불러오는 중…' : '더 보기'}</Button></div>)}
       </Card>
     </div>
   )
