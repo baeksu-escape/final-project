@@ -27,4 +27,13 @@ public interface NotificationMapper {
     int markAllRead(@Param("userId") long userId, @Param("now") LocalDateTime now);
     // FP-284·D-23 새 알림 한 건을 저장하고, 생성된 알림 번호를 행 객체에 채운다.
     int insert(NotificationRow row);
+    // FP-301·D-23 같은 글 링크의 안 읽은 댓글 알림 한 건을 찾는다. 없으면 null이다.
+    NotificationRow selectUnreadByLink(@Param("userId") long userId, @Param("typeCode") String typeCode,
+            @Param("linkUrl") String linkUrl);
+    // FP-301·D-23 회원의 한 종류 알림 개수를 센다.
+    long countByType(@Param("userId") long userId, @Param("typeCode") String typeCode);
+    // FP-301·D-23 본인 알림 한 건을 지운다.
+    int deleteOwned(@Param("userId") long userId, @Param("notificationId") long notificationId);
+    // FP-301·D-23 한 종류가 상한을 넘은 만큼 읽은 알림 우선, 오래된 순으로 지운다.
+    int deleteExcessByType(@Param("userId") long userId, @Param("typeCode") String typeCode, @Param("excess") long excess);
 }

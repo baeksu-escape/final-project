@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { Button, Card, Notice, SegmentedControl, Toast } from '../../../common/components/index.js'
 import { createComment, createPost, deleteComment, deletePost, fetchMyComments, fetchPost, fetchPosts, updateComment, updatePost } from '../api/boardApi.js'
@@ -104,8 +104,14 @@ export default function LoungePage() {
   const postId = view.postId
   // D-23 알림으로 들어온 이동 시각. 같은 주소라도 값이 바뀌면 상세를 다시 읽는다.
   const notificationRefresh = location.state?.notificationRefresh
+  const detailSeen = useRef({ postId: null, detailVersion: null, refresh: undefined })
   useEffect(() => {
     if (postId == null) return undefined
+    // D-23 같은 글·같은 버전에서 이동 시각이 없거나 이미 읽은 시각이면 다시 읽지 않는다(라운지 안 이동·뒤로 가기).
+    const seen = detailSeen.current
+    detailSeen.current = { postId, detailVersion, refresh: notificationRefresh }
+    if (seen.postId === postId && seen.detailVersion === detailVersion
+        && (notificationRefresh == null || notificationRefresh === seen.refresh)) return undefined
     let alive = true
     fetchPost(postId)
       .then((post) => alive && setDetail({ postId, post, error: '' }))

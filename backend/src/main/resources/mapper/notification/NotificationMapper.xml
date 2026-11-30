@@ -50,4 +50,29 @@
         VALUES
             (#{userId}, #{typeCode}, #{title}, #{content}, #{linkUrl}, #{createdAt})
     </insert>
+    <!-- FP-301·D-23 같은 글 링크의 안 읽은 댓글 알림 한 건을 찾는다. 없으면 null이다. -->
+    <select id="selectUnreadByLink" resultType="com.baeksuescape.notification.dto.NotificationRow">
+        SELECT <include refid="columns"/> FROM USER_NOTIFICATION
+         WHERE USER_ID = #{userId} AND NOTIFICATION_TYPE_CODE = #{typeCode} AND LINK_URL = #{linkUrl} AND READ_AT IS NULL
+         ORDER BY NOTIFICATION_ID DESC
+         FETCH FIRST 1 ROWS ONLY
+    </select>
+    <!-- FP-301·D-23 회원의 한 종류 알림 개수를 센다(종류별 상한 확인용). -->
+    <select id="countByType" resultType="long">
+        SELECT COUNT(*) FROM USER_NOTIFICATION WHERE USER_ID = #{userId} AND NOTIFICATION_TYPE_CODE = #{typeCode}
+    </select>
+    <!-- FP-301·D-23 본인 알림 한 건을 지운다(묶기 때 기존 행을 새 행으로 바꾸기 위해 쓴다). -->
+    <delete id="deleteOwned">
+        DELETE FROM USER_NOTIFICATION WHERE USER_ID = #{userId} AND NOTIFICATION_ID = #{notificationId}
+    </delete>
+    <!-- FP-301·D-23 한 종류가 상한을 넘은 만큼 지운다. 읽은 알림을 먼저, 그다음 안 읽은 알림 중 가장 오래된 것부터 지운다. -->
+    <delete id="deleteExcessByType">
+        DELETE FROM USER_NOTIFICATION
+         WHERE NOTIFICATION_ID IN (
+               SELECT NOTIFICATION_ID FROM (
+                   SELECT NOTIFICATION_ID FROM USER_NOTIFICATION
+                    WHERE USER_ID = #{userId} AND NOTIFICATION_TYPE_CODE = #{typeCode}
+                    ORDER BY CASE WHEN READ_AT IS NULL THEN 1 ELSE 0 END, NOTIFICATION_ID
+                    FETCH FIRST #{excess} ROWS ONLY))
+    </delete>
 </mapper>

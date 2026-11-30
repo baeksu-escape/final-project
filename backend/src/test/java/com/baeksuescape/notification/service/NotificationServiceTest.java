@@ -26,6 +26,7 @@ import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.core.task.TaskRejectedException;
@@ -326,5 +327,39 @@ class NotificationServiceTest {
         row.setReadAt(readAt);
         row.setCreatedAt(createdAt);
         return row;
+    }
+
+    @Test
+    @DisplayName("같은 글의 안 읽은 댓글 알림이 있으면 개수를 올려 한 줄로 묶고 새 행으로 다시 넣는다")
+    void create_댓글_알림은_같은_글의_안_읽은_알림과_묶는다() {
+        NotificationRow existing = new NotificationRow();
+        existing.setNotificationId(50L);
+        existing.setContent("「제목」에 새 댓글 2개가 달렸어요.");
+        given(mapper.selectUnreadByLink(7L, "COMMENT_NEW", "/lounge?post=1")).willReturn(existing);
+        doAnswer(invocation -> {
+            ((NotificationRow) invocation.getArgument(0)).setNotificationId(60L);
+            return 1;
+        }).when(mapper).insert(any());
+
+        service.create(7L, "COMMENT_NEW", "내 글에 새 댓글이 달렸어요", "「제목」에 새 댓글 1개가 달렸어요.", "/lounge?post=1");
+
+        verify(mapper).deleteOwned(7L, 50L);
+        ArgumentCaptor<NotificationRow> saved = ArgumentCaptor.forClass(NotificationRow.class);
+        verify(mapper).insert(saved.capture());
+        assertThat(saved.getValue().getContent()).isEqualTo("「제목」에 새 댓글 3개가 달렸어요.");
+    }
+
+    @Test
+    @DisplayName("종류별 상한을 넘으면 초과분만큼 읽은 알림부터 지운다")
+    void create_종류별_상한을_넘으면_초과분을_지운다() {
+        doAnswer(invocation -> {
+            ((NotificationRow) invocation.getArgument(0)).setNotificationId(61L);
+            return 1;
+        }).when(mapper).insert(any());
+        given(mapper.countByType(7L, "SCORE_NEW")).willReturn(101L);
+
+        service.create(7L, "SCORE_NEW", "새 신용 점수가 나왔어요", "점수가 나왔어요.", "/report");
+
+        verify(mapper).deleteExcessByType(7L, "SCORE_NEW", 1L);
     }
 }

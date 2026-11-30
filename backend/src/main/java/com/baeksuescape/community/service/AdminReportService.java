@@ -24,6 +24,7 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -32,6 +33,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.baeksuescape.admin.service.AppSettingService;
 import com.baeksuescape.admin.service.EditableSettings;
 import com.baeksuescape.community.dto.ContentTarget;
+import com.baeksuescape.community.dto.PendingReport;
 import com.baeksuescape.community.dto.ReportDtos;
 import com.baeksuescape.community.dto.ReportRow;
 import com.baeksuescape.community.mapper.ReportMapper;
@@ -114,13 +116,21 @@ public class AdminReportService {
             changeOrFail(type, id, before, after, ACTION_RESTORE, adminUserId, reportId, now);
         }
 
-        // D-23 닫기 전에 알림 받을 신고자 번호를 읽는다. 동시 처리에서 진 요청은 닫은 건수가 0이라 아래에서 알림을 보내지 않는다.
-        List<Long> reporterUserIds = reportMapper.selectOpenReporterUserIds(type, id);
-        String reportStatus = RESULT_REJECT.equals(result) ? REPORT_REJECTED : REPORT_DONE;
-        int handled = reportMapper.closeOpenReports(type, id, reportStatus, result, adminUserId, blankToNull(request.memo()), now);
-        if (handled < 1) {
-            return new ReportDtos.ReportProcessed(result, after, handled);
+        // N-34-3 미리 조회한 신고 번호만 하나씩 닫는다. 경합에서 진 요청은 예외로 롤백돼 앞선 상태 변경과 알림도 남지 않는다.
+        List<PendingReport> pendingReports = reportMapper.selectPendingReports(type, id);
+        if (pendingReports.isEmpty()) {
+            throw new ApiException(HttpStatus.CONFLICT, "ALREADY_HANDLED", "이미 처리된 신고입니다.");
         }
+        String reportStatus = RESULT_REJECT.equals(result) ? REPORT_REJECTED : REPORT_DONE;
+        String memo = blankToNull(request.memo());
+        for (PendingReport pending : pendingReports) {
+            if (reportMapper.closeOpenReport(pending.reportId(), reportStatus, result, adminUserId, memo, now) == 0) {
+                throw new ApiException(HttpStatus.CONFLICT, "ALREADY_HANDLED", "이미 처리된 신고입니다.");
+            }
+        }
+        List<Long> reporterUserIds = pendingReports.stream().map(PendingReport::reporterUserId)
+                .filter(Objects::nonNull).distinct().toList();
+        int handled = pendingReports.size();
         long postId = target.parentPostId() == null ? target.targetId() : target.parentPostId();
         Long ownerUserId = target.ownerUserId();
         boolean ownerGetsStateNotification = !VISIBLE.equals(after) && !after.equals(before) && ownerUserId != null;
