@@ -52,7 +52,7 @@ $b = New-Object byte[] 48; [Security.Cryptography.RandomNumberGenerator]::Create
 1. **Docker Desktop 최신판**을 설치해 켜고, 왼쪽 아래가 "Engine running"인지 본다. `docker compose version`이 **2.24 이상**이어야 한다(`.env`가 없어도 켜지게 하는 설정이 2.24부터 된다).
 2. `backend/src/main/resources/application.properties`가 있어야 한다(STS로 켜던 그 파일, 컨테이너가 읽기 전용으로 읽는다). 없으면 켜지지 않고 오류로 멈춘다. 그 자리에 같은 이름의 **빈 폴더**가 생겨 있으면(예전 설정으로 켠 경우) 폴더를 지우고 파일을 만든 뒤 다시 켠다.
 3. 저장소 맨 위에서 `.env.example`을 `.env`로 복사하고 키 3개(`AVENUE_JWT_SECRET`, `AVENUE_DEV_AES_KEY`, `AVENUE_DEV_HMAC_KEY`)를 STS Environment 탭과 같은 값으로 채운다. `.env`는 Git에 올라가지 않는다.
-4. `application.properties`의 DB 주소가 `localhost`(내 PC의 Oracle)면 `.env`의 `SPRING_DATASOURCE_URL` 줄 주석을 풀어 `host.docker.internal`로 적는다. 컨테이너 안의 `localhost`는 내 PC가 아니기 때문이다. 공용 DB(다른 PC IP)면 그대로 둔다.
+4. `application.properties`의 DB 주소(`spring.datasource.url`)가 `localhost`(내 PC의 Oracle)면, 그 값을 **그대로 복사해 `localhost`만 `host.docker.internal`로 바꾼 뒤** `.env`의 `SPRING_DATASOURCE_URL=` 뒤에 붙이고 맨 앞 `#`을 지운다. 컨테이너 안의 `localhost`는 내 PC가 아니기 때문이다. 끝부분(`xe`·`XEPDB1` 등)은 PC마다 다르니 내 값 그대로 둔다(예: `jdbc:oracle:thin:@localhost:1521:xe` → `jdbc:oracle:thin:@host.docker.internal:1521:xe`). 공용 DB(다른 PC IP)면 그대로 둔다. 🆕 11/30
 5. 실제 모델을 쓰면 모델 파일 5개를 `fastapi_server/artifacts/`에 넣는다(받는 법은 [fastapi_server/README.md](fastapi_server/README.md) 「실제 모델 파일 받기」).
 
 **켜기·끄기** (저장소 맨 위에서)
