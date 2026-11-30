@@ -63,7 +63,7 @@
     </select>
     <!-- FP-301·D-23 본인 알림 한 건을 지운다(묶기 때 기존 행을 새 행으로 바꾸기 위해 쓴다). -->
     <delete id="deleteOwned">
-        DELETE FROM USER_NOTIFICATION WHERE USER_ID = #{userId} AND NOTIFICATION_ID = #{notificationId}
+        DELETE FROM USER_NOTIFICATION WHERE USER_ID = #{userId} AND NOTIFICATION_ID = #{notificationId} AND READ_AT IS NULL
     </delete>
     <!-- FP-301·D-23 한 종류가 상한을 넘은 만큼 지운다. 읽은 알림을 먼저, 그다음 안 읽은 알림 중 가장 오래된 것부터 지운다. -->
     <delete id="deleteExcessByType">

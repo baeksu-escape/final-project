@@ -336,6 +336,7 @@ class NotificationServiceTest {
         existing.setNotificationId(50L);
         existing.setContent("「제목」에 새 댓글 2개가 달렸어요.");
         given(mapper.selectUnreadByLink(7L, "COMMENT_NEW", "/lounge?post=1")).willReturn(existing);
+        given(mapper.deleteOwned(7L, 50L)).willReturn(1);
         doAnswer(invocation -> {
             ((NotificationRow) invocation.getArgument(0)).setNotificationId(60L);
             return 1;
@@ -364,5 +365,25 @@ class NotificationServiceTest {
         service.create(7L, "SCORE_NEW", "새 신용 점수가 나왔어요", "점수가 나왔어요.", "/report");
 
         verify(mapper).deleteExcessByType(7L, "SCORE_NEW", 1L);
+    }
+
+    @Test
+    @DisplayName("묶을 기존 알림을 조회 뒤 먼저 읽었으면 묶지 않고 새 알림을 그대로 남긴다")
+    void create_댓글_알림은_기존_알림이_먼저_읽혔으면_묶지_않는다() {
+        NotificationRow existing = new NotificationRow();
+        existing.setNotificationId(50L);
+        existing.setContent("「제목」에 새 댓글 2개가 달렸어요.");
+        given(mapper.selectUnreadByLink(7L, "COMMENT_NEW", "/lounge?post=1")).willReturn(existing);
+        given(mapper.deleteOwned(7L, 50L)).willReturn(0);
+        doAnswer(invocation -> {
+            ((NotificationRow) invocation.getArgument(0)).setNotificationId(62L);
+            return 1;
+        }).when(mapper).insert(any());
+
+        service.create(7L, "COMMENT_NEW", "내 글에 새 댓글이 달렸어요", "「제목」에 새 댓글 1개가 달렸어요.", "/lounge?post=1");
+
+        ArgumentCaptor<NotificationRow> saved = ArgumentCaptor.forClass(NotificationRow.class);
+        verify(mapper).insert(saved.capture());
+        assertThat(saved.getValue().getContent()).isEqualTo("「제목」에 새 댓글 1개가 달렸어요.");
     }
 }
