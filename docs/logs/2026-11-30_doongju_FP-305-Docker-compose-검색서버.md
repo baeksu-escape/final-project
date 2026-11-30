@@ -61,6 +61,8 @@
 - 검색 중간에 ES를 끄거나 글 반영이 실패하면 **backend를 다시 켤 때까지** 기존 검색이다(색인을 다시 만들어야 DB와 맞으므로). ES를 다시 켠 뒤 `docker compose restart backend`. backend가 이미 켜진 채로 `--profile search`를 붙여 검색 서버만 나중에 켠 경우도 같다.
 - 색인은 `es-data` 볼륨에 남지만 지워도 된다. backend가 켜질 때 다시 만든다.
 - 색인은 이 backend를 거친 글 변경과 backend가 켜질 때만 갱신된다. 같은 DB를 쓰는 다른 PC의 backend나 SQL로 넣은 글은 다시 켜야 검색된다(PR #200 4차 리뷰, 코드는 그대로 두고 문서로 안내). **시연 전 확인은 `elasticsearch/README.md` 「6. 시연할 때」.**
+- PC를 다시 켜서 Docker Desktop이 컨테이너를 알아서 켜면 켜는 순서가 지켜지지 않아 backend가 검색 서버보다 먼저 뜰 수 있다 → 다시 켤 때까지 기존 검색. 재시도 코드는 넣지 않고 6장에 `docker compose restart backend` 안내(5차 리뷰, 동주 11/30).
+- 관련도 가산점 "낱말 모두"는 `cross_fields`로 제목·본문을 합쳐서 본다(5차 리뷰, 전에는 제목·본문 각각이라 나뉘어 있으면 가산점이 없었다).
 - Elasticsearch 검색은 낱말 단위라 글자 일부만 맞는 글은 못 찾는다(예: "asd"로 "asdfs"). ES가 한 건도 못 찾으면 기존 검색으로 한 번 더 찾아 이 경우는 나온다. 다만 ES가 다른 글을 한 건이라도 찾으면 일부만 맞는 글은 빠진다(일부 글자용 색인 칸은 필요하면 나중에 정한다).
 
 ## 검수

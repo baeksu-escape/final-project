@@ -62,6 +62,8 @@ class LoungeSearchServiceTest {
         assertThat(any.path("operator").asText()).isEqualTo("or");
         assertThat(any.path("fields").get(0).asText()).isEqualTo("title^2");
         assertThat(all.path("operator").asText()).isEqualTo("and");
+        // 제목·본문에 나뉘어 있어도 "모두 있음"으로 본다
+        assertThat(all.path("type").asText()).isEqualTo("cross_fields");
         assertThat(all.path("boost").asDouble()).isEqualTo(2.0);
         assertThat(phrase.path("type").asText()).isEqualTo("phrase");
         assertThat(phrase.path("boost").asDouble()).isEqualTo(3.0);

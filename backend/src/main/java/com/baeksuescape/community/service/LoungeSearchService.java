@@ -76,8 +76,9 @@ public class LoungeSearchService {
             filters.add(Map.of("term", Map.of("userId", ownerUserId)));
         }
         Map<String, Object> anyWord = Map.of("multi_match", Map.of("query", keyword, "fields", FIELDS, "operator", "or"));
-        Map<String, Object> allWords = Map.of("multi_match",
-                Map.of("query", keyword, "fields", FIELDS, "operator", "and", "boost", ALL_WORDS_BOOST));
+        // cross_fields: 제목·본문을 한 칸처럼 보고 낱말이 모두 있는지 본다(제목에 "대출", 본문에 "금리"여도 가산점, PR 리뷰 반영)
+        Map<String, Object> allWords = Map.of("multi_match", Map.of("query", keyword, "fields", FIELDS, "type", "cross_fields",
+                "operator", "and", "boost", ALL_WORDS_BOOST));
         Map<String, Object> phrase = Map.of("multi_match",
                 Map.of("query", keyword, "fields", FIELDS, "type", "phrase", "boost", PHRASE_BOOST));
 

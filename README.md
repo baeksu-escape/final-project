@@ -63,6 +63,7 @@ docker compose ps                # 상태 — fastapi가 healthy가 된 뒤 back
 docker compose logs -f backend   # 로그 보기(Ctrl + C로 나옴)
 docker compose restart fastapi   # 모델 파일을 바꾼 뒤
 docker compose down              # 끄기(다음에 PC를 켜도 다시 켜지지 않는다)
+docker compose --profile search down   # 검색 서버(FP-305)까지 켰다면 이걸로 끈다(그냥 down이면 검색 서버가 남을 수 있다)
 ```
 
 - `docker compose ps`의 healthy는 FastAPI가 켜졌다는 뜻일 뿐, 모델 파일이 없어도 healthy다. 점수를 내려면 http://localhost:18000/v1/health 에서 **`"modelLoaded": true`** 를 확인한다(false면 처음 한 번 5번).
