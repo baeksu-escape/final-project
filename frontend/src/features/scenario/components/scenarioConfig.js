@@ -1,24 +1,33 @@
-// N-17-2 시나리오 입력 설정 — 상황 버튼과 슬라이더·직접 입력 범위는 확정 UI 초안 값이다(시연 설정, 계산 규칙 아님).
-export const BASE_PRESET = { id: 'base', label: '현재 상황으로 되돌리기', ratePctPoint: 0, incomePct: 0, expensePct: 0 }
+// N-17-2 시나리오 입력 설정 — 상황 카드·빠른 선택 칩·직접 입력 범위는 화면 시안 값이다(시연 설정, 계산 규칙 아님).
+export const BASE_PRESET = { id: 'base', ratePctPoint: 0, incomePct: 0, expensePct: 0 }
 
-// 슬라이더 범위(slider*)와 직접 입력 범위(input*)는 다르다. 직접 입력은 더 넓게 받는다.
-// N-17-2 항목 이름은 화면에 표시하고 help는 입력 칸 아래에 짧게 설명한다.
+// N-17-2 직접 입력 범위(input*)는 서버 검사 범위와 같다. 금리는 [−]/[+]로 step(0.25%p)씩 바꾼다.
 export const SCENARIO_FIELDS = [
-  { key: 'ratePctPoint', label: '대출 금리', help: '+1이면 연 5% → 6%처럼 1%p 올라요', unit: '%p', sliderMin: -2, sliderMax: 3, step: 0.5, inputMin: -5, inputMax: 10 },
+  { key: 'ratePctPoint', label: '대출 금리', unit: '%p', step: 0.25, inputMin: -5, inputMax: 10 },
   // N-17-2 기준 금액이 있는 소득·지출은 현재 금액을 원 단위로 입력받고 퍼센트로 변환한다.
-  { key: 'incomePct', label: '월 소득', baseKey: 'monthlyIncomeAmount', help: '−20이면 월 소득이 20% 줄어요', unit: '%', sliderMin: -50, sliderMax: 30, step: 5, inputMin: -100, inputMax: 100 },
-  { key: 'expensePct', label: '월 지출', baseKey: 'monthlyExpenseAmount', help: '+10이면 월 지출이 10% 늘어요', unit: '%', sliderMin: -30, sliderMax: 30, step: 5, inputMin: -50, inputMax: 100 },
+  { key: 'incomePct', label: '월 소득', baseKey: 'monthlyIncomeAmount', unit: '%', inputMin: -100, inputMax: 100 },
+  { key: 'expensePct', label: '월 지출', baseKey: 'monthlyExpenseAmount', unit: '%', inputMin: -50, inputMax: 100 },
 ]
 
 const KEYS = SCENARIO_FIELDS.map((field) => field.key)
 
-// N-17-2 베스트·워스트 버튼은 각 슬라이더 범위의 끝값을 조합한다.
-// 워스트: 금리·지출은 가장 많이 오르고 소득은 가장 많이 줄어든 값, 베스트: 그 반대.
-const isCost = (field) => field.key !== 'incomePct'
+// N-17-2 빠른 선택 칩 — 금리는 %p, 소득은 %, 지출은 원(지금 지출에서 더하고 빼서 %로 바꾼다). 0은 "그대로".
+export const RATE_CHIPS = [-1, -0.5, 0, 0.5, 1, 2]
+export const INCOME_CHIPS = [-30, -20, -10, 0, 10]
+export const EXPENSE_CHIPS = [-100_000, 0, 100_000, 300_000, 500_000]
+
+// N-17-2 자주 해보는 상황 4개 — 한 가지만 바꾸고 나머지는 지금 그대로 둔다.
+// 지출 +30만 원은 지금 월 지출 대비 %로 바꿔 보내므로 지출 기준값이 없으면 고를 수 없다(needs).
 export const EASY_PRESETS = [
-  { id: 'best', label: '베스트 시나리오 (Best Scenario)', ...Object.fromEntries(SCENARIO_FIELDS.map((f) => [f.key, isCost(f) ? f.sliderMin : f.sliderMax])) },
-  { id: 'worst', label: '워스트 시나리오 (Worst Scenario)', ...Object.fromEntries(SCENARIO_FIELDS.map((f) => [f.key, isCost(f) ? f.sliderMax : f.sliderMin])) },
+  { id: 'income-down', icon: 'wallet', title: '월급이 줄면?', desc: '월 소득 −20%', needs: 'monthlyIncomeAmount', values: () => ({ incomePct: -20 }) },
+  { id: 'rate-up', icon: 'percent', title: '금리가 오르면?', desc: '대출 금리 +1.0%p', values: () => ({ ratePctPoint: 1 }) },
+  { id: 'expense-up', icon: 'receipt', title: '지출이 늘면?', desc: '월 지출 +30만 원', needs: 'monthlyExpenseAmount',
+    values: (baseline) => ({ expensePct: pctFromAmount(baseline.monthlyExpenseAmount, baseline.monthlyExpenseAmount + 300_000) }) },
+  { id: 'job-loss', icon: 'briefcase', title: '일이 끊기면?', desc: '월 소득 0원', needs: 'monthlyIncomeAmount', values: () => ({ incomePct: -100 }) },
 ]
+// 상황 카드를 고를 수 있는지 — 퍼센트로 바꿀 기준 금액이 있어야 한다.
+export const presetAvailable = (preset, baseline) => !preset.needs || (Number.isFinite(baseline?.[preset.needs]) && baseline[preset.needs] > 0)
+export const presetScenario = (preset, baseline) => ({ ...presetValues(BASE_PRESET), ...preset.values(baseline) })
 
 // N-17-2 기준 금액이 있는 항목은 현재 원 금액을 계산하고, 없으면 null을 돌려준다.
 export const baseAmountOf = (field, baseline) => {

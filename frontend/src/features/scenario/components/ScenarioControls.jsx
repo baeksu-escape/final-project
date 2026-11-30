@@ -1,111 +1,106 @@
-import { Button, Card, MoneyInput, NumberInput, Slider } from '../../../common/components/index.js'
-import { Link } from 'react-router-dom'
-import { PATHS } from '../../../common/config/navigation.js'
-import { EASY_PRESETS, SCENARIO_FIELDS, amountFromPct, amountRange, baseAmountOf, pctFromAmount } from './scenarioConfig.js'
+import { Button, Card, MoneyInput } from '../../../common/components/index.js'
+import { EXPENSE_CHIPS, INCOME_CHIPS, RATE_CHIPS, SCENARIO_FIELDS, amountFromPct, amountRange, baseAmountOf, pctFromAmount } from './scenarioConfig.js'
 
-const signed = (value, unit, digits = 0) => `${value > 0 ? '+' : value < 0 ? '−' : '±'}${Math.abs(value).toFixed(digits)}${unit}`
 const won = (value) => `${Math.round(value).toLocaleString('ko-KR')}원`
-// 큰 금액을 읽기 쉽게 만 원 단위로 보여 준다(소수 첫째 자리까지). 1만 원보다 작으면 원 단위 그대로.
-const manwon = (value) => (Math.abs(value) >= 10000 ? `${(Math.round(value / 1000) / 10).toLocaleString('ko-KR', { minimumFractionDigits: 0, maximumFractionDigits: 1 })}만 원` : won(value))
-// 변화 퍼센트를 말로 — "20% 줄어듦", "10% 늘어남", "그대로"
-const changeText = (pct) => {
-  if (!Number.isFinite(pct)) return '미입력'
-  const rounded = Math.round(Math.abs(pct) * 10) / 10
-  if (rounded === 0) return '그대로'
-  return `${rounded}% ${pct < 0 ? '줄어듦' : '늘어남'}`
+// 칩 글자 — 부호를 붙이고 0은 "그대로". 금리는 소수 첫째 자리, 지출은 만 원 단위
+const signed = (value, text) => (value === 0 ? '그대로' : `${value > 0 ? '+' : '−'}${text(Math.abs(value))}`)
+const rateText = (v) => v.toFixed(1)
+// 금리 칸 표시 — 0.25 단위라 필요할 때만 둘째 자리까지("0.0", "0.5", "0.25")
+const rateValue = (v) => (Number.isFinite(v) ? (Math.round(v * 100) % 10 === 0 ? v.toFixed(1) : v.toFixed(2)) : '')
+// 소득·지출 칩이 지금 값과 같은지 — 금액 칸에서 바꾼 퍼센트는 소수라 금액(원)으로 비교한다
+const sameAmount = (base, pct, chipAmount) => Number.isFinite(pct) && amountFromPct(base, pct) === chipAmount
+
+// 지금 대비 차이 문구 — "지금 1,943,413원보다 388,683원 적어요" / "지금과 같아요"
+function diffText(base, amount) {
+  if (!Number.isFinite(amount)) return '금액을 입력해 주세요.'
+  const diff = amount - base
+  if (diff === 0) return '지금과 같아요'
+  return `지금 ${won(base)}보다 ${won(Math.abs(diff))} ${diff < 0 ? '적어요' : '많아요'}`
 }
 
-// N-17-2 베스트·워스트 버튼과 금리·소득·지출 입력을 한 카드에 보여 준다.
-// 월 소득·월 지출: 슬라이더 + 금액(원) 직접 입력 — 금액을 넣으면 지금 금액 대비 퍼센트로 바꿔 서버에 보낸다(서버는 퍼센트를 받는다).
-// 대출 금리: 슬라이더 + %p 칸, 아래에 이자가 한 달에 얼마 바뀌는지 미리보기(정확한 값은 결과 카드의 서버 계산).
-// 슬라이더를 움직이면 상황 선택이 풀린다.
-// N-17-2 초기화는 제목 줄에, 베스트·워스트 선택은 계산 버튼 위에 배치한다.
-// N-17-2 조건을 입력한 뒤 계산 버튼을 눌러 서버 재계산을 요청한다.
-export default function ScenarioControls({ values, presetId, inputError, calcError, variableLoanBalanceAmount, baseline, stale, calculating, onChange, onSelect, onReset, onRetry, onCalculate }) {
+// 빠른 선택 칩 한 줄
+function Chips({ label, items, isOn, text, onPick }) {
   return (
-    <Card title="예상 시나리오" className="sc-controls">
-      {/* N-17-2 초기화 버튼은 조건을 기본 상태로 돌린다. */}
-      <button type="button" className="sc-reset" onClick={onReset}>초기화</button>
-      {SCENARIO_FIELDS.map((field) => {
-        const value = values[field.key]
-        const valid = Number.isFinite(value)
-        const base = baseAmountOf(field, baseline)
-        const slider = (
-          <Slider label={field.label} min={field.sliderMin} max={field.sliderMax} step={field.step}
-            value={valid ? Math.min(field.sliderMax, Math.max(field.sliderMin, value)) : field.sliderMin}
-            formatValue={() => (base ? changeText(value) : valid ? signed(value, field.unit, field.step < 1 ? 1 : 0) : '미입력')}
-            onChange={(v) => onChange(field.key, v)} />
-        )
-        // 월 소득·월 지출 — 금액 칸. 입력 중에는 값을 자르지 않고, 범위를 넘으면 아래 안내와 칸 오류로 알린다(계산은 화면 검사가 막는다).
-        if (base) {
-          const [min, max] = amountRange(field, base)
-          const amount = valid ? amountFromPct(base, value) : null
-          const outOfRange = valid && (value < field.inputMin || value > field.inputMax)
-          return (
-            <div key={field.key} className="sc-row-field">
-              {slider}
-              <MoneyInput label={`${field.label} 금액 직접 입력`} value={amount}
-                error={outOfRange ? `${won(min)}~${won(max)}` : undefined}
-                onChange={(v) => onChange(field.key, v === null ? null : pctFromAmount(base, v))} />
-              <span className="sc-hint sc-row-field__help">
-                지금 {manwon(base)} → <strong>{amount === null ? '—' : manwon(amount)}</strong>
-              </span>
-            </div>
-          )
-        }
-        // 대출 금리(또는 지금 금액을 모르는 항목) — %p·% 칸. 금리는 이자 미리보기를 붙인다.
-        const interest = field.key === 'ratePctPoint' && valid && Number.isFinite(variableLoanBalanceAmount)
-          ? Math.round(variableLoanBalanceAmount * value / 100 / 12) : null
-        return (
-          <div key={field.key} className="sc-row-field">
-            {/* 직접 입력 값이 슬라이더 범위를 넘으면 슬라이더는 끝에 두고 실제 값은 숫자 칸에 그대로 둔다. */}
-            {slider}
-            <NumberInput label={`${field.label} 직접 입력 (${field.inputMin}~${field.inputMax}${field.unit})`} min={field.inputMin} max={field.inputMax} step={field.step} unit={field.unit}
-              value={value} onChange={(v) => {
-                // N-17-2 직접 입력이 범위를 넘으면 경계값으로 맞추고, 빈칸은 다시 입력할 수 있도록 허용한다.
-                if (v === null) onChange(field.key, null)
-                else if (Number.isFinite(v)) onChange(field.key, Math.min(field.inputMax, Math.max(field.inputMin, v)))
-              }} />
-            <span className="sc-hint sc-row-field__help">
-              {field.key !== 'ratePctPoint' ? field.help
-                : !Number.isFinite(variableLoanBalanceAmount) || variableLoanBalanceAmount === 0 ? '변동금리 대출이 없어 이자는 그대로예요.'
-                  : interest === null || interest === 0 ? '이자는 그대로예요.'
-                    : <>이자가 한 달에 약 <strong>{manwon(Math.abs(interest))}</strong> {interest > 0 ? '늘어요' : '줄어요'}.</>}
-            </span>
-            {field.key === 'ratePctPoint' && <div className="sc-row-field">
-              <Link className="text-link" to={PATHS.ASSET_DEBT}>보유 대출 전체 보기</Link>
-            </div>}
-          </div>
-        )
-      })}
-      {/* 입력 안내는 늘 같은 자리·높이에 둔다. */}
-      <p className={inputError ? 'sc-status sc-status--warn' : 'sc-status'} role="status" aria-live="polite">
-        {inputError || (!Number.isSafeInteger(variableLoanBalanceAmount)
-          ? '변동금리 대출 정보가 없어 대출 갚는 돈과 여유 자금은 계산하지 않아요.'
-          : variableLoanBalanceAmount === 0
-            ? '금리는 변동금리 대출에만 적용돼요. 지금은 변동금리 대출이 없어서 금리를 바꿔도 결과는 그대로예요.'
-            : `금리 변화는 변동금리 대출 ${variableLoanBalanceAmount.toLocaleString('ko-KR')}원에만 적용돼요.`)}
-        {calcError && <> <Button size="sm" onClick={onRetry}>다시 시도</Button></>}
-      </p>
-      <div className="sc-calc">
-        {/* N-17-2 베스트·워스트 버튼은 계산 버튼 바로 위에 둔다. */}
-        <div className="sc-chips" role="group" aria-label="상황 고르기">
-          {EASY_PRESETS.map((preset) => {
-            const [label, englishLabel] = preset.label.split(' (')
-            return (
-              <button key={preset.id} type="button" className="sc-preset" aria-pressed={presetId === preset.id} onClick={() => onSelect(preset)}>
-                {label}<br />({englishLabel}
-              </button>
-            )
-          })}
+    <div className="sc-chips" role="group" aria-label={label}>
+      {items.map((item) => (
+        <button key={item} type="button" className="sc-chip" aria-pressed={isOn(item)} onClick={() => onPick(item)}>{signed(item, text)}</button>
+      ))}
+    </div>
+  )
+}
+
+// N-17-2 직접 조절하기 — 대출 금리(스텝퍼·칩), 월 소득(금액 칸·칩), 월 지출(금액 칸·칩). 값이 바뀌면 결과는 자동으로 다시 계산된다.
+// 월 소득·월 지출은 금액(원)을 받아 지금 금액 대비 퍼센트로 바꿔 서버에 보낸다(서버는 퍼센트를 받는다).
+export default function ScenarioControls({ values, inputError, calcError, variableLoanBalanceAmount, baseline, onChange, onReset, onRetry }) {
+  const [rateField, incomeField, expenseField] = SCENARIO_FIELDS
+  const rate = values.ratePctPoint
+  const setRate = (v) => onChange('ratePctPoint', Math.min(rateField.inputMax, Math.max(rateField.inputMin, Math.round(v * 100) / 100)))
+  const interest = Number.isFinite(rate) && Number.isFinite(variableLoanBalanceAmount) ? Math.round(variableLoanBalanceAmount * rate / 100 / 12) : null
+  const rateHelp = !Number.isFinite(variableLoanBalanceAmount) ? '변동금리 대출 정보가 없어 대출 갚는 돈은 계산하지 않아요.'
+    : variableLoanBalanceAmount === 0 ? '지금은 변동금리 대출이 없어서, 금리를 바꿔도 결과는 그대로예요.'
+      : interest ? <>변동금리 대출 {won(variableLoanBalanceAmount)}에만 적용돼요. 이자가 한 달에 약 <strong className="sc-num">{won(Math.abs(interest))}</strong> {interest > 0 ? '늘어요' : '줄어요'}.</>
+        : `변동금리 대출 ${won(variableLoanBalanceAmount)}에만 적용돼요.`
+
+  return (
+    <Card title="직접 조절하기" className="sc-controls">
+      <button type="button" className="sc-reset" onClick={onReset}>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5" /></svg>
+        초기화
+      </button>
+
+      {/* 대출 금리 — [−] 값 %p [+] 스텝퍼. 칸에 직접 입력도 된다(범위를 넘으면 경계값으로) */}
+      <section className="sc-field" aria-label="대출 금리">
+        <div className="sc-field__head"><span className="sc-field__label">대출 금리</span><span className="sc-field__side">{rateField.step}%p씩 바뀌어요</span></div>
+        <div className="sc-stepper">
+          <button type="button" className="sc-stepper__btn" aria-label={`대출 금리 ${rateField.step}%p 내리기`} disabled={rate <= rateField.inputMin} onClick={() => setRate((Number.isFinite(rate) ? rate : 0) - rateField.step)}>−</button>
+          <label className="sc-stepper__value">
+            <input type="number" inputMode="decimal" step={rateField.step} min={rateField.inputMin} max={rateField.inputMax} aria-label={`대출 금리 변화 (${rateField.inputMin}~${rateField.inputMax}%p)`}
+              value={rateValue(rate)} onChange={(e) => (e.target.value === '' ? onChange('ratePctPoint', null) : Number.isFinite(e.target.valueAsNumber) && setRate(e.target.valueAsNumber))} />
+            <span>%p</span>
+          </label>
+          <button type="button" className="sc-stepper__btn" aria-label={`대출 금리 ${rateField.step}%p 올리기`} disabled={rate >= rateField.inputMax} onClick={() => setRate((Number.isFinite(rate) ? rate : 0) + rateField.step)}>+</button>
         </div>
-        <Button variant="primary" onClick={onCalculate} disabled={Boolean(inputError) || calculating}>
-          {calculating ? '계산하는 중…' : '예상 시나리오 계산하기'}
-        </Button>
-        <span className={stale ? 'sc-hint sc-warn' : 'sc-hint'} role="status" aria-live="polite">
-          {inputError ? '입력값을 고치면 계산할 수 있어요.' : stale ? '조건이 바뀌었어요. 버튼을 눌러 계산해 보세요.' : '지금 조건으로 계산한 결과예요.'}
-        </span>
-      </div>
+        <Chips label="대출 금리 빠른 선택" items={RATE_CHIPS} text={rateText} isOn={(v) => rate === v} onPick={setRate} />
+        <p className="sc-hint">{rateHelp}</p>
+      </section>
+
+      <AmountField field={incomeField} baseline={baseline} value={values.incomePct} onChange={onChange}
+        side={(pct) => Number.isFinite(pct) && Math.round(pct) !== 0 && <span className={pct < 0 ? 'sc-badge sc-badge--down' : 'sc-badge sc-badge--up'}>{pct > 0 ? '+' : '−'}{Math.abs(Math.round(pct))}%</span>}
+        chips={(base, pct, pick) => <Chips label="월 소득 빠른 선택" items={INCOME_CHIPS} text={(v) => `${v}%`} isOn={(v) => sameAmount(base, pct, amountFromPct(base, v))} onPick={(v) => pick(v)} />} />
+
+      <AmountField field={expenseField} baseline={baseline} value={values.expensePct} onChange={onChange}
+        side={() => <span className="sc-field__side">할부·정기결제 포함</span>}
+        chips={(base, pct, pick) => <Chips label="월 지출 빠른 선택" items={EXPENSE_CHIPS} text={(v) => `${v / 10_000}만`} isOn={(v) => sameAmount(base, pct, base + v)} onPick={(v) => pick(pctFromAmount(base, base + v))} />} />
+
+      {/* 입력 오류·계산 실패만 이 자리에 보인다 */}
+      {(inputError || calcError) && (
+        <p className="sc-status sc-status--warn" role="status" aria-live="polite">
+          {inputError || calcError} {calcError && !inputError && <Button size="sm" onClick={onRetry}>다시 시도</Button>}
+        </p>
+      )}
     </Card>
+  )
+}
+
+// 월 소득·월 지출 — 이름 줄(오른쪽 배지·안내) → 금액 칸(원) → 지금 대비 문구 → 빠른 선택 칩.
+// 지금 금액을 모르면 금액으로 바꿀 수 없어 칸을 막고 이유를 보여 준다.
+function AmountField({ field, baseline, value, onChange, side, chips }) {
+  const base = baseAmountOf(field, baseline)
+  const valid = Number.isFinite(value)
+  const amount = base && valid ? amountFromPct(base, value) : null
+  const [min, max] = base ? amountRange(field, base) : [0, 0]
+  const outOfRange = valid && (value < field.inputMin || value > field.inputMax)
+  return (
+    <section className="sc-field" aria-label={field.label}>
+      <div className="sc-field__head"><span className="sc-field__label">{field.label}</span>{side(value)}</div>
+      {base ? <>
+        <div className="sc-money">
+          <MoneyInput label={`${field.label} 금액`} value={amount} error={outOfRange ? `${won(min)}~${won(max)} 사이로 입력해 주세요.` : undefined}
+            onChange={(v) => onChange(field.key, v === null ? null : pctFromAmount(base, v))} />
+        </div>
+        <p className="sc-hint sc-num-text">{diffText(base, amount)}</p>
+        {chips(base, value, (pct) => onChange(field.key, pct))}
+      </> : <p className="sc-hint">저장된 {field.label}이 없어 바꿔 볼 수 없어요. 데이터 입력에서 먼저 입력해 주세요.</p>}
+    </section>
   )
 }
