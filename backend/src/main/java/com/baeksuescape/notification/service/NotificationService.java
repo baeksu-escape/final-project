@@ -134,6 +134,8 @@ public class NotificationService {
     @Transactional
     public NotificationItemResponse create(long userId, String typeCode, String title, String content, String linkUrl) {
         validate(userId, typeCode, title, content, linkUrl);
+        // FP-301·D-23 같은 회원의 생성 요청을 잠금으로 줄 세워, 동시에 온 댓글 알림도 서로의 결과를 보고 묶는다.
+        notificationMapper.lockRecipient(userId);
         String text = content;
         // FP-301·D-23 같은 글의 안 읽은 댓글 알림이 있으면 개수를 올린 내용으로 바꾸고, 기존 행은 지워 새 행을 목록 맨 위에 둔다.
         if (COMMENT_NEW.equals(typeCode) && linkUrl != null) {

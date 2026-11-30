@@ -77,6 +77,14 @@ class NotificationMapperIT {
         assertEquals(expected, rows.get(0).getUnreadTotal());
     }
 
+    // FP-301·D-23 수신자 회원 행 잠금 쿼리가 같은 회원 번호를 돌려주고, 없는 회원이면 null을 돌려준다.
+    @Test
+    @DisplayName("수신자 회원 행 잠금은 같은 회원 번호를 돌려준다")
+    void lockRecipient_회원_번호를_돌려준다() {
+        assertEquals(userId, mapper.lockRecipient(userId));
+        assertEquals(null, mapper.lockRecipient(-1L));
+    }
+
     // FP-301·D-23 같은 글 링크의 안 읽은 댓글 알림만 묶기 대상으로 찾고, 읽은 알림이나 다른 글은 제외한다.
     @Test
     @DisplayName("같은 글 링크의 안 읽은 댓글 알림 한 건만 묶기 대상으로 찾는다")

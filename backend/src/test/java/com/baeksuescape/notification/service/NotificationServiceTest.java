@@ -343,6 +343,9 @@ class NotificationServiceTest {
 
         service.create(7L, "COMMENT_NEW", "내 글에 새 댓글이 달렸어요", "「제목」에 새 댓글 1개가 달렸어요.", "/lounge?post=1");
 
+        org.mockito.InOrder order = org.mockito.Mockito.inOrder(mapper);
+        order.verify(mapper).lockRecipient(7L);
+        order.verify(mapper).selectUnreadByLink(7L, "COMMENT_NEW", "/lounge?post=1");
         verify(mapper).deleteOwned(7L, 50L);
         ArgumentCaptor<NotificationRow> saved = ArgumentCaptor.forClass(NotificationRow.class);
         verify(mapper).insert(saved.capture());
