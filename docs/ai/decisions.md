@@ -41,7 +41,7 @@
 | 상권 데이터 | N-24는 DB·API 없이 정적 JSON(`frontend/public/data/market/`)을 쓴다. 상권 지표·동 좌표·다각형은 파일로 제공하며 신용모델에는 넣지 않는다. 상권 전용 표 5개는 제거하고 C8 지도 코드 열은 추가하지 않는다. 다른 기능용 공공통계 표는 유지한다 (11/14, 동주 전달) |
 | 저장소 구조 | 실제 저장소(`frontend/`, `backend/`, `fastapi_server/`, `docs/`)를 따른다. 없는 폴더를 임의로 만들지 않는다. 🆕 11/28 `elasticsearch/`(2차 검색 서버 실행 파일, FP-305) 추가 |
 | 외부 연동 | 외부 금융·통신사 API는 더미 데이터로 모의 연동 (D-08). **신용평가사 API는 서비스에서 제외한다**(11/12 회의). 필요하면 나중에 추가한다. 대출·카드 정보는 회원이 직접 입력한다 |
-| ElasticSearch | 🆕 11/28 **2차(FP-304)부터 신용 라운지 글 검색에 쓴다**(D-07, 11/28 팀 합의, 담당 동주). 버전 **8.10.4**(Spring Boot 3.2.5가 관리하는 클라이언트 버전과 같음), 한글 분석기 nori. Spring은 새 라이브러리 없이 `RestClient`로 부른다. 백엔드 설정 `avenue.search.enabled` **기본 꺼짐** — 꺼져 있거나 서버가 없으면 기존 Oracle 검색 그대로라, Elasticsearch를 띄우지 않은 PC도 영향이 없다. 띄우는 법은 `elasticsearch/README.md`. 1차까지는 사용하지 않았다 |
+| ElasticSearch | 🆕 11/28 **2차(FP-304)부터 신용 라운지 글 검색에 쓴다**(D-07, 11/28 팀 합의, 담당 동주). 버전 **8.10.4**(Spring Boot 3.2.5가 관리하는 클라이언트 버전과 같음), 한글 분석기 nori. Spring은 새 라이브러리 없이 `RestClient`로 부른다. 백엔드 설정 `avenue.search.enabled` **기본 꺼짐** — 꺼져 있거나 서버가 없으면 기존 Oracle 검색 그대로라, Elasticsearch를 띄우지 않은 PC도 영향이 없다. 띄우는 법은 `elasticsearch/README.md`. 1차까지는 사용하지 않았다. 🆕 11/30 동주: Docker(compose)에서도 검색 서버는 기본 꺼짐(`--profile search` 또는 `.env`의 `COMPOSE_PROFILES=search`로 켬), ES가 한 건도 못 찾으면 기존 Oracle 검색으로 한 번 더 찾는다 |
 | API 경로(본인 데이터) | 토큰 회원의 **저장 데이터를 읽는** API는 HTTP 메서드와 상관없이 `/api/members/me/**`(ROLE_USER)에 둔다. 요청 본문만으로 계산하는 API는 기능별 경로(`/api/diagnosis/**` 등)에 둔다. 새 API도 이 기준으로 정한다. 11/19 FP-170에서 DIAG-07-1·08-1·09, SIM-01·02를 옮기고 옛 경로를 지웠다 (11/19, 정의서 Q-8) |
 | Git | `feature/기능명`(Jira 키 권장 `feature/FP-12-…`) → PR → `develop` → `main`, PR은 형상 관리자 확인을 거쳐 병합. 커밋 `행위 - 내용` (D-17, 🆕 11/20 미정에서 확정으로) |
 | 오류 응답 형식 (D-20) | 성공 응답은 감싸지 않고 본문 그대로 보낸다. 오류는 HTTP 상태 + `{ code, message, fieldErrors: [{ field, message }] }`로 **전 API 공통**이다(FP-87 `GlobalExceptionHandler`). FastAPI 내부 오류는 추적용 `requestId`를 더한다 🆕 11/20 |
@@ -161,7 +161,7 @@
 | D-04 | 직군은 로그인 후 선택 | 1-2 가입 입력, 1-3 직군 선택 |
 | D-05 | 테이블 이름 | 1-1 DB 테이블 |
 | D-06 | 인증 방식(토큰) | 1-2 인증 |
-| D-07 | ElasticSearch 미사용 → 🆕 11/28 2차부터 라운지 글 검색에 사용(기본 꺼짐, 8.10.4) | 1-1 |
+| D-07 | ElasticSearch 미사용 → 🆕 11/28 2차부터 라운지 글 검색에 사용(기본 꺼짐, 8.10.4). 11/30 Docker도 기본 꺼짐, ES 0건이면 기존 검색 | 1-1 |
 | D-08 | 외부 API 더미 연동 | 1-1 외부 연동 |
 | D-09 | (시트 인용) 대안 데이터 처음 4종 확정, 11/12 공과금 추가로 5종·학습 데이터는 합성 | N-05-6 비고. 옛 D-09 추가 테이블은 D-25 |
 | D-10 | 신고 처리 | 1-5 신고 처리 |

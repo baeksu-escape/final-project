@@ -34,10 +34,25 @@ public class SearchClient {
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(properties.getConnectTimeoutMillis());
         factory.setReadTimeout(properties.getReadTimeoutMillis());
-        this.restClient = RestClient.builder()
-                .baseUrl(properties.resolvedUrl())
-                .requestFactory(factory)
-                .build();
+        RestClient built = null;
+        try {
+            built = RestClient.builder()
+                    .baseUrl(properties.resolvedUrl())
+                    .requestFactory(factory)
+                    .build();
+        } catch (IllegalArgumentException e) {
+            // 주소가 잘못돼도 서버 시작은 멈추지 않는다. 부를 때마다 실패로 끝나 기존 검색으로 간다(PR #200 리뷰)
+            log.warn("avenue.search.url 주소가 잘못돼 Elasticsearch를 쓸 수 없습니다(elasticsearch/README.md).");
+        }
+        this.restClient = built;
+    }
+
+    // 주소가 잘못돼 만들지 못했으면 IllegalArgumentException — 각 호출의 catch가 SearchUnavailableException으로 바꾼다
+    private RestClient rest() {
+        if (restClient == null) {
+            throw new IllegalArgumentException("avenue.search.url 주소가 잘못됐습니다.");
+        }
+        return restClient;
     }
 
     /** GET / — 서버 버전(예: 8.10.4). 응답 모양이 다르면 실패로 본다. */
@@ -45,8 +60,8 @@ public class SearchClient {
     public String serverVersion() {
         Map<String, Object> body;
         try {
-            body = restClient.get().uri("/").retrieve().body(Map.class);
-        } catch (RestClientException e) {
+            body = rest().get().uri("/").retrieve().body(Map.class);
+        } catch (RestClientException | IllegalArgumentException e) {
             throw failed("서버 확인", e);
         }
         if (body == null || !(body.get("version") instanceof Map<?, ?> version) || !(version.get("number") instanceof String number)) {
@@ -58,14 +73,14 @@ public class SearchClient {
     /** HEAD /{index} — 있으면 true, 404면 false. */
     public boolean indexExists(String index) {
         try {
-            restClient.head().uri("/{index}", index).retrieve().toBodilessEntity();
+            rest().head().uri("/{index}", index).retrieve().toBodilessEntity();
             return true;
         } catch (RestClientResponseException e) {
             if (e.getStatusCode().value() == HttpStatus.NOT_FOUND.value()) {
                 return false;
             }
             throw failed("색인 확인 " + index, e);
-        } catch (RestClientException e) {
+        } catch (RestClientException | IllegalArgumentException e) {
             throw failed("색인 확인 " + index, e);
         }
     }
@@ -73,13 +88,13 @@ public class SearchClient {
     /** PUT /{index} — 설정·매핑 JSON(resources/search/*.json)으로 색인을 만든다. */
     public void createIndex(String index, String settingsJson) {
         try {
-            restClient.put()
+            rest().put()
                     .uri("/{index}", index)
                     .contentType(MediaType.APPLICATION_JSON)
                     .body(settingsJson)
                     .retrieve()
                     .toBodilessEntity();
-        } catch (RestClientException e) {
+        } catch (RestClientException | IllegalArgumentException e) {
             throw failed("색인 만들기 " + index, e);
         }
     }
@@ -87,12 +102,12 @@ public class SearchClient {
     /** DELETE /{index} — 색인을 통째로 지운다(다시 만들기 전). 없으면(404) 그대로 성공으로 본다. */
     public void deleteIndex(String index) {
         try {
-            restClient.delete().uri("/{index}", index).retrieve().toBodilessEntity();
+            rest().delete().uri("/{index}", index).retrieve().toBodilessEntity();
         } catch (RestClientResponseException e) {
             if (e.getStatusCode().value() != HttpStatus.NOT_FOUND.value()) {
                 throw failed("색인 지우기 " + index, e);
             }
-        } catch (RestClientException e) {
+        } catch (RestClientException | IllegalArgumentException e) {
             throw failed("색인 지우기 " + index, e);
         }
     }
@@ -100,13 +115,13 @@ public class SearchClient {
     /** PUT /{index}/_doc/{id} — 문서 하나를 넣거나 덮어쓴다. 바로 검색되도록 반영될 때까지 기다린다(refresh=wait_for). */
     public void indexDocument(String index, String id, Map<String, Object> document) {
         try {
-            restClient.put()
+            rest().put()
                     .uri("/{index}/_doc/{id}?refresh=wait_for", index, id)
                     .contentType(MediaType.APPLICATION_JSON)
                     .body(document)
                     .retrieve()
                     .toBodilessEntity();
-        } catch (RestClientException e) {
+        } catch (RestClientException | IllegalArgumentException e) {
             throw failed("문서 넣기 " + index, e);
         }
     }
@@ -114,12 +129,12 @@ public class SearchClient {
     /** DELETE /{index}/_doc/{id} — 문서 하나를 지운다. 원래 없으면(404) 그대로 성공으로 본다. */
     public void deleteDocument(String index, String id) {
         try {
-            restClient.delete().uri("/{index}/_doc/{id}?refresh=wait_for", index, id).retrieve().toBodilessEntity();
+            rest().delete().uri("/{index}/_doc/{id}?refresh=wait_for", index, id).retrieve().toBodilessEntity();
         } catch (RestClientResponseException e) {
             if (e.getStatusCode().value() != HttpStatus.NOT_FOUND.value()) {
                 throw failed("문서 지우기 " + index, e);
             }
-        } catch (RestClientException e) {
+        } catch (RestClientException | IllegalArgumentException e) {
             throw failed("문서 지우기 " + index, e);
         }
     }
@@ -144,13 +159,13 @@ public class SearchClient {
         }
         Map<String, Object> body;
         try {
-            body = restClient.post()
+            body = rest().post()
                     .uri("/_bulk?refresh=true")
                     .contentType(NDJSON)
                     .body(lines.toString())
                     .retrieve()
                     .body(Map.class);
-        } catch (RestClientException e) {
+        } catch (RestClientException | IllegalArgumentException e) {
             throw failed("한꺼번에 넣기 " + index, e);
         }
         if (body == null || Boolean.TRUE.equals(body.get("errors"))) {
@@ -164,13 +179,13 @@ public class SearchClient {
     public Map<String, Object> search(String index, Map<String, Object> query) {
         Map<String, Object> body;
         try {
-            body = restClient.post()
+            body = rest().post()
                     .uri("/{index}/_search", index)
                     .contentType(MediaType.APPLICATION_JSON)
                     .body(query)
                     .retrieve()
                     .body(Map.class);
-        } catch (RestClientException e) {
+        } catch (RestClientException | IllegalArgumentException e) {
             throw failed("검색 " + index, e);
         }
         if (body == null) {
@@ -179,7 +194,8 @@ public class SearchClient {
         return body;
     }
 
-    private static SearchUnavailableException failed(String action, RestClientException e) {
+    // IllegalArgumentException은 주소가 잘못돼 요청을 만들지 못한 경우다(검색 서버 실패와 같이 다룬다)
+    private static SearchUnavailableException failed(String action, RuntimeException e) {
         if (e instanceof RestClientResponseException response) {
             log.warn("Elasticsearch {} 거절 status={}", action, response.getStatusCode().value());
         } else {

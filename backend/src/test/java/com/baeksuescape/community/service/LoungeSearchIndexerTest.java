@@ -38,7 +38,8 @@ class LoungeSearchIndexerTest {
     private final SearchClient client = mock(SearchClient.class);
     private final BoardMapper boardMapper = mock(BoardMapper.class);
     private final SearchProperties properties = new SearchProperties();
-    private final LoungeSearchIndexer indexer = new LoungeSearchIndexer(new LoungeSearchService(properties, client), client, boardMapper);
+    private final LoungeSearchService search = new LoungeSearchService(properties, client);
+    private final LoungeSearchIndexer indexer = new LoungeSearchIndexer(search, client, boardMapper);
 
     private static PostRow post(long postId, String status) {
         PostRow row = new PostRow();
@@ -65,6 +66,7 @@ class LoungeSearchIndexerTest {
     @DisplayName("바뀐 글이 보이는 글이면 색인에 넣는다(덮어쓰기)")
     void visiblePostIndexed() {
         properties.setEnabled(true);
+        search.markReady(true);
         when(boardMapper.selectPost(5L)).thenReturn(post(5L, "VISIBLE"));
 
         indexer.onPostChanged(new LoungePostChangedEvent(5L));
@@ -77,6 +79,7 @@ class LoungeSearchIndexerTest {
     @DisplayName("숨김·삭제됐거나 DB에 없으면 색인에서 지운다")
     void notVisibleRemoved() {
         properties.setEnabled(true);
+        search.markReady(true);
         when(boardMapper.selectPost(1L)).thenReturn(post(1L, "HIDDEN_BY_REPORT"));
         when(boardMapper.selectPost(2L)).thenReturn(post(2L, "DELETED"));
         when(boardMapper.selectPost(3L)).thenReturn(null);
@@ -92,23 +95,98 @@ class LoungeSearchIndexerTest {
     }
 
     @Test
-    @DisplayName("Elasticsearch가 실패해도 예외가 밖으로 나가지 않는다(글 저장은 이미 성공)")
+    @DisplayName("Elasticsearch가 실패해도 예외가 밖으로 나가지 않고(글 저장은 이미 성공), 색인을 준비 안 됨으로 돌려 기존 검색을 쓴다")
     void failureSwallowed() {
         properties.setEnabled(true);
+        search.markReady(true);
         when(boardMapper.selectPost(5L)).thenReturn(post(5L, "VISIBLE"));
         doThrow(new SearchUnavailableException("연결 안 됨")).when(client).indexDocument(anyString(), anyString(), anyMap());
 
         assertThatCode(() -> indexer.onPostChanged(new LoungePostChangedEvent(5L))).doesNotThrowAnyException();
+        assertThat(search.searchable()).isFalse();
     }
 
     @Test
     @DisplayName("커밋 뒤 DB 조회가 실패해도 예외가 밖으로 나가지 않는다(이미 저장된 글이 화면에 오류로 보이지 않게)")
     void dbFailureSwallowed() {
         properties.setEnabled(true);
+        search.markReady(true);
         when(boardMapper.selectPost(5L)).thenThrow(new org.springframework.dao.DataAccessResourceFailureException("DB 끊김"));
 
         assertThatCode(() -> indexer.onPostChanged(new LoungePostChangedEvent(5L))).doesNotThrowAnyException();
         verifyNoInteractions(client);
+        assertThat(search.searchable()).isFalse();
+    }
+
+    @Test
+    @DisplayName("색인이 준비 안 됐으면(다시 만들기 실패 뒤 등) 글이 바뀌어도 건너뛴다 — 다음에 서버를 켤 때 새로 만든다")
+    void notReadySkipped() {
+        properties.setEnabled(true);
+
+        indexer.onPostChanged(new LoungePostChangedEvent(5L));
+
+        verifyNoInteractions(client, boardMapper);
+    }
+
+    @Test
+    @DisplayName("다시 만들기가 끝까지 성공해야 검색에 색인을 쓴다")
+    void readyAfterRebuild() {
+        properties.setEnabled(true);
+        when(boardMapper.selectVisiblePostsForSearch()).thenReturn(List.of(post(1L, "VISIBLE")));
+
+        assertThat(search.searchable()).isFalse();
+        indexer.onReady();
+
+        assertThat(search.searchable()).isTrue();
+    }
+
+    @Test
+    @DisplayName("한꺼번에 넣기가 실패하면(빈 색인·반쪽 색인) 준비 안 됨 — 검색은 기존 방식으로 간다")
+    void bulkFailureNotReady() {
+        properties.setEnabled(true);
+        when(boardMapper.selectVisiblePostsForSearch()).thenReturn(List.of(post(1L, "VISIBLE")));
+        doThrow(new SearchUnavailableException("일부 실패")).when(client).bulkIndex(anyString(), anyMap());
+
+        assertThatCode(indexer::onReady).doesNotThrowAnyException();
+        assertThat(search.searchable()).isFalse();
+    }
+
+    @Test
+    @DisplayName("다시 만드는 중에 바뀐 글은 번호만 적어 두고, 한꺼번에 넣기가 끝난 뒤 DB에서 다시 읽어 맞춘다")
+    void changedDuringRebuildReplayed() {
+        properties.setEnabled(true);
+        // DB에서 보이는 글을 읽은 바로 뒤에 9번 글이 고쳐졌다고 본다
+        when(boardMapper.selectVisiblePostsForSearch()).thenAnswer(invocation -> {
+            indexer.onPostChanged(new LoungePostChangedEvent(9L));
+            return List.of(post(1L, "VISIBLE"), post(9L, "VISIBLE"));
+        });
+        PostRow edited = post(9L, "VISIBLE");
+        edited.setTitle("고친 제목");
+        when(boardMapper.selectPost(9L)).thenReturn(edited);
+
+        indexer.onReady();
+
+        InOrder order = inOrder(client, boardMapper);
+        order.verify(client).bulkIndex(eq("lounge_posts"), anyMap());
+        order.verify(boardMapper).selectPost(9L);
+        order.verify(client).indexDocument("lounge_posts", "9", LoungeSearchService.document(edited));
+        assertThat(search.searchable()).isTrue();
+    }
+
+    @Test
+    @DisplayName("다시 만든 뒤 적어 둔 글을 맞추다 실패하면 준비 안 됨")
+    void replayFailureNotReady() {
+        properties.setEnabled(true);
+        when(boardMapper.selectVisiblePostsForSearch()).thenAnswer(invocation -> {
+            indexer.onPostChanged(new LoungePostChangedEvent(9L));
+            return List.of();
+        });
+        when(boardMapper.selectPost(9L)).thenReturn(post(9L, "VISIBLE"));
+        doThrow(new SearchUnavailableException("연결 안 됨")).when(client).indexDocument(anyString(), anyString(), anyMap());
+
+        indexer.onReady();
+
+        assertThat(search.searchable()).isFalse();
     }
 
     @Test

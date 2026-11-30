@@ -492,7 +492,7 @@ class BoardServiceTest {
     @Test
     @DisplayName("검색 서버를 켜고 검색하면 ES 관련도 순서대로 주고, DB에서 숨김·삭제된 글은 뺀다")
     void search_elasticsearchOrder() {
-        given(loungeSearch.enabled()).willReturn(true);
+        given(loungeSearch.searchable()).willReturn(true);
         given(loungeSearch.search("대출 금리", null, null, 0, 10))
                 .willReturn(new LoungeSearchService.SearchHits(List.of(3L, 1L, 2L, 9L), 4));
         // DB는 번호 순으로 돌려줘도 ES 순서(3, 1, 2)로 놓는다. 2는 그사이 숨겨졌고 9는 없다.
@@ -510,7 +510,7 @@ class BoardServiceTest {
     @Test
     @DisplayName("검색 서버에도 내 글·카테고리·쪽 조건을 그대로 넘긴다")
     void search_passesConditions() {
-        given(loungeSearch.enabled()).willReturn(true);
+        given(loungeSearch.searchable()).willReturn(true);
         given(loungeSearch.search("적금", ME, "LOAN", 10, 10)).willReturn(new LoungeSearchService.SearchHits(List.of(), 10));
 
         BoardDtos.PostPage page = service.list(ME, 2, 10, "적금", "mine", "LOAN");
@@ -519,12 +519,39 @@ class BoardServiceTest {
         assertThat(page.page()).isEqualTo(2);
         assertThat(page.totalCount()).isEqualTo(10);
         verify(boardMapper, never()).selectPostsByIds(any());
+        verify(boardMapper, never()).selectPosts(any(), any(), any(), anyInt(), anyInt());
+    }
+
+    @Test
+    @DisplayName("ES가 한 건도 못 찾으면(글자 일부만 맞는 글 등) 기존 LIKE 검색으로 한 번 더 찾는다(11/30 동주)")
+    void search_noHits_fallbackToLike() {
+        given(loungeSearch.searchable()).willReturn(true);
+        given(loungeSearch.search("asd", null, null, 0, 10)).willReturn(new LoungeSearchService.SearchHits(List.of(), 0));
+        given(boardMapper.countPosts("%asd%", null, null)).willReturn(1);
+        given(boardMapper.selectPosts("%asd%", null, null, 0, 10)).willReturn(List.of(post(6, OTHER, "VISIBLE")));
+
+        BoardDtos.PostPage page = service.list(ME, 1, 10, "asd", null, null);
+
+        assertThat(page.items()).extracting(BoardDtos.PostSummary::postId).containsExactly(6L);
+        assertThat(page.totalCount()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("색인이 준비 안 됐으면 검색 서버를 부르지 않고 기존 LIKE 검색을 쓴다")
+    void search_notReady_usesLike() {
+        given(loungeSearch.searchable()).willReturn(false);
+        given(boardMapper.countPosts("%대출%", null, null)).willReturn(0);
+
+        service.list(ME, 1, 10, "대출", null, null);
+
+        verify(loungeSearch, never()).search(any(), any(), any(), anyInt(), anyInt());
+        verify(boardMapper).selectPosts("%대출%", null, null, 0, 10);
     }
 
     @Test
     @DisplayName("검색 서버가 실패하면 기존 LIKE 검색으로 대신한다")
     void search_fallbackToLike() {
-        given(loungeSearch.enabled()).willReturn(true);
+        given(loungeSearch.searchable()).willReturn(true);
         given(loungeSearch.search(anyString(), any(), any(), anyInt(), anyInt()))
                 .willThrow(new SearchUnavailableException("연결 안 됨"));
         given(boardMapper.countPosts("%대출%", null, null)).willReturn(1);
@@ -539,7 +566,7 @@ class BoardServiceTest {
     @Test
     @DisplayName("검색 서버를 켜도 검색어가 없으면 기존 목록(최신순)을 쓴다")
     void search_noKeyword_usesList() {
-        given(loungeSearch.enabled()).willReturn(true);
+        given(loungeSearch.searchable()).willReturn(true);
         given(boardMapper.countPosts(null, null, null)).willReturn(0);
 
         service.list(ME, 1, 10, "  ", null, null);

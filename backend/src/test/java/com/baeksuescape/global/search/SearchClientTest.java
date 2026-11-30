@@ -148,6 +148,25 @@ class SearchClientTest {
         assertFalse(properties.isEnabled());
     }
 
+    @Test
+    @DisplayName("http:// 없이 적은 주소는 붙여 준다(PR #200 리뷰)")
+    void resolvedUrlWithoutScheme() {
+        SearchProperties properties = new SearchProperties();
+        properties.setUrl("127.0.0.1:9200");
+        assertEquals("http://127.0.0.1:9200", properties.resolvedUrl());
+    }
+
+    @Test
+    @DisplayName("요청을 만들 수 없는 주소도 SearchUnavailableException — 서버 시작·검색이 기존 방식으로 간다")
+    void malformedUrl() {
+        SearchProperties properties = new SearchProperties();
+        properties.setUrl("http://[::1:9200");
+        SearchClient client = new SearchClient(properties);
+
+        assertThrows(SearchUnavailableException.class, client::serverVersion);
+        assertThrows(SearchUnavailableException.class, () -> client.search("lounge_posts", java.util.Map.of()));
+    }
+
     // ---- FP-306 ----
 
     @Test

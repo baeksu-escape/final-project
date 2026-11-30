@@ -30,6 +30,8 @@ public class LoungeSearchService {
 
     private final SearchProperties properties;
     private final SearchClient client;
+    // 색인이 DB와 맞는지. 서버를 켤 때 다시 만들기가 끝까지 성공해야 true, 글 반영이 한 번이라도 실패하면 false(LoungeSearchIndexer가 바꾼다)
+    private volatile boolean ready;
 
     public LoungeSearchService(SearchProperties properties, SearchClient client) {
         this.properties = properties;
@@ -43,6 +45,16 @@ public class LoungeSearchService {
     /** 설정(avenue.search.enabled)이 켜져 있으면 true. 꺼져 있으면 라운지 검색은 기존 Oracle LIKE다. */
     public boolean enabled() {
         return properties.isEnabled();
+    }
+
+    /** 검색에 Elasticsearch를 써도 되는지 — 켜져 있고 색인이 준비됐을 때만 true. 아니면 기존 Oracle 검색이다(PR #200 리뷰 반영). */
+    public boolean searchable() {
+        return enabled() && ready;
+    }
+
+    // 색인 준비 상태를 바꾼다. 같은 패키지의 LoungeSearchIndexer만 부른다.
+    void markReady(boolean value) {
+        this.ready = value;
     }
 
     /**

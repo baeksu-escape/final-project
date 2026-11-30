@@ -29,17 +29,21 @@
 
 ### 방법 ② Docker (팀 compose, 🆕 11/30)
 검색 서버는 저장소 맨 위 `docker-compose.yml`(FP-286)에 `elasticsearch` 서비스로 들어 있다. 이 폴더의 `Dockerfile`로 이미지를 만든다(8.10.4 + nori, 자바 힙 512MB).
+**기본으로는 켜지지 않는다**(`profiles: ["search"]`). 검색은 선택 기능이라 메모리가 부족한 PC도 화면·backend는 그대로 켜진다.
 - Docker Desktop(Windows는 AMD64, WSL 2)을 설치하고 켠다. "Virtual Machine Platform" 오류가 나면 관리자 PowerShell에서 `wsl --install` → 재부팅 → 다시 설치.
 - **설치 전에 열려 있던 터미널·VS Code는 다시 연다.** 그대로 쓰면 `docker-credential-desktop ... not found in %PATH%` 오류가 난다.
 
 저장소 맨 위에서:
 ```
-docker compose up -d --build            # 전체(화면·backend·FastAPI·검색 서버). 검색은 Elasticsearch로 켜진다
-docker compose up -d elasticsearch      # 검색 서버만 (backend는 STS로 켤 때)
-docker compose stop elasticsearch       # 검색 서버만 끄기
+docker compose --profile search up -d --build        # 전체 + 검색 서버. 라운지 검색이 Elasticsearch로 켜진다
+docker compose --profile search up -d elasticsearch  # 검색 서버만 (backend는 STS로 켤 때)
+docker compose --profile search down                 # 검색 서버까지 끄기
 ```
+- 늘 켜려면(배포·시연 PC) 맨 위 `.env`에 `COMPOSE_PROFILES=search`. 그러면 `--profile search` 없이 `docker compose up -d`만 해도 검색 서버까지 켜진다. 다시 끄려면 그 줄을 지우고 `docker compose --profile search down` → `docker compose up -d`.
+- 처음 한 번은 Elastic 이미지(약 700MB)와 nori를 받느라 몇 분 더 걸린다.
+- backend가 이미 켜져 있을 때 검색 서버만 나중에 켰으면 `docker compose restart backend`. backend는 켜질 때만 색인을 만들어서, 그 전까지는 기존 검색이다.
 - Docker로 켠 검색 서버 주소는 **`http://localhost:19200`**이다(zip으로 켠 9200과 겹치지 않게). STS backend가 이 서버를 쓰려면 `application.properties`에 `avenue.search.url=http://localhost:19200`.
-- 전체를 Docker로 켜면 backend는 검색 서버가 준비된 뒤 켜지고, 검색 설정을 compose가 넘긴다(`AVENUE_SEARCH_ENABLED` 기본 true, 주소 `http://elasticsearch:9200`). 메모리를 아끼려면 `docker compose stop elasticsearch`로 검색 서버만 끈다. backend는 그대로이고 검색은 경고만 남긴 채 기존 Oracle 방식으로 대신한다.
+- 검색 서버를 켜고 전체를 Docker로 켜면 backend는 검색 서버가 준비된 뒤 켜지고, 검색 설정을 compose가 넘긴다(`AVENUE_SEARCH_ENABLED` 기본 true, 주소 `http://elasticsearch:9200`). 검색 서버를 안 켰거나 준비에 실패해도 backend는 켜지고, 시작할 때 경고 한 번만 남긴 채 기존 Oracle 검색으로 동작한다.
 - 색인은 `es-data` 볼륨에 남지만, 지워도 backend가 켜질 때 DB 기준으로 다시 만든다.
 
 ## 2. 확인
@@ -79,10 +83,13 @@ Elasticsearch가 꺼져 있거나 주소가 틀리면 백엔드는 그대로 켜
 
 | 언제 | 무엇을 | 코드 |
 |---|---|---|
-| 백엔드를 켤 때 | `lounge_posts`를 지우고 정의 파일로 다시 만든 뒤, DB의 **보이는 글 전부**를 한 번에 넣는다. 로그: `라운지 검색 색인 lounge_posts을(를) 다시 만들었습니다. 글 N건` | `LoungeSearchIndexer.onReady` |
-| 글 작성·수정·삭제, 신고 자동 숨김, 관리자 삭제·반려 | 저장이 끝난(커밋) 뒤 DB에서 그 글을 다시 읽어 **보이는 글이면 넣고, 아니면 지운다** | `LoungeSearchIndexer.onPostChanged` |
-| 라운지에서 검색어를 넣을 때 | ES에서 글 번호·건수를 받고 → DB에서 그 글들을 읽어 **관련도순**으로 보여 준다. DB에서 이미 숨겨진 글은 뺀다 | `BoardService.list` → `LoungeSearchService` |
+| 백엔드를 켤 때 | `lounge_posts`를 지우고 정의 파일로 다시 만든 뒤, DB의 **보이는 글 전부**를 한 번에 넣는다. **끝까지 성공해야** 검색에 색인을 쓰고(그동안 바뀐 글은 끝난 뒤 다시 맞춘다), 그 전·실패 뒤에는 기존 Oracle 검색이다. 로그: `라운지 검색 색인 lounge_posts을(를) 다시 만들었습니다. 글 N건` | `LoungeSearchIndexer.onReady` |
+| 글 작성·수정·삭제, 신고 자동 숨김, 관리자 삭제·반려 | 저장이 끝난(커밋) 뒤 DB에서 그 글을 다시 읽어 **보이는 글이면 넣고, 아니면 지운다**. 실패하면 백엔드를 다시 켤 때까지 기존 검색으로 바꾼다(색인이 DB와 어긋났으므로) | `LoungeSearchIndexer.onPostChanged` |
+| 라운지에서 검색어를 넣을 때 | ES에서 글 번호·건수를 받고 → DB에서 그 글들을 읽어 **관련도순**으로 보여 준다. DB에서 이미 숨겨진 글은 뺀다. **ES가 한 건도 못 찾으면** 기존 Oracle 검색으로 한 번 더 찾는다(글자 일부만 맞는 글 "asd"→"asdfs", 조사만 넣은 검색, 11/30 동주) | `BoardService.list` → `LoungeSearchService` |
 | 검색 서버가 꺼져 있거나 실패할 때 | 경고 로그만 남기고 기존 Oracle 검색(최신순)으로 대신한다 | 같음 |
+
+- 검색 서버는 없는 색인에 글이 들어오면 색인을 저절로 만들지 않게 띄운다(`action.auto_create_index=false`, compose·`run-windows.ps1`). 저절로 만든 색인은 nori가 없어 검색이 0건이 되기 때문이다.
+- 주소를 `127.0.0.1:9200`처럼 `http://` 없이 적어도 붙여 준다. 그 밖의 잘못된 주소는 경고만 남기고 기존 검색이다.
 
 **관련도순:** 낱말이 하나라도 들어간 글을 찾고, 낱말이 **모두** 들어간 글 → 낱말이 **그대로 이어진** 글일수록 위로 올린다. 제목에 나온 낱말은 본문보다 2배로 친다. 점수가 같으면 최신순.
 

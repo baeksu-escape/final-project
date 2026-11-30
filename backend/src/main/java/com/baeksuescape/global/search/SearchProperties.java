@@ -25,9 +25,12 @@ public class SearchProperties {
     private int connectTimeoutMillis = 1000;
     private int readTimeoutMillis = 3000;
 
-    // 비어 있으면 http://localhost:9200, 끝의 '/'는 뗀다
+    // 비어 있으면 http://localhost:9200, 끝의 '/'는 뗀다. http:// 없이 적으면(127.0.0.1:9200) 붙여 준다
     public String resolvedUrl() {
         String value = StringUtils.hasText(url) ? url.trim() : DEFAULT_URL;
+        if (!value.contains("://")) {
+            value = "http://" + value;
+        }
         return value.endsWith("/") ? value.substring(0, value.length() - 1) : value;
     }
 }

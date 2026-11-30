@@ -135,4 +135,18 @@ class LoungeSearchServiceTest {
         assertThat(document.get("createdAt")).isEqualTo("2026-11-28T09:30");
         assertThat(document.get("title")).isEqualTo("DSR 질문");
     }
+
+    @Test
+    @DisplayName("검색에 색인을 쓰려면 설정이 켜져 있고 색인이 준비돼야 한다(PR #200 리뷰)")
+    void searchableNeedsEnabledAndReady() {
+        SearchProperties properties = new SearchProperties();
+        LoungeSearchService service = new LoungeSearchService(properties, mock(SearchClient.class));
+
+        service.markReady(true);
+        assertThat(service.searchable()).isFalse();
+        properties.setEnabled(true);
+        assertThat(service.searchable()).isTrue();
+        service.markReady(false);
+        assertThat(service.searchable()).isFalse();
+    }
 }

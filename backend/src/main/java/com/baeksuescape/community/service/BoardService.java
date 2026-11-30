@@ -65,16 +65,20 @@ public class BoardService {
 
     // N-06-1 글 목록 한 쪽(최신순, 기본 10개). 검색어는 보이는 글의 제목·내용에서 찾는다.
     // filter=mine이면 내 글만(FP-279), category가 있으면 그 카테고리의 보이는 글만 준다(FP-261).
-    // FP-306: 검색어가 있고 검색 서버를 켰으면 Elasticsearch로 찾아 관련도순으로 준다. 실패하면 아래 기존 검색으로 대신한다.
+    // FP-306: 검색어가 있고 검색 서버를 켰으면 Elasticsearch로 찾아 관련도순으로 준다. 실패하거나 색인이 준비 안 됐으면 아래 기존 검색으로 대신한다.
+    // ES가 한 건도 못 찾으면(글자 일부·조사만 입력 등) 기존 검색으로 한 번 더 찾는다(11/30 동주).
     public BoardDtos.PostPage list(long userId, int page, int size, String keyword, String filter, String category) {
         int safePage = Math.max(page, 1);
         int safeSize = safeSize(size);
         String likePattern = toLikePattern(keyword);
         Long ownerUserId = FILTER_MINE.equals(filter) ? userId : null;
         String categoryCode = blankToNull(category);
-        if (likePattern != null && loungeSearch.enabled()) {
+        if (likePattern != null && loungeSearch.searchable()) {
             try {
-                return searchPage(userId, keyword.trim(), ownerUserId, categoryCode, safePage, safeSize);
+                BoardDtos.PostPage found = searchPage(userId, keyword.trim(), ownerUserId, categoryCode, safePage, safeSize);
+                if (found.totalCount() > 0) {
+                    return found;
+                }
             } catch (SearchUnavailableException e) {
                 log.warn("라운지 검색 서버를 쓰지 못해 기존 검색으로 찾습니다.");
             }

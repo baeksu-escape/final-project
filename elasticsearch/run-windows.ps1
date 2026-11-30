@@ -27,5 +27,6 @@ $env:ES_JAVA_OPTS = "-Xms$Heap -Xmx$Heap"
     "-Expack.security.enabled=false" `
     "-Expack.security.enrollment.enabled=false" `
     "-Expack.ml.enabled=false" `
+    "-Eaction.auto_create_index=false" `
     "-Enetwork.host=127.0.0.1" `
     "-Ehttp.port=9200"
