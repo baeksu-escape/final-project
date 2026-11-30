@@ -1,42 +1,221 @@
-/* N-16 자산·부채 화면 전용 스타일. 공통 테마·카드 접기 로직은 변경하지 않는다. */
-.ad-page { display: grid; gap: 20px; }
-.ad-heading h1 { margin: 0 0 8px; }
-.ad-heading p, .ad-hint { color: var(--mut); line-height: 1.65; }
-.ad-top-grid { display: grid; grid-template-columns: minmax(260px, .8fr) minmax(0, 1.4fr); gap: 20px; align-items: start; }
-.ad-bottom-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start; }
-.ad-inputs .card__body { display: grid; gap: 16px; }
-.ad-summary-values { font-size: 14px; line-height: 1.8; }
-.ad-summary { display: flex; justify-content: flex-end; margin-bottom: 16px; }
-.ad-ratios, .ad-peer__items { display: grid; gap: 24px; }
-/* N-15-3 직군 평균은 파랑 계열(--vio2), 연령대 평균은 노랑(--warn)으로 구분한다. */
-.ad-peer__items .compare-bar-group > [data-avg-index="0"] {
-  --line2: var(--vio2);
-  --mut: var(--vio2);
-  --mut2: var(--vio2);
+/* N-16 자산·부채 화면 전용 스타일. 색은 공통 토큰만 쓴다(화이트·블랙 테마 모두 tokens.css를 따른다). 공통 CSS·부품은 바꾸지 않는다. */
+.ad-page { display: grid; gap: var(--sp-5); }
+.ad-heading { display: grid; gap: var(--sp-2); }
+.ad-heading h1 { margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -0.03em; color: var(--fg); }
+.ad-heading p { margin: 0; max-width: 62ch; color: var(--mut); line-height: 1.6; }
+.ad-hint { margin: 0; font-size: 13px; line-height: 1.6; color: var(--mut2); }
+/* 두 열의 아래 끝을 맞춘다 — 각 열의 마지막 카드(보유 대출·재무 요약)가 남는 높이를 채운다 */
+.ad-top-grid { display: grid; grid-template-columns: minmax(280px, .75fr) minmax(0, 2fr); gap: var(--sp-5); align-items: stretch; }
+.ad-side > :last-child, .ad-main > :last-child { flex: 1 1 auto; }
+
+/* 내 재무 상태 — 입력 3칸, 요약 두 칸, 되돌리기 버튼, 시연 안내 */
+.ad-inputs .card__body { gap: var(--sp-4); }
+.ad-fields { display: grid; gap: var(--sp-3); }
+.ad-summary-values { display: grid; gap: var(--sp-1); padding: var(--sp-4); border-radius: var(--r-sm); background: var(--panel2); }
+/* 순자산·연 상환액 — 한 줄에 하나씩, 이름 왼쪽·금액 오른쪽. 금액은 숫자 중간에서 쪼개지 않고(nowrap),
+   좁으면 금액째 다음 줄로 내려간다(flex-wrap). 좁은 왼쪽 열을 두 칸으로 나누면 큰 금액이 "235,000,00 / 0원"처럼 깨졌다(PR #201 리뷰). */
+.ad-summary-values dl { display: grid; grid-template-columns: 1fr; gap: var(--sp-2); margin: 0; }
+.ad-summary-values dl > div { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 var(--sp-3); min-width: 0; }
+.ad-summary-values dt { font-size: 13px; color: var(--mut2); }
+.ad-summary-values dd { margin: 0 0 0 auto; font-size: 18px; font-weight: 700; color: var(--fg); font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* 계산 중 문구 자리 — 비어 있어도 높이를 지켜 아래 버튼이 움직이지 않게 한다 */
+.ad-calc-status { margin: 0; min-height: 1.5em; font-size: 12.5px; color: var(--mut2); }
+.ad-inputs .button { width: 100%; }
+.ad-assumptions { padding-left: 1.2em; }
+
+/* 오른쪽 열 — 종합 상태 줄 → 게이지 카드 3장 → 평균 비교 → 재무 요약 정보 */
+.ad-main { display: flex; flex-direction: column; gap: var(--sp-5); min-width: 0; }
+
+/* 종합 상태 줄 */
+.ad-overall { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--sp-4); padding: var(--sp-5) var(--sp-6); border-radius: var(--r-lg); background: var(--panel); border: 1px solid var(--line); }
+.ad-overall__text { display: grid; gap: var(--sp-1); min-width: 0; }
+.ad-overall h2 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -0.03em; color: var(--fg); }
+.ad-overall p { margin: 0; color: var(--fg2); line-height: 1.6; }
+.ad-overall p.ad-hint { color: var(--mut2); }
+.ad-overall.ad-risk--safe { background: var(--ok-bg); border-color: transparent; }
+.ad-overall.ad-risk--caution { background: var(--warn-bg); border-color: transparent; }
+.ad-overall.ad-risk--danger { background: color-mix(in srgb, var(--bad) 8%, var(--panel)); border-color: transparent; }
+:root[data-theme='dark'] .ad-overall { border-color: var(--line); }
+
+/* 게이지 카드 3장 */
+.ad-gauges { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-4); }
+.ad-gauge { padding: var(--sp-5); min-width: 0; }
+.ad-gauge .card__body { gap: var(--sp-3); }
+.ad-gauge__head { display: flex; justify-content: space-between; align-items: center; gap: var(--sp-2); }
+.ad-gauge__head h3 { margin: 0; font-size: 15px; font-weight: 600; color: var(--fg); }
+.ad-gauge__svg { display: block; width: 100%; max-width: 220px; height: auto; margin: 0 auto; overflow: visible; }
+/* 상태 색 — 안전 초록, 주의 주황, 위험 빨강, 계산 불가 회색 */
+.ad-gauge { --gauge: var(--mut2); }
+.ad-gauge.ad-risk--safe { --gauge: var(--mint); }
+.ad-gauge.ad-risk--caution { --gauge: var(--warn); }
+.ad-gauge.ad-risk--danger { --gauge: var(--bad); }
+.ad-gauge__seg { fill: none; stroke-width: 14; stroke-linecap: butt; }
+.ad-gauge__seg--safe { stroke: color-mix(in srgb, var(--mint) 18%, var(--panel2)); }
+.ad-gauge__seg--caution { stroke: color-mix(in srgb, var(--warn) 18%, var(--panel2)); }
+.ad-gauge__seg--danger { stroke: color-mix(in srgb, var(--bad) 18%, var(--panel2)); }
+.ad-gauge.ad-risk--unavailable .ad-gauge__seg { stroke: var(--line); }
+.ad-gauge__value { fill: none; stroke: var(--gauge); stroke-width: 14; stroke-linecap: butt; }
+/* 구간 경계 — 띠를 끊어 보이게 하는 흰 눈금만(숫자 글자 없음) */
+.ad-gauge__tick { stroke: var(--panel); stroke-width: 2.5; }
+.ad-gauge__value-text { fill: var(--fg); font-size: 30px; font-weight: 800; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
+.ad-gauge__unit { fill: var(--mut2); font-size: 14px; font-weight: 600; }
+.ad-gauge__criteria { text-align: center; font-variant-numeric: tabular-nums; }
+.ad-gauge__over { font-weight: 600; color: var(--bad); }
+.ad-gauge__desc { font-size: 12.5px; text-align: center; }
+.ad-unavailable { margin: 0; padding: var(--sp-2) var(--sp-3); border-radius: var(--r-sm); background: var(--panel2); font-size: 12.5px; line-height: 1.6; color: var(--mut); }
+
+/* 상태 배지 */
+.ad-risk--safe .chip { background: var(--ok-bg); color: var(--mint); }
+.ad-risk--caution .chip { background: var(--warn-bg); color: var(--warn); }
+.ad-risk--danger .chip { background: color-mix(in srgb, var(--bad) 12%, transparent); color: var(--bad); }
+.ad-overall .chip { background: var(--panel); }
+
+/* N-15-3 평균 비교 — 공통 CompareBar 막대. 줄마다 --row-accent 하나로 이름·막대·금액 색을 맞춘다.
+   나 = 주 색 파랑(--pri) · 직군 평균 = 차분한 슬레이트 블루(주 색과 회색을 섞음) · 연령대 평균 = 중립 회색(--mut).
+   게이지·배지의 상태 색(초록·주황·빨강)은 쓰지 않는다 — "좋음·주의·위험"으로 읽히지 않게.
+   CompareBar는 공통 부품이라 고치지 않고, 그 부품이 읽는 변수(나: --mint, 평균: --mut·--mut2·--line2)를 줄 단위로 바꾼다. */
+.ad-peer .card__body { gap: var(--sp-3); }
+.ad-peer__items { display: grid; gap: var(--sp-6); }
+.ad-peer__items .compare-bar-group { --row-me: var(--pri); --row-job: color-mix(in srgb, var(--pri) 62%, var(--mut)); --row-age: var(--mut); font-variant-numeric: tabular-nums; }
+/* 나 — 제목 줄 다음 첫 줄(평균 줄과 달리 data-avg-index가 없다) */
+.ad-peer__items .compare-bar-group > :not([data-avg-index]) { --row-accent: var(--row-me); --mint: var(--row-accent); }
+.ad-peer__items .compare-bar-group > [data-avg-index="0"] { --row-accent: var(--row-job); }
+.ad-peer__items .compare-bar-group > [data-avg-index="1"] { --row-accent: var(--row-age); }
+.ad-peer__items .compare-bar-group > [data-avg-index] { --line2: var(--row-accent); --mut: var(--row-accent); --mut2: var(--row-accent); }
+/* 평균 줄의 이름·금액은 굵기를 한 단계 낮춰 "나" 줄이 가장 돋보이게 */
+.ad-peer__items .compare-bar-group > [data-avg-index] > :first-child { font-weight: 500; }
+.ad-peer__head-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  padding-bottom: var(--sp-3);
+  border-bottom: 1px solid var(--line);
 }
-.ad-peer__items .compare-bar-group > [data-avg-index="1"] {
-  --line2: var(--warn);
-  --mut: var(--warn);
-  --mut2: var(--warn);
+.ad-peer__scope {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--panel2);
+  border: 1px solid var(--line);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--mut);
 }
-.ad-ratio__heading { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
-.ad-ratio__heading h3 { margin: 0; font-size: 15px; color: var(--fg); }
-.ad-ratio__heading span { display: inline-flex; align-items: center; gap: 8px; }
-.ad-ratio__meter { width: 100%; height: 20px; overflow: visible; display: block; margin-top: 10px; }
-.ad-ratio__track { fill: var(--line); }
-.ad-ratio__fill { fill: currentColor; }
-.ad-ratio__threshold { stroke: var(--fg2); stroke-width: 1; }
-/* N-16-2 그래프 양 끝에 범위를 표시한다. */
-.ad-ratio__scale { display: flex; justify-content: space-between; margin-top: 2px; font-size: 11px; color: var(--mut2); }
-.ad-risk--safe { color: var(--mint); }
-.ad-risk--caution { color: var(--warn); }
-.ad-risk--danger { color: var(--bad); }
-.ad-risk--unavailable, .ad-unavailable { color: var(--mut); }
-.ad-hint { font-size: 13px; }
-.ad-unavailable { padding: 10px 0; font-size: 13px; }
-.ad-table-wrap { overflow-x: auto; }
-.ad-table { border-collapse: collapse; width: 100%; font-size: 13px; white-space: nowrap; }
-.ad-table caption { text-align: left; color: var(--mut); margin-bottom: 10px; }
-.ad-table th, .ad-table td { text-align: left; padding: 12px 8px; border-bottom: 1px solid var(--line); }
-.ad-table th:nth-child(2), .ad-table th:nth-child(3), .ad-table th:nth-child(5), .ad-table th:nth-child(6), .ad-table td:nth-child(2), .ad-table td:nth-child(3), .ad-table td:nth-child(5), .ad-table td:nth-child(6) { text-align: right; }
-@media (max-width: 1000px) { .ad-top-grid, .ad-bottom-grid { grid-template-columns: 1fr; } }
+
+/* 재무 요약 정보 — 카드는 옅은 면(--panel2)·진한 금액(--fg) 그대로, 색은 오른쪽 위 평균 대비 % 배지에만.
+   배지 색: 총자산 파랑(--pri) · 연소득 초록(--mint, --ok-bg) · 총부채 빨강(--bad). 블랙 테마는 각 토큰의 블랙 값을 따른다.
+   카드: 이름+% 배지 → 금액 → 구분선 → "30대 평균" → 그 아래 평균 금액 */
+.ad-summary-section .card__body { gap: var(--sp-3); }
+.ad-summary-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-3); }
+.ad-summary-card { display: grid; align-content: start; gap: var(--sp-2); min-width: 0; padding: var(--sp-4);
+  border-radius: var(--r-sm); background: var(--panel2); border: 1px solid var(--line); }
+.ad-summary-card__top { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
+.ad-summary-card__label { font-size: 13px; font-weight: 600; color: var(--mut); }
+.ad-summary-card__pct { --tone: var(--pri); --tone-bg: color-mix(in srgb, var(--pri) 12%, var(--panel)); padding: 2px 8px; border-radius: 999px; background: var(--tone-bg); color: var(--tone);
+  font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ad-summary-card[data-field='annualIncomeAmount'] .ad-summary-card__pct { --tone: var(--mint); --tone-bg: var(--ok-bg); }
+.ad-summary-card[data-field='totalDebtAmount'] .ad-summary-card__pct { --tone: var(--bad); --tone-bg: color-mix(in srgb, var(--bad) 12%, var(--panel)); }
+/* 금액은 숫자 중간에서 쪼개지 않는다(nowrap). 칸이 좁으면 글자 크기가 칸 폭(cqi)에 맞춰 줄어든다 */
+.ad-summary-card { container-type: inline-size; }
+.ad-summary-card__value { font-size: clamp(15px, 9cqi, 20px); font-weight: 800; letter-spacing: -0.02em; color: var(--fg); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ad-summary-card__avg { display: grid; gap: 2px; padding-top: var(--sp-2); border-top: 1px solid var(--line); }
+.ad-summary-card__avg-label { font-size: 12px; color: var(--mut2); }
+.ad-summary-card__avg-value { font-size: 14px; font-weight: 600; color: var(--fg2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ad-summary-card__avg-reason { font-size: 12px; line-height: 1.5; color: var(--mut); }
+/* 초록색 상태/안내 배너 카드 */
+.ad-green-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-4);
+  padding: var(--sp-5) var(--sp-6);
+  border-radius: var(--r-lg);
+  background: var(--ok-bg);
+  border: 1px solid color-mix(in srgb, var(--mint) 28%, transparent);
+}
+.ad-green-banner__content {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.ad-green-banner__badge {
+  width: fit-content;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--mint);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+.ad-green-banner__title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--fg);
+}
+.ad-green-banner__desc {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--fg2);
+}
+.ad-green-banner__action {
+  padding: 10px 14px;
+  border-radius: var(--r-sm);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  color: var(--fg);
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.ad-green-banner__action:hover {
+  border-color: var(--mint);
+  color: var(--mint);
+}
+/* 종합 단계에 따라 배너 색을 바꾼다(기본은 안전 초록) */
+.ad-green-banner.ad-risk--caution { background: var(--warn-bg); border-color: color-mix(in srgb, var(--warn) 28%, transparent); }
+.ad-green-banner.ad-risk--caution .ad-green-banner__badge { color: var(--warn); }
+.ad-green-banner.ad-risk--danger { background: color-mix(in srgb, var(--bad) 8%, var(--panel)); border-color: color-mix(in srgb, var(--bad) 28%, transparent); }
+.ad-green-banner.ad-risk--danger .ad-green-banner__badge { color: var(--bad); }
+.ad-green-banner.ad-risk--unavailable { background: var(--panel2); border-color: var(--line); }
+.ad-green-banner.ad-risk--unavailable .ad-green-banner__badge { color: var(--mut); }
+.ad-green-banner:not(.ad-risk--safe) .ad-green-banner__action:hover { border-color: var(--pri); color: var(--pri); }
+
+/* 파란 안내 배너 — 연한 파랑 면(공통 안내 토큰 --note-*, 블랙 테마도 있음) */
+.ad-blue-banner { display: grid; gap: var(--sp-2); padding: var(--sp-5) var(--sp-6); border-radius: var(--r-lg); background: var(--note-bg); border: 1px solid var(--note-line); }
+.ad-blue-banner__title { margin: 0; font-size: 16px; font-weight: 700; letter-spacing: -0.02em; color: var(--note-fg); }
+.ad-blue-banner__list { display: grid; gap: var(--sp-1); margin: 0; padding-left: 1.2em; font-size: 13.5px; line-height: 1.6; color: var(--fg2); }
+.ad-blue-banner__list li::marker { color: var(--pri); }
+
+@media (max-width: 640px) {
+  .ad-green-banner {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+/* 왼쪽 열 — 내 재무 상태 아래에 보유 대출 */
+.ad-side { display: flex; flex-direction: column; gap: var(--sp-5); min-width: 0; }
+
+/* 보유 대출 — 대출마다 옅은 면 한 덩어리: 위 종류·잔액, 아래 금리·방식·남은 기간·월 상환 2×2 */
+.ad-loans .card__body { gap: var(--sp-3); }
+.ad-loan-list { display: grid; gap: var(--sp-2); margin: 0; padding: 0; list-style: none; }
+.ad-loan { display: grid; gap: var(--sp-3); padding: var(--sp-4); border-radius: var(--r-sm); background: var(--panel2); }
+.ad-loan__head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--sp-1) var(--sp-2); }
+.ad-loan__type { font-size: 13.5px; font-weight: 600; color: var(--fg2); }
+.ad-loan__balance { font-size: 17px; font-weight: 700; letter-spacing: -0.02em; color: var(--fg); font-variant-numeric: tabular-nums; }
+.ad-loan__meta { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-2) var(--sp-3); margin: 0; }
+.ad-loan__meta > div { display: flex; justify-content: space-between; align-items: center; gap: var(--sp-2); min-width: 0; }
+.ad-loan__meta dt { font-size: 12px; color: var(--mut2); }
+.ad-loan__meta dd { margin: 0; font-size: 13px; color: var(--fg); font-variant-numeric: tabular-nums; }
+.ad-loan__meta .chip { padding: 2px 8px; font-size: 12px; }
+
+@media (max-width: 1000px) { .ad-top-grid { grid-template-columns: 1fr; } }
+@media (max-width: 640px) {
+  .ad-gauges, .ad-summary-grid { grid-template-columns: 1fr; }
+  .ad-overall { flex-direction: column; }
+}

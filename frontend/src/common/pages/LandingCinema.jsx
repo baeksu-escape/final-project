@@ -1,4 +1,8 @@
 import { useRef } from 'react'
+import { Link } from 'react-router-dom'
+import { getHomePath } from '../auth/accessRules.js'
+import { useAuth } from '../auth/useAuth.js'
+import { PATHS } from '../config/navigation.js'
 import { HERO_PHOTOS } from './landingMedia.js'
 import { easeInOut, ramp, useSectionProgress } from './landingScroll.js'
 import './landingCinema.css'
@@ -29,6 +33,9 @@ function Photo({ src }) {
 // 진행률 값은 CSS 변수로만 넘겨(리렌더 없음) clip-path·transform·opacity로 그린다.
 export default function LandingCinema() {
   const sectionRef = useRef(null)
+  const { status, user } = useAuth()
+  // 위쪽 바가 없어서 첫 화면에 시작 버튼을 둔다 — 로그인 전은 로그인, 로그인 후는 내 홈
+  const signedIn = status === 'authenticated'
 
   useSectionProgress(sectionRef, (p) => {
     const section = sectionRef.current
@@ -36,6 +43,8 @@ export default function LandingCinema() {
     const v = sceneValues(p)
     section.style.setProperty('--shrink', v.shrink.toFixed(4))
     section.style.setProperty('--title', v.title.toFixed(4))
+    // 첫 문구가 다 사라지면 표시를 달아 CSS가 [시작하기]째로 숨긴다 — 보이지 않는 버튼이 눌리거나 포커스를 받지 않게
+    section.toggleAttribute('data-intro-gone', v.title >= 1)
     section.style.setProperty('--swap', v.swap.toFixed(4))
     section.style.setProperty('--screen', v.screen.toFixed(4))
     section.style.setProperty('--screen-out', v.screenOut.toFixed(4))
@@ -62,6 +71,7 @@ export default function LandingCinema() {
             <p className="cinema__eyebrow">연령·직군별 대안 신용평가</p>
             <h1 id="cinema-title" className="cinema__title">성실한 기록이<br />신용이 되는 곳</h1>
             <p className="cinema__brand">Avenue</p>
+            <Link to={signedIn ? getHomePath(user) : PATHS.LOGIN} className="cinema__start">{signedIn ? '내 홈으로' : '시작하기'}</Link>
           </div>
           {(HERO_PHOTOS.back || HERO_PHOTOS.hand) && <p className="cinema__credit">이 화면의 사진은 AI로 생성한 이미지입니다</p>}
         </div>
