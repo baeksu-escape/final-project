@@ -159,11 +159,15 @@ class SocialAndMyPageServiceTest {
         assertThat(codeOf(() -> social.link(new AuthRequests.SocialLink(key, "employee", PASSWORD)))).isEqualTo("400 SOCIAL_LINK_EXPIRED");
     }
 
+    // FP-291 REAL을 지원하면서 바뀐 시험(예전: 501 SOCIAL_MODE_NOT_SUPPORTED). 제공자 구현·키가 없으면 서버는 멈추지 않고 콜백 error·400이다.
+    // 키가 있는 REAL 흐름은 SocialLoginRealModeTest가 흉내 낸 Google로 본다.
     @Test
-    void REAL_모드는_아직_지원하지_않는다() {
+    void REAL_모드에_제공자_키가_없으면_콜백_error이고_교환은_400이다() {
         properties.getAuth().getSocial().setMode(AvenueProperties.SocialMode.REAL);
-        assertThat(social.authorizationRedirect("google").toString()).contains("error=social_mode_not_supported");
-        assertThat(codeOf(() -> social.exchange(new AuthRequests.SocialExchange("any")))).isEqualTo("501 SOCIAL_MODE_NOT_SUPPORTED");
+        assertThat(social.authorizationRedirect("google").toString())
+                .isEqualTo("http://localhost:5173/oauth/callback?error=social_provider_not_configured");
+        assertThat(social.authorizationRedirect("unknown").toString()).isEqualTo("http://localhost:5173/oauth/callback?error=invalid_provider");
+        assertThat(codeOf(() -> social.exchange(new AuthRequests.SocialExchange("any")))).isEqualTo("400 INVALID_SOCIAL_STATE");
     }
 
     // ---- 마이페이지 ----

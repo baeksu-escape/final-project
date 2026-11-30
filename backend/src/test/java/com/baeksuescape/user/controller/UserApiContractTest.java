@@ -2,6 +2,7 @@ package com.baeksuescape.user.controller;
 
 import static org.hamcrest.Matchers.nullValue;
 import static org.hamcrest.Matchers.startsWith;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
@@ -31,6 +32,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import com.baeksuescape.global.security.JwtTokenProvider;
+import com.baeksuescape.global.exception.ApiException;
+import com.baeksuescape.user.dto.AuthRequests;
 import com.baeksuescape.user.dto.AuthResponses;
 import com.baeksuescape.user.dto.MyPageDtos;
 import com.baeksuescape.user.mapper.UserAccountMapper;
@@ -271,6 +274,29 @@ class UserApiContractTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.accessToken").value("token-3"))
                 .andExpect(jsonPath("$.devMode").value(true));
+    }
+
+    // FP-291 REAL 모드 — 교환 요청의 state가 서비스로 넘어가고, 응답은 같은 모양에 devMode=false. 새 오류는 { code, message } 공통 모양.
+    @Test
+    void REAL_교환은_code와_state를_받고_devMode가_false다() throws Exception {
+        org.mockito.ArgumentCaptor<AuthRequests.SocialExchange> captor = org.mockito.ArgumentCaptor.forClass(AuthRequests.SocialExchange.class);
+        given(socialLoginService.exchange(captor.capture())).willReturn(AuthResponses.SocialExchange.linkRequired("link-9", "google",
+                new AuthResponses.SocialProfile("구글 시험", null), false));
+        mvc.perform(json(post("/api/auth/social/exchange"), "{\"code\":\"g-code\",\"state\":\"s-1\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.result").value("LINK_REQUIRED"))
+                .andExpect(jsonPath("$.devMode").value(false))
+                .andExpect(jsonPath("$.profile.name").value("구글 시험"));
+        assertThat(captor.getValue().code()).isEqualTo("g-code");
+        assertThat(captor.getValue().state()).isEqualTo("s-1");
+        assertThat(captor.getValue().toString()).doesNotContain("g-code", "s-1");
+
+        given(socialLoginService.exchange(any())).willThrow(new ApiException(org.springframework.http.HttpStatus.BAD_GATEWAY, "SOCIAL_PROVIDER_FAILED",
+                "간편 로그인에 실패했습니다. 다시 시도해 주세요."));
+        mvc.perform(json(post("/api/auth/social/exchange"), "{\"code\":\"g-code\",\"state\":\"s-1\"}"))
+                .andExpect(status().isBadGateway())
+                .andExpect(jsonPath("$.code").value("SOCIAL_PROVIDER_FAILED"))
+                .andExpect(jsonPath("$.message").value("간편 로그인에 실패했습니다. 다시 시도해 주세요."));
     }
 
     // ---- 마이페이지 ----

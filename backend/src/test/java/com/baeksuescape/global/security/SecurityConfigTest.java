@@ -177,6 +177,14 @@ class SecurityConfigTest {
         }
     }
 
+    // FP-291 간편 로그인 시작 주소(GET)는 토큰 없이 열려 있다(anyRequest().permitAll()). test 프로필은 DEV라 프론트 콜백으로 보낸다.
+    @Test
+    void 간편_로그인_시작_주소는_토큰_없이_부를_수_있다() throws Exception {
+        mvc.perform(get("/oauth2/authorization/google"))
+                .andExpect(status().isFound())
+                .andExpect(header().string(HttpHeaders.LOCATION, org.hamcrest.Matchers.containsString("/oauth/callback?code=")));
+    }
+
     @Test
     void 허용한_출처의_CORS_미리_요청은_통과한다() throws Exception {
         mvc.perform(options("/api/members/me/__test/ping")

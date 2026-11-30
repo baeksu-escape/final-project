@@ -25,6 +25,24 @@ class AvenuePropertiesTest {
         assertThat(properties.getAuth().getTemporaryOpenPaths()).containsExactly("/api/finance/**", "/api/diagnosis/**", "/api/simulation/**");
     }
 
+    // FP-291 Google 키는 기본 빈 값이고, 없어도 서버는 켜진다(REAL에서 그 제공자만 설정 오류 안내).
+    @Test
+    void 간편_로그인_Google_키는_없어도_통과하고_둘_다_있어야_쓴다() {
+        AvenueProperties properties = TestKeys.properties();
+        AvenueProperties.ProviderKeys google = properties.getAuth().getSocial().getGoogle();
+        assertThat(google.configured()).isFalse();
+        properties.getAuth().getSocial().setMode(AvenueProperties.SocialMode.REAL);
+        assertThatCode(properties::afterPropertiesSet).doesNotThrowAnyException();
+
+        google.setClientId("id-only");
+        assertThat(google.configured()).isFalse();
+        google.setClientSecret(" ");
+        assertThat(google.configured()).isFalse();
+        google.setClientSecret(SECRET_LOOKING);
+        assertThat(google.configured()).isTrue();
+        assertThat(google.toString()).doesNotContain(SECRET_LOOKING);
+    }
+
     @Test
     void 키가_없으면_이름을_알려_주며_멈춘다() {
         AvenueProperties properties = TestKeys.properties();
