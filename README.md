@@ -24,7 +24,7 @@
 ## 실행 환경 공통 설정
 서버별 실행·테스트 방법은 각 README([backend](backend/README.md) · [fastapi_server](fastapi_server/README.md) · [frontend](frontend/README.md))를 본다. 여기에는 여러 서버나 팀 전체가 같이 알아야 하는 것만 적는다.
 
-**실행 순서:** DB 준비([docs/spec/sql/README.md](docs/spec/sql/README.md), 개인 개발은 로컬 DB·통합 테스트 때만 공용 DB) → backend(8080) → fastapi_server(8000, 가상환경) → frontend(5173)
+**실행 순서:** DB 준비([docs/spec/sql/README.md](docs/spec/sql/README.md), 개인 개발은 로컬 DB·통합 테스트 때만 공용 DB) → backend(8080) → fastapi_server(8000, 가상환경) → frontend(5173). 세 서버를 한 번에 켜려면 아래 「Docker로 켜기」 🆕 11/30
 
 | 설정 | 쓰는 곳 | 값 | 공유 |
 |---|---|---|---|
@@ -42,6 +42,39 @@ $b = New-Object byte[] 48; [Security.Cryptography.RandomNumberGenerator]::Create
 
 - 키·비밀번호 값은 저장소·PR·채팅·스크린샷에 올리지 않는다. 견본은 `*.example` 파일에 값 없이 둔다.
 - `avenue.altdata.source-dir`가 비었거나 경로가 틀리면 서버는 켜지지만 로그에 "대안 데이터 원천 폴더가 없어 불러오기를 쓸 수 없습니다" 경고가 뜨고, 데이터 입력의 [불러오기]가 503으로 실패한다. 경로의 폴더 이름 철자부터 확인한다.
+
+## Docker로 켜기 (2차 개발, FP-286) 🆕 11/30
+화면·backend·FastAPI를 `docker compose` 한 번으로 켠다(11/30 팀 합의). 위의 STS·가상환경·Vite 방법도 그대로 쓸 수 있다. **Oracle DB는 컨테이너로 만들지 않는다** — backend가 각자 `application.properties`에 적힌 DB에 붙는다.
+
+**처음 한 번**
+1. Docker Desktop을 설치해 켜고, 왼쪽 아래가 "Engine running"인지 본다.
+2. `backend/src/main/resources/application.properties`가 있어야 한다(STS로 켜던 그 파일, 컨테이너가 읽기 전용으로 읽는다).
+3. 저장소 맨 위에서 `.env.example`을 `.env`로 복사하고 키 3개(`AVENUE_JWT_SECRET`, `AVENUE_DEV_AES_KEY`, `AVENUE_DEV_HMAC_KEY`)를 STS Environment 탭과 같은 값으로 채운다. `.env`는 Git에 올라가지 않는다.
+4. `application.properties`의 DB 주소가 `localhost`(내 PC의 Oracle)면 `.env`의 `SPRING_DATASOURCE_URL` 줄 주석을 풀어 `host.docker.internal`로 적는다. 컨테이너 안의 `localhost`는 내 PC가 아니기 때문이다. 공용 DB(다른 PC IP)면 그대로 둔다.
+5. 실제 모델을 쓰면 모델 파일 5개를 `fastapi_server/artifacts/`에 넣는다(받는 법은 [fastapi_server/README.md](fastapi_server/README.md) 「실제 모델 파일 받기」).
+
+**켜기·끄기** (저장소 맨 위에서)
+```
+docker compose up -d --build     # 처음, 또는 코드를 받은 뒤(처음은 라이브러리를 받느라 10분 이상)
+docker compose up -d             # 코드가 그대로일 때
+docker compose ps                # 상태 — fastapi가 healthy가 된 뒤 backend가 켜진다
+docker compose logs -f backend   # 로그 보기(Ctrl + C로 나옴)
+docker compose restart fastapi   # 모델 파일을 바꾼 뒤
+docker compose down              # 끄기(다음에 PC를 켜도 다시 켜지지 않는다)
+```
+
+- 한 번 켜 두면 **PC를 다시 켜도 Docker Desktop이 켜질 때 세 서버가 같이 켜진다**(`restart: unless-stopped`). 도커를 안 쓰는 날에도 켜지니, 안 쓸 때는 `docker compose down`으로 끈다. Docker Desktop 자체가 로그인 때 켜지게 하려면 Settings → General → "Start Docker Desktop when you sign in"을 켠다.
+
+| 주소 | 내용 |
+|---|---|
+| http://localhost:18888 | 화면(nginx). `/api` 요청은 backend로 넘긴다 |
+| http://localhost:18080 | backend |
+| http://localhost:18000/docs | FastAPI |
+
+- 포트는 이 PC에서만 열리고, STS·가상환경·Vite(8080·8000·5173)와 번호가 달라 같이 켜 둬도 된다.
+- 컨테이너도 `application.properties`가 가리키는 DB에 기록한다. **공용 DB를 가리키면 로그인·점수 산출이 공용 DB에 남으니** 개인 시험은 로컬 DB로 한다.
+- OpenAI 키는 Windows 환경 변수 `OPENAI_API_KEY`를 그대로 넘긴다. 없으면 AI 기능만 꺼진다.
+- 모든 접속이 한 주소로 보여서 로그인 반복 시도 제한(FP-258)을 모든 사용자가 함께 쓴다(`frontend/nginx.conf` 주석).
 
 처음이라면 `docs/guide/`의 가이드 PDF 앞쪽 **한 장 요약**부터 읽어 주세요.
 

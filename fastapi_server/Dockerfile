@@ -1,6 +1,6 @@
-# FP-142 예측 서버(FastAPI) 컨테이너 — 2차 개발 후보(11/16 결정). 1차 개발·시연에서는 쓰지 않고 가상환경으로 켠다(README 「실행」). 빌드 확인 안 됨.
-# 만들기: (저장소 맨 위에서) docker build -t avenue-fastapi fastapi_server
-# 켜기:   docker run -d -p 8000:8000 --name fastapi avenue-fastapi   → http://localhost:8000/docs
+# FP-142·FP-286 예측 서버(FastAPI) 컨테이너. 전체 실행은 저장소 맨 위 docker-compose.yml(README 「Docker로 켜기」),
+# Docker 없이 켜는 가상환경 방법(이 폴더 README 「실행」)도 그대로 쓸 수 있다.
+# 모델 파일(artifacts/)은 이미지에 넣지 않고 실행할 때 볼륨으로 연결한다 — 모델을 바꿀 때 파일만 바꾸고 다시 켜면 된다.
 FROM python:3.11-slim
 
 # LightGBM이 실행할 때 쓰는 시스템 라이브러리 (slim 이미지에는 없다)
@@ -20,7 +20,8 @@ COPY routers/ routers/
 COPY schemas/ schemas/
 COPY pipeline/ pipeline/
 COPY training/ training/
-COPY artifacts/ artifacts/
+# 모델 파일 자리 — docker-compose.yml이 fastapi_server/artifacts를 여기에 읽기 전용으로 연결한다
+RUN mkdir -p artifacts
 
 EXPOSE 8000
 # 0.0.0.0 = 컨테이너 밖(-p로 연결한 내 PC 포트)에서 들어오는 요청을 받는다

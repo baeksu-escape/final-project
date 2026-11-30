@@ -1,0 +1,63 @@
+# FP-286 Avenue 전체 실행(Docker). 사용법은 README 「Docker로 켜기」.
+# Oracle DB는 컨테이너로 만들지 않는다 — backend가 바깥의 DB(공용 DB PC 또는 내 PC의 Oracle)에 붙는다.
+# 화면은 http://localhost:18888 (frontend nginx가 /api를 backend로 넘긴다).
+# 포트는 이 PC(127.0.0.1)에만 연다. 가상환경·STS·Vite로 켠 서버(8000·8080·5173)와 겹치지 않게 18000·18080·18888을 쓴다.
+name: avenue
+
+services:
+  frontend:
+    build: ./frontend
+    image: avenue-frontend
+    # PC를 다시 켜도 Docker Desktop이 켜지면 같이 켜진다. docker compose down(또는 stop)으로 끄면 다시 켜지지 않는다
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "127.0.0.1:18888:80"
+
+  fastapi:
+    build: ./fastapi_server
+    image: avenue-fastapi
+    restart: unless-stopped
+    environment:
+      TZ: Asia/Seoul
+    volumes:
+      # 모델 파일 5개(legacy·alternative의 .joblib·.meta.json, SHA256SUMS.txt) — 바꾸면 이 서비스만 다시 켠다
+      - ./fastapi_server/artifacts:/app/artifacts:ro
+    ports:
+      - "127.0.0.1:18000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/v1/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  backend:
+    build: ./backend
+    image: avenue-backend
+    restart: unless-stopped
+    depends_on:
+      fastapi:
+        condition: service_healthy
+    # 각자의 application.properties(DB 계정·JWT·개인정보 키·OpenAI 키)를 그대로 읽는다. 이미지에는 들어가지 않는다.
+    volumes:
+      - ./backend/src/main/resources/application.properties:/app/config/application.properties:ro
+      - ./docs/spec/sql/dummy_db/external_api:/data/external_api:ro
+    # 비밀 키(AVENUE_JWT_SECRET·AVENUE_DEV_AES_KEY·AVENUE_DEV_HMAC_KEY)와, 필요하면 컨테이너용 DB 주소를
+    # 저장소 맨 위 .env에 적는다(.env.example 참고, Git 제외). STS 실행 설정 Environment 탭과 같은 값이다.
+    env_file:
+      - path: .env
+        required: false
+    # 컨테이너에서만 다른 값 — application.properties보다 우선한다
+    environment:
+      # 한국 시간 — 기본(UTC)이면 저장 시각·"이번 달" 판단이 9시간 어긋난다(DB의 SYSTIMESTAMP는 한국 시간)
+      TZ: Asia/Seoul
+      AVENUE_PREDICTION_BASEURL: http://fastapi:8000
+      AVENUE_ALTDATA_SOURCEDIR: /data/external_api
+      # Windows 환경 변수(또는 .env)의 OpenAI 키를 그대로 넘긴다 — 없으면 AI 기능만 꺼진다
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      # 화면 주소(nginx) — 간편 로그인 콜백과 CORS 허용 주소
+      AVENUE_AUTH_SOCIAL_CALLBACKURL: http://localhost:18888/oauth/callback
+      AVENUE_CORS_ALLOWEDORIGINS: http://localhost:18888
+    ports:
+      - "127.0.0.1:18080:8080"
