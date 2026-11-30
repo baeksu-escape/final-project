@@ -33,6 +33,8 @@
 | `backend/.../global/search/SearchProperties.java`·`SearchClient.java` | `http://` 붙이기, 잘못된 주소도 `SearchUnavailableException` |
 | 테스트 4개(`LoungeSearchIndexerTest`·`LoungeSearchServiceTest`·`BoardServiceTest`·`SearchClientTest`) | 위 동작 테스트 추가(새 10개) |
 | `docs/ai/decisions.md`·`docs/spec/api/api_definition.md` | D-07에 11/30 결정, COMM-01에 "0건이면 최신순 검색으로 한 번 더" |
+| `docs/ai/features.md` | N-06-1 「🆕 11/28 2차」 줄에 11/30 결정(0건이면 기존 검색, Docker 기본 꺼짐) |
+| `frontend/src/features/community/api/boardApi.js` | 주석만: "늘 최신순" → 검색 서버를 켜면 관련도순 |
 
 ## DB·API 변경
 - DB: 없음
@@ -58,6 +60,7 @@
 - 검색 서버를 켰는데 healthy가 안 되면 backend는 기다리다 그대로 켜지고 검색은 기존 방식이다(`required: false`). `docker compose logs elasticsearch`부터 본다.
 - 검색 중간에 ES를 끄거나 글 반영이 실패하면 **backend를 다시 켤 때까지** 기존 검색이다(색인을 다시 만들어야 DB와 맞으므로). ES를 다시 켠 뒤 `docker compose restart backend`. backend가 이미 켜진 채로 `--profile search`를 붙여 검색 서버만 나중에 켠 경우도 같다.
 - 색인은 `es-data` 볼륨에 남지만 지워도 된다. backend가 켜질 때 다시 만든다.
+- 색인은 이 backend를 거친 글 변경과 backend가 켜질 때만 갱신된다. 같은 DB를 쓰는 다른 PC의 backend나 SQL로 넣은 글은 다시 켜야 검색된다(PR #200 4차 리뷰, 코드는 그대로 두고 문서로 안내). **시연 전 확인은 `elasticsearch/README.md` 「6. 시연할 때」.**
 - Elasticsearch 검색은 낱말 단위라 글자 일부만 맞는 글은 못 찾는다(예: "asd"로 "asdfs"). ES가 한 건도 못 찾으면 기존 검색으로 한 번 더 찾아 이 경우는 나온다. 다만 ES가 다른 글을 한 건이라도 찾으면 일부만 맞는 글은 빠진다(일부 글자용 색인 칸은 필요하면 나중에 정한다).
 
 ## 검수
