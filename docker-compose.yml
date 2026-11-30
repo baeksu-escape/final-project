@@ -39,9 +39,12 @@ services:
     depends_on:
       fastapi:
         condition: service_healthy
-    # 각자의 application.properties(DB 계정·JWT·개인정보 키·OpenAI 키)를 그대로 읽는다. 이미지에는 들어가지 않는다.
+    # 각자의 application.properties(DB 계정·JWT·개인정보 키·OpenAI 키)를 그대로 읽는다. 이미지에는 들어가지 않는다(.dockerignore).
     volumes:
-      - ./backend/src/main/resources/application.properties:/app/config/application.properties:ro
+      # 파일이 아니라 늘 있는 폴더(resources)를 연결하고, Spring이 그 안의 application.properties를 읽게 한다(아래 SPRING_CONFIG_ADDITIONAL_LOCATION).
+      # 파일 하나를 연결하면 파일이 없을 때 Docker Desktop이 같은 이름의 빈 폴더를 만들어 STS 실행까지 깨진다
+      # (create_host_path: false·configs도 Windows Docker Desktop에서 같은 폴더를 만들었다, 11/30 확인).
+      - ./backend/src/main/resources:/app/settings:ro
       - ./docs/spec/sql/dummy_db/external_api:/data/external_api:ro
     # 비밀 키(AVENUE_JWT_SECRET·AVENUE_DEV_AES_KEY·AVENUE_DEV_HMAC_KEY)와, 필요하면 컨테이너용 DB 주소를
     # 저장소 맨 위 .env에 적는다(.env.example 참고, Git 제외). STS 실행 설정 Environment 탭과 같은 값이다.
@@ -52,9 +55,11 @@ services:
     environment:
       # 한국 시간 — 기본(UTC)이면 저장 시각·"이번 달" 판단이 9시간 어긋난다(DB의 SYSTIMESTAMP는 한국 시간)
       TZ: Asia/Seoul
+      # 각자의 application.properties — optional:이 없어서 파일이 없으면 "does not exist" 오류로 멈춘다(빈 값으로 켜지지 않는다)
+      SPRING_CONFIG_ADDITIONAL_LOCATION: file:/app/settings/application.properties
       AVENUE_PREDICTION_BASEURL: http://fastapi:8000
       AVENUE_ALTDATA_SOURCEDIR: /data/external_api
-      # Windows 환경 변수(또는 .env)의 OpenAI 키를 그대로 넘긴다 — 없으면 AI 기능만 꺼진다
+      # OpenAI 키 — Windows 환경 변수가 있으면 그 값, 없을 때만 .env 값을 넘긴다. 둘 다 없으면 AI 기능만 꺼진다
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       # 화면 주소(nginx) — 간편 로그인 콜백과 CORS 허용 주소
       AVENUE_AUTH_SOCIAL_CALLBACKURL: http://localhost:18888/oauth/callback

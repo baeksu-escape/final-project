@@ -47,8 +47,8 @@ $b = New-Object byte[] 48; [Security.Cryptography.RandomNumberGenerator]::Create
 화면·backend·FastAPI를 `docker compose` 한 번으로 켠다(11/30 팀 합의). 위의 STS·가상환경·Vite 방법도 그대로 쓸 수 있다. **Oracle DB는 컨테이너로 만들지 않는다** — backend가 각자 `application.properties`에 적힌 DB에 붙는다.
 
 **처음 한 번**
-1. Docker Desktop을 설치해 켜고, 왼쪽 아래가 "Engine running"인지 본다.
-2. `backend/src/main/resources/application.properties`가 있어야 한다(STS로 켜던 그 파일, 컨테이너가 읽기 전용으로 읽는다).
+1. **Docker Desktop 최신판**을 설치해 켜고, 왼쪽 아래가 "Engine running"인지 본다. `docker compose version`이 **2.24 이상**이어야 한다(`.env`가 없어도 켜지게 하는 설정이 2.24부터 된다).
+2. `backend/src/main/resources/application.properties`가 있어야 한다(STS로 켜던 그 파일, 컨테이너가 읽기 전용으로 읽는다). 없으면 켜지지 않고 오류로 멈춘다. 그 자리에 같은 이름의 **빈 폴더**가 생겨 있으면(예전 설정으로 켠 경우) 폴더를 지우고 파일을 만든 뒤 다시 켠다.
 3. 저장소 맨 위에서 `.env.example`을 `.env`로 복사하고 키 3개(`AVENUE_JWT_SECRET`, `AVENUE_DEV_AES_KEY`, `AVENUE_DEV_HMAC_KEY`)를 STS Environment 탭과 같은 값으로 채운다. `.env`는 Git에 올라가지 않는다.
 4. `application.properties`의 DB 주소가 `localhost`(내 PC의 Oracle)면 `.env`의 `SPRING_DATASOURCE_URL` 줄 주석을 풀어 `host.docker.internal`로 적는다. 컨테이너 안의 `localhost`는 내 PC가 아니기 때문이다. 공용 DB(다른 PC IP)면 그대로 둔다.
 5. 실제 모델을 쓰면 모델 파일 5개를 `fastapi_server/artifacts/`에 넣는다(받는 법은 [fastapi_server/README.md](fastapi_server/README.md) 「실제 모델 파일 받기」).
@@ -63,17 +63,19 @@ docker compose restart fastapi   # 모델 파일을 바꾼 뒤
 docker compose down              # 끄기(다음에 PC를 켜도 다시 켜지지 않는다)
 ```
 
+- `docker compose ps`의 healthy는 FastAPI가 켜졌다는 뜻일 뿐, 모델 파일이 없어도 healthy다. 점수를 내려면 http://localhost:18000/v1/health 에서 **`"modelLoaded": true`** 를 확인한다(false면 처음 한 번 5번).
 - 한 번 켜 두면 **PC를 다시 켜도 Docker Desktop이 켜질 때 세 서버가 같이 켜진다**(`restart: unless-stopped`). 도커를 안 쓰는 날에도 켜지니, 안 쓸 때는 `docker compose down`으로 끈다. Docker Desktop 자체가 로그인 때 켜지게 하려면 Settings → General → "Start Docker Desktop when you sign in"을 켠다.
 
 | 주소 | 내용 |
 |---|---|
-| http://localhost:18888 | 화면(nginx). `/api` 요청은 backend로 넘긴다 |
+| http://localhost:18888 | 화면(nginx). `/api`와 간편 로그인 시작 주소(`/oauth2/`)는 backend로 넘긴다 |
 | http://localhost:18080 | backend |
 | http://localhost:18000/docs | FastAPI |
 
 - 포트는 이 PC에서만 열리고, STS·가상환경·Vite(8080·8000·5173)와 번호가 달라 같이 켜 둬도 된다.
 - 컨테이너도 `application.properties`가 가리키는 DB에 기록한다. **공용 DB를 가리키면 로그인·점수 산출이 공용 DB에 남으니** 개인 시험은 로컬 DB로 한다.
-- OpenAI 키는 Windows 환경 변수 `OPENAI_API_KEY`를 그대로 넘긴다. 없으면 AI 기능만 꺼진다.
+- OpenAI 키는 Windows 환경 변수 `OPENAI_API_KEY`를 넘긴다(없을 때만 `.env` 값). 둘 다 없으면 AI 기능만 꺼진다.
+- 간편 로그인은 개발용 모드(실제 카카오·네이버 연동 없이 일회용 코드)라 Docker에서도 따로 등록할 것이 없다. 끝나면 `http://localhost:18888/oauth/callback`으로 돌아온다.
 - 모든 접속이 한 주소로 보여서 로그인 반복 시도 제한(FP-258)을 모든 사용자가 함께 쓴다(`frontend/nginx.conf` 주석).
 
 처음이라면 `docs/guide/`의 가이드 PDF 앞쪽 **한 장 요약**부터 읽어 주세요.

@@ -67,10 +67,10 @@ uvicorn main:app --port 8000
 
 ```
 docker compose build fastapi
-docker run -d -p 8000:8000 -v "${PWD}/fastapi_server/artifacts:/app/artifacts:ro" --name fastapi avenue-fastapi
+docker run -d -p 127.0.0.1:8000:8000 -v "${PWD}/fastapi_server/artifacts:/app/artifacts:ro" --name fastapi avenue-fastapi
 ```
 
-  `-v`를 빼면 모델이 없는 서버가 켜진다(`modelLoaded: false`, 실제 모델 요청은 503). 8000번을 이미 쓰고 있으면(`uvicorn`으로 켠 서버 등) 그걸 끄거나 `-p 8001:8000`처럼 다른 번호를 쓰고 Spring 설정도 맞춘다.
+  `127.0.0.1:`을 빼면 같은 네트워크의 다른 PC에서도 접속된다(이 서버는 외부에 열지 않는다, B팀 명세서 4장). `-v`를 빼면 모델이 없는 서버가 켜진다(`modelLoaded: false`, 실제 모델 요청은 503). 8000번을 이미 쓰고 있으면(`uvicorn`으로 켠 서버 등) 그걸 끄거나 `-p 127.0.0.1:8001:8000`처럼 다른 번호를 쓰고 Spring 설정도 맞춘다.
 
 ## 테스트 방법
 
