@@ -150,6 +150,11 @@
   pointer-events: none;
 }
 
+/* 첫 문구가 다 사라진 뒤 — 투명해진 [시작하기]가 클릭·키보드 포커스를 받지 않게 숨긴다(LandingCinema가 data-intro-gone을 단다) */
+.cinema[data-intro-gone] .cinema__intro {
+  visibility: hidden;
+}
+
 .cinema__eyebrow {
   font-size: clamp(15px, 1.4vw, 20px);
   font-weight: 700;
@@ -173,6 +178,25 @@
   animation: cinema-in 1s 0.5s both;
 }
 
+/* 첫 화면 시작 버튼 — 사진 위라 흰 알약 고정(테마와 상관없이). 문구와 같이 스크롤하면 사라진다 */
+.cinema__start {
+  display: inline-flex;
+  margin-top: 28px;
+  padding: 14px 30px;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #191f28;
+  font-size: 17px;
+  font-weight: 700;
+  text-decoration: none;
+  pointer-events: auto;
+  animation: cinema-in 1s 0.65s both;
+  transition: transform 0.15s;
+}
+
+.cinema__start:hover { transform: translateY(-2px); }
+.cinema__start:focus-visible { outline: 3px solid #3478f6; outline-offset: 3px; }
+
 @keyframes cinema-in {
   from { opacity: 0; transform: translateY(24px); }
 }
@@ -190,7 +214,8 @@
 @media (prefers-reduced-motion: reduce) {
   .cinema__eyebrow,
   .cinema__title,
-  .cinema__brand {
+  .cinema__brand,
+  .cinema__start {
     animation: none;
   }
 }

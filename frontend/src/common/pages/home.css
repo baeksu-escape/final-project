@@ -193,6 +193,9 @@ a.dash-card:hover {
   transition: transform 0.2s, background 0.2s;
 }
 
+/* 한눈에 '내 신용의 길' — 캐릭터 그림 칸 배경을 카드와 같은 흰 면으로(공통 viz.css .road-art의 회색 면을 이 화면에서만 덮는다) */
+.dash-road .road-art { background: var(--panel); }
+
 .dash-group:hover {
   transform: translateY(-4px);
   background: color-mix(in srgb, var(--tone) 15%, var(--panel));
