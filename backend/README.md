@@ -24,7 +24,27 @@
 - 외부 제공자로 나가지 않는다.
 - 제공자마다 가짜 사용자가 하나라서, 먼저 연결한 계정 하나로만 그 제공자 로그인이 된다.
 - 응답에는 `devMode: true`가 붙는다.
-- `REAL`은 아직 지원하지 않는다.
+
+🆕 12/01 FP-291 `REAL`이면 **실제 Google**로 로그인한다. 카카오·네이버는 아직 연동이 없어 "쓸 수 없음" 안내로 돌아온다.
+1. Google Cloud 콘솔에서 다음을 한다(키는 팀 담당자가 가지고 있다. 저장소·채팅에 올리지 않는다).
+   - [API 및 서비스] → [OAuth 동의 화면]을 만든다. 상태가 "테스트"면 [테스트 사용자]에 로그인할 Google 계정을 넣는다(넣은 계정만 로그인된다).
+   - [사용자 인증 정보] → [OAuth 클라이언트 ID] → 유형 "웹 애플리케이션"을 만든다.
+   - [승인된 리디렉션 URI]에 `http://localhost:5173/oauth/callback`(STS + `npm run dev`)과 `http://localhost:18888/oauth/callback`(Docker)을 넣는다. 이 값은 `avenue.auth.social.callback-url`과 글자까지 같아야 한다.
+2. `application.properties`에 견본의 두 줄(`avenue.auth.social.google.client-id`·`client-secret`)을 넣고 `avenue.auth.social.mode=REAL`로 바꾼다.
+3. 키는 환경변수로 넣는다. STS는 Run Configurations → Environment, Docker는 저장소 맨 위 `.env`다.
+
+| 환경변수 | 설정 이름 | 형식 |
+|---|---|---|
+| `AVENUE_SOCIAL_GOOGLE_CLIENT_ID` | `avenue.auth.social.google.client-id` | Google OAuth 클라이언트 ID |
+| `AVENUE_SOCIAL_GOOGLE_CLIENT_SECRET` | `avenue.auth.social.google.client-secret` | Google OAuth 클라이언트 보안 비밀번호 |
+
+- 키가 없어도 서버는 켜진다. [Google]을 누르면 콜백이 `error=social_provider_not_configured`를 받아 "지금은 이 간편 로그인을 쓸 수 없습니다." 안내가 나온다.
+- 서버는 Google 토큰·사용자 정보 주소를 부른다(연결 3초·읽기 5초). 시크릿·code·토큰은 로그에 남기지 않는다.
+- 제공자를 더할 때 바꿀 곳:
+  - `user/service/social`에 `SocialOAuthClient` 구현(@Component)을 하나 만든다.
+  - `AvenueProperties.Social`에 키 필드를 더한다.
+  - `SocialLoginService.keysFor`에 한 줄을 더한다.
+  - 설정 견본(`application.properties.example`·`.env.example`)에 두 줄을 더한다.
 
 프론트를 실제 서버에 붙일 때는 프론트 `.env`에 `VITE_USE_MOCK=false`, `VITE_API_BASE_URL=http://localhost:8080`을 넣는다. Vite 프록시는 없다.
 

@@ -3,6 +3,7 @@
 > A팀(우찬·경환) API의 요청·응답 상세다. 관리: A팀. 작성 규칙은 [README](README.md) 3장, 전체 목록과 ID는 [API 정의서](api_definition.md)에 있다.
 >
 > - **원본:** 우찬 님 「A팀 API 명세 — 반영 요청(11/16)」. develop `bfe6b94`(PR #50·#52·#53 병합 후)의 실제 Spring Controller·DTO에서 뽑은 내용이다. 🆕 11/18 이 파일로 옮겼다(그 전에는 정의서에 요약만 있었다). 그 뒤 코드가 바뀌면 A팀이 이 파일을 고친다.
+> - 🆕 최근 변경 (12/01, FP-291): 간편 로그인 REAL 모드(Google) — 시작 주소가 Google로 보내고, AUTH-04 요청에 `state` 추가(REAL 필수), 새 오류 400 `INVALID_SOCIAL_STATE`·`SOCIAL_PROVIDER_NOT_CONFIGURED`, 502 `SOCIAL_PROVIDER_FAILED`, REAL 응답 `devMode: false`(AUTH-04·05)
 > - 🆕 최근 변경 (11/30, FP-297): 잠금 종류(`lockTypeCode` `AUTO_FAIL`·`ADMIN`, DDL C21). AUTH-01·04·05 잠긴 계정은 비밀번호와 상관없이 423, 관리자가 잠근 회원 423 `ACCOUNT_LOCKED_BY_ADMIN`, 관리자 계정은 10회째부터 잠그지 않고 30분 429. AUTH-08(재설정)·10 관리자가 잠근 회원 423, 찾기 이름은 빈 값·50자만 400(가입 형식 안 봄, AUTH-09도). ADM-06 관리자 계정 잠금 409 `CANNOT_LOCK_ADMIN`, ADM-05·06·08 `lockTypeCode` 추가. 보완: AUTH-10 지금과 같은 비밀번호 400 `SAME_PASSWORD`(MEM-04와 같음), 관리자 계정은 잠그는 SQL에서도 잠기지 않음
 > - 🆕 최근 변경 (11/27, FP-258 PR #173 검수): AUTH-06 필수 동의 `agreeTerms`·`agreePrivacy` 각각 검사(`agreeCreditInfo` 삭제), AUTH-06·10, MEM-04 64자 초과 문구, AUTH-01·05 10회째 잠기는 관리자·AUTH-11 잠긴 관리자 423 `ADMIN_ACCOUNT_LOCKED`, AUTH-01·05 IP 실패 제한을 요청 전에 셈, AUTH-07·14 하루 상한을 동시 요청에도 지킴
 > - 🆕 최근 변경 (11/27, FP-258 13차-1): 같은 IP 반복 시도 제한 429 `TOO_MANY_REQUESTS`(AUTH-01·05·07·13·14·16), 인증코드 하루 10회 상한 429 `CODE_SEND_DAILY_LIMIT`(AUTH-07·14), AUTH-06 필수 동의 2개 따로 받기(`agreeTerms`·`agreePrivacy`), 새 비밀번호 ASCII 출력 문자만(AUTH-06·10, MEM-04), AUTH-01·05 실패 횟수를 계정 행 잠금으로 셈
@@ -44,7 +45,7 @@
 | AUTH-01 | `POST /api/auth/login` | `{ loginId, password }` | 일반: `{ accessToken, user }`<br>관리자: `{ twoFactorRequired: true, challengeToken, maskedEmail }` | 없음 | ✅ (관리자 응답 추가) 🆕 11/26 FP-258 틀리면 401, 5회째 실패하면 5분 동안 비밀번호와 상관없이 429 `LOGIN_TEMPORARILY_BLOCKED`(남은 분 문구, 제한 중 횟수 그대로), 누적 10회째 잠금 423. 잠긴 계정은 틀리면 401·맞으면 423 그대로. 🆕 11/27 잠긴 관리자가 맞으면 423 `ADMIN_ACCOUNT_LOCKED`(비밀번호 찾기 안내 없음). 🆕 11/30 FP-297 잠긴 계정은 **비밀번호와 상관없이 423**(횟수 안 셈): 10회 실패 `ACCOUNT_LOCKED`, 관리자가 잠근 회원 `ACCOUNT_LOCKED_BY_ADMIN`, 관리자 `ADMIN_ACCOUNT_LOCKED`. 관리자 계정은 10회째와 그 뒤 실패마다 잠그지 않고 30분 429 `LOGIN_TEMPORARILY_BLOCKED` |
 | AUTH-02 | `POST /api/auth/logout` | — | `{}` | ACCESS | ✅ |
 | AUTH-03 | `GET /api/auth/me` | — | `{ user }` | ACCESS | ✅ |
-| AUTH-04 | `POST /api/auth/social/exchange` | `{ code }` | `{ result: LINKED \| LINK_REQUIRED, accessToken, user, linkKey, provider, profile, devMode }` | 없음 | ✅ 🆕 11/30 FP-297 연결된 계정이 잠겼으면 AUTH-01과 같은 잠금 종류별 423 |
+| AUTH-04 | `POST /api/auth/social/exchange` | `{ code, state }` 🆕 12/01 (`state`는 REAL만) | `{ result: LINKED \| LINK_REQUIRED, accessToken, user, linkKey, provider, profile, devMode }` | 없음 | ✅ 🆕 11/30 FP-297 연결된 계정이 잠겼으면 AUTH-01과 같은 잠금 종류별 423 |
 | AUTH-05 | `POST /api/auth/social/link` | `{ linkKey, loginId, password }` | `{ accessToken, user }` | 없음 | ✅ 🆕 11/30 FP-297 아이디·비밀번호 확인은 AUTH-01과 같은 규칙(잠긴 계정 늘 423, 관리자 30분 제한). 관리자가 잠근 회원은 423 `ACCOUNT_LOCKED_BY_ADMIN` — 콜백·계정 연결 화면 모두 관리자 문의 안내(PR #205 검수) |
 | AUTH-06 | `POST /api/auth/signup` | `{ loginId, name, nickname, phone, email, password, birthYear, ageGroup, agreeTerms, agreePrivacy, agreeMarketing, emailVerificationToken, socialLinkKey, phoneVerificationToken }` 🆕 11/27 | `{ userId }` | 없음 | ✅ (🆕 11/18 `phoneVerificationToken` 필수, 아래 설명) |
 | AUTH-07 | `POST /api/auth/email/send` | `{ email, purpose, loginId }` | `{ expiresInSeconds }` | 없음 | ✅ 🆕 11/26 `purpose`에 `FIND_ID`(가입 여부와 상관없이 보냄). 🆕 11/27 이메일 형식은 `SIGNUP`·`CHANGE_EMAIL`만 새 규칙, `FIND_ID`·`RESET_PASSWORD`는 기본 형식(@·점·100자)만 본다(기존 이메일 허용) |
@@ -59,6 +60,29 @@
 | AUTH-16 🆕 11/27 | `POST /api/auth/login-id/check` | `{ loginId }` | `{ available }` | 없음 | ✅ (FP-258 12차, 🆕 11/27 13차-1 정의서 행 추가) |
 
 - `user` = `{ userId, name, role, jobType, hasScore }`
+- 🆕 12/01 **간편 로그인 REAL 모드**(FP-291, Google만. `avenue.auth.social.mode=REAL`, 기본은 DEV)
+  - 시작 주소 `GET /oauth2/authorization/{provider}`(302):
+    - DEV는 지금처럼 프론트 콜백 `?code=`로 보낸다.
+    - REAL은 서버가 state(10분, 1회용, 시작한 제공자와 묶음)를 만들어 Google 인증 주소로 보낸다(`response_type=code`, `client_id`, `redirect_uri`=`avenue.auth.social.callback-url`, `scope=openid email profile`, `state`).
+    - Google은 프론트 콜백 `?code=…&state=…`으로 돌려보낸다.
+    - 콜백 `error` 값:
+
+      | 값 | 뜻 |
+      |---|---|
+      | `invalid_provider` | 모르는 제공자 |
+      | `social_provider_not_configured` | 키 없음, 카카오·네이버 |
+      | `social_busy` | state가 1만 건 쌓임 |
+      | `access_denied` | 사용자가 Google에서 취소 |
+
+  - AUTH-04 REAL 순서:
+    1. state를 확인한다(실패하면 Google을 부르지 않고 400 `INVALID_SOCIAL_STATE`).
+    2. 키를 확인한다(400 `SOCIAL_PROVIDER_NOT_CONFIGURED`).
+    3. `code`가 비었으면 400 `INVALID_SOCIAL_CODE`다.
+    4. Google 토큰 주소에서 code를 교환한다(같은 `redirect_uri`).
+    5. 사용자 정보 `sub`·`email`·`email_verified`·`name`을 받는다. 실패·시간 초과(연결 3초·읽기 5초)·잘못된 응답은 502 `SOCIAL_PROVIDER_FAILED`다.
+    6. 기존 처리로 넘긴다(연결 계정 로그인, 처음이면 `LINK_REQUIRED`, 관리자 403, 잠김은 종류별 423, 탈퇴 회원은 다시 연결).
+  - `profile.email`은 `email_verified=true`일 때만 채우고, 아니면 `null`(가입 화면에 미리 채우지 않음)이다. `devMode`는 `false`다. `USER_SOCIAL_ACCOUNT.PROVIDER_USER_ID`에는 Google `sub`를 저장한다.
+  - state는 한 번 쓰면(실패해도) 다시 쓸 수 없다. client secret·code·액세스 토큰은 로그·오류 문구·응답에 남기지 않는다.
 - AUTH-11·12의 토큰 필드 이름은 `token`이다(AUTH-01은 `accessToken`). 화면은 둘 다 받는다.
 - 관리자 [다시 보내기]는 별도 경로 없이 AUTH-01을 다시 부른다(1분에 1번, 넘으면 429).
 - 🆕 11/18 **AUTH-06 가입 검사**(칸 오류는 모두 400 `INVALID_INPUT` + `fieldErrors`)
@@ -180,6 +204,7 @@
 | 400 | `ADMIN_CHALLENGE_INVALID`, `PASSWORD_SETUP_INVALID` | 관리자 1회용 토큰 만료·재사용 |
 | 400 | `ACCESS_REASON_REQUIRED` | ADM-08 사유 없음 |
 | 400 | `INVALID_SOCIAL_CODE`, `SOCIAL_LINK_EXPIRED` | 간편 로그인 코드·연결 키 문제 |
+| 400 | `INVALID_SOCIAL_STATE`, `SOCIAL_PROVIDER_NOT_CONFIGURED` 🆕 12/01 | AUTH-04 REAL: state 없음·틀림·재사용·만료 — "간편 로그인을 처음부터 다시 시도해 주세요." / 시작 뒤 그 제공자 키가 빠짐 (FP-291) |
 | 401 | `UNAUTHORIZED`, `LOGIN_FAILED` | 토큰 없음·만료·탈퇴 / 로그인 실패 |
 | 401 | `ACCOUNT_LOCKED` | 잠긴 계정의 기존 토큰 |
 | 401 | `STEP_UP_REQUIRED` | 재확인 토큰 없음·만료 |
@@ -205,6 +230,7 @@
 | 429 | `TOO_MANY_REQUESTS` 🆕 11/27 | 같은 IP 반복 시도 제한(AUTH-01·05 실패, AUTH-13·16, AUTH-07·14) — "… 요청이 너무 많습니다. N분 뒤에 다시 시도해 주세요." |
 | 429 | `CODE_SEND_DAILY_LIMIT` 🆕 11/27 | 같은 이메일·휴대폰 인증코드 하루 10회 초과(AUTH-07·14) |
 | 503 | `ALT_DATA_SOURCE_UNAVAILABLE` | 기관 응답 파일 폴더 없음 |
+| 502 | `SOCIAL_PROVIDER_FAILED` 🆕 12/01 | AUTH-04 REAL: Google 토큰·사용자 정보 요청 실패(Google 오류·시간 초과·잘못된 응답) — "간편 로그인에 실패했습니다. 다시 시도해 주세요." (FP-291). 501 `SOCIAL_MODE_NOT_SUPPORTED`는 더 쓰지 않는다 |
 
 ## 6. 2차로 넘긴 것
 

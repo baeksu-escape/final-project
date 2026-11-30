@@ -144,6 +144,15 @@
 - 테이블: user_social_account, app_user
 - 메모: OAuth 2.0 기반 외부 인증 제공자(Google·카카오·네이버)를 통해 인증하며, 인증 성공 후 서비스 자체 토큰을 발급한다. 최초 로그인 시 회원가입 및 계정 연동 처리 필요. (11/05 소셜 로그인 추가)
 - ⚠️ 시트에 우선순위가 비어 있다. UI에는 구현되어 있다. 사용 테이블은 DDL의 `USER_SOCIAL_ACCOUNT`에 맞춰 채웠다(11/12).
+- ⚠️ 구현 현황(FP-291, 실제 Google 연동): `avenue.auth.social.mode=REAL`이면 Google OAuth 2.0(OpenID Connect, 인가 코드 방식)으로 로그인한다. 기본은 `DEV`(개발용 가짜 제공자, 지금과 같음)다. 🆕 12/01
+  - **순서:** [Google] → 서버 시작 주소가 state(10분, 1회용, 시작한 제공자와 묶음)를 만들어 Google로 보낸다 → Google이 프론트 콜백으로 `code`·`state`를 돌려준다 → AUTH-04가 state를 확인한 뒤 code를 Google 토큰·사용자 정보로 바꾼다 → 기존 처리(연결 계정 로그인 / 처음이면 기존 계정 연결 또는 가입).
+  - **그대로인 규칙:** 관리자 계정 불가, 잠긴 계정은 잠금 종류별 안내(FP-297), 중복 연결 409, 탈퇴 회원은 다시 연결한다.
+  - **이메일:** Google이 확인한 이메일(`email_verified=true`)만 가입 화면에 미리 채운다.
+  - **실패:** state가 없음·틀림·재사용·만료면 "간편 로그인 요청이 만료되었습니다. 처음부터 다시 시도해 주세요."다. Google 오류·시간 초과는 "간편 로그인에 실패했습니다. 다시 시도해 주세요."다. 비밀값·code·토큰은 로그에 남기지 않는다.
+  - **필요한 설정:** 환경변수 `AVENUE_SOCIAL_GOOGLE_CLIENT_ID`·`AVENUE_SOCIAL_GOOGLE_CLIENT_SECRET`(`application.properties`의 `avenue.auth.social.google.*` 두 줄). 없으면 서버는 켜지고 [Google]만 "지금은 이 간편 로그인을 쓸 수 없습니다." 안내다.
+  - **Google 콘솔:** 리디렉션 URI `http://localhost:5173/oauth/callback`(STS)·`http://localhost:18888/oauth/callback`(Docker)을 등록한다.
+  - **테스트 사용자 제한:** Google 동의 화면이 "테스트" 상태이면 콘솔에 등록한 테스트 사용자 계정만 로그인된다.
+  - **아직 안 된 것:** 카카오·네이버는 REAL에서 아직 키·연동이 없어 같은 "쓸 수 없음" 안내다.
 
 ### N-02 회원가입 · 회원·인증 · P0
 기본 개인정보와 필수 동의, 이메일 인증을 거쳐 계정을 만든다. 직군은 로그인 후 고른다(N-05-1).
