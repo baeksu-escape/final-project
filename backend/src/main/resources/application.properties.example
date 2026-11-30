@@ -38,7 +38,7 @@ avenue.altdata.source-dir=
 # 더미 응답에 회원 자료가 없을 때: EMPTY(빈 결과) | BORROW(다른 더미 회원 자료를 빌려 씀)
 avenue.altdata.missing-member-mode=EMPTY
 
-# ---- FP-142 점수 계산 서버(FastAPI) — 비워 두면 http://localhost:8000 (1차·시연: 한 PC). Docker(http://fastapi:8000)는 2차 개발 후보 ----
+# ---- FP-142 점수 계산 서버(FastAPI) — 비워 두면 http://localhost:8000 (한 PC). docker compose로 켜면 compose가 http://fastapi:8000으로 덮어쓴다 ----
 avenue.prediction.base-url=
 
 # ---- FP-181 OpenAI (N-31-2 AI 요약 RPT-04, N-32-2 용어 도우미 자유 질문 HELP-03) — 강사 제공 키 ----
