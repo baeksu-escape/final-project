@@ -48,6 +48,7 @@ public interface UserAccountMapper {
             @Param("now") LocalDateTime now);
 
     // N-03-3 비밀번호 재설정: 새 해시, 실패 횟수 0(FP-258 마지막 실패 시각도 비움), 잠김이면 ACTIVE로 푼다.
+    // FP-297 10회 실패 잠금(AUTO_FAIL)만 푼다. 관리자가 잠근 행은 바꾸지 않고 0을 돌려준다.
     int updatePasswordAndUnlock(@Param("userId") long userId, @Param("passwordHash") String passwordHash, @Param("now") LocalDateTime now);
 
     // N-04-3 비밀번호 변경(로그인한 상태).

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { TextInput } from '../../../common/components/index.js'
 import { requestPasswordReset } from '../api/authFeatureApi.js'
-import { AUTH_ERROR_CODES, EMAIL_PURPOSES } from '../authConstants.js'
+import { ACCOUNT_LOCKED_BY_ADMIN_MESSAGE, AUTH_ERROR_CODES, EMAIL_PURPOSES, SAME_PASSWORD_MESSAGE } from '../authConstants.js'
 import { AUTH_PATHS } from '../authPaths.js'
 import AuthLinks from '../components/AuthLinks.jsx'
 import PasswordField from '../components/PasswordField.jsx'
@@ -67,6 +67,16 @@ export default function FindPasswordPage() {
         setPasswordErrors({})
         setVerifyNotice(`${error.message} 인증코드를 다시 받아 확인한 뒤 [다음]을 눌러 주세요.`)
         setStep('verify')
+        return
+      }
+      // FP-297 지금 비밀번호와 같으면(400 SAME_PASSWORD) 마이페이지 변경처럼 새 비밀번호 칸 아래에 알린다.
+      if (error?.data?.code === AUTH_ERROR_CODES.SAME_PASSWORD) {
+        setPasswordErrors({ password: SAME_PASSWORD_MESSAGE })
+        return
+      }
+      // FP-297 관리자가 잠근 회원은 재설정으로 풀 수 없어 관리자 문의 안내(423 ACCOUNT_LOCKED_BY_ADMIN). 인증코드 확인 단계는 같은 서버 문구를 EmailVerification이 보여 준다.
+      if (error?.data?.code === AUTH_ERROR_CODES.ACCOUNT_LOCKED_BY_ADMIN) {
+        setFormError(ACCOUNT_LOCKED_BY_ADMIN_MESSAGE)
         return
       }
       setFormError(error.message)

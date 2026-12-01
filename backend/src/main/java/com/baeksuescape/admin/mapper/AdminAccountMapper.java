@@ -26,6 +26,7 @@ public interface AdminAccountMapper {
     AdminRows.UserData selectUser(@Param("userId") long userId);
 
     // ADM-06 잠금 — LOCKED, 사유, 잠근 시각. 탈퇴 계정은 바꾸지 않는다. 바뀐 행 수.
+    // FP-297 관리자 계정(ROLE_ADMIN)도 바꾸지 않아 0을 돌려준다.
     int updateLocked(@Param("userId") long userId, @Param("reason") String reason, @Param("now") LocalDateTime now);
 
     // ADM-06 해제 — ACTIVE, 실패 횟수 0, 사유·잠근 시각 NULL. 탈퇴 계정은 바꾸지 않는다.
