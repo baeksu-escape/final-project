@@ -2,6 +2,7 @@ package com.baeksuescape.user.service;
 
 import java.security.SecureRandom;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -71,34 +72,75 @@ public class EmailVerificationService {
     // AUTH-07 인증코드 발송. 가입·이메일 변경 목적이면 이미 가입된 이메일을 막는다. 재설정 목적은 계정이 있는지 알려 주지 않고 항상 보낸다.
     // FP-258 같은 이메일의 발송은 sendGuard 잠금 안에서 한 트랜잭션으로 한다(동시 요청이 하루 상한을 넘지 않게, 잠금은 커밋 뒤에 푼다).
     // FP-299 N-28-1 보냈으면 잠금·트랜잭션이 끝난 뒤 INFO "인증코드 발송 (이메일·가입)"을 남긴다(이메일·코드는 넣지 않는다). 거절(400·409·429)은 남기지 않는다.
+    // FP-295 같은 이메일 재요청 대기(429 CODE_SEND_COOLDOWN)와 SMTP 전체 하루 상한(503 EMAIL_DAILY_LIMIT, WARN 한 줄)을 더했다.
     public AuthResponses.EmailSent send(AuthRequests.EmailSend request) {
         EmailPurpose purpose = purposeOf(request.purpose());
         String email = AccountRules.normalizeEmail(request.email());
         boolean validFormat = purpose.usesNewEmailRule() ? AccountRules.isValidEmail(email) : AccountRules.isBasicEmail(email);
         if (!validFormat) throw invalidEmail();
         String target = hmac.email(email);
-        AuthResponses.EmailSent sent = sendGuard.run(CHANNEL_EMAIL, target, () -> {
-            if (purpose.blocksUsedEmail() && userMapper.countByEmailHmac(target) > 0) throw AuthErrors.duplicateEmail();
-
-            LocalDateTime now = LocalDateTime.now(clock);
-            // FP-258 같은 이메일로 오늘(0시부터) 보낸 횟수가 상한이면 429. 가입 여부와 상관없이 보내는 목적(FIND_ID·RESET_PASSWORD)도 같이 센다.
-            if (codeMapper.countSentSince(CHANNEL_EMAIL, target, now.toLocalDate().atStartOfDay()) >= AuthErrors.DAILY_CODE_SEND_LIMIT) {
-                throw AuthErrors.codeSendDailyLimit("이메일");
+        AuthResponses.EmailSent sent;
+        try {
+            sent = sendGuard.run(CHANNEL_EMAIL, target, () -> sendInGuard(purpose, email, target));
+        } catch (ApiException e) {
+            // FP-295 전체 하루 상한에 걸린 요청은 운영자가 알 수 있게 WARN 한 줄(트랜잭션이 끝난 뒤, 주소 없이).
+            if (AuthErrors.EMAIL_DAILY_LIMIT.equals(e.getCode())) {
+                authLog.record(SystemLogService.Type.WARN, AuthService.LOG_SOURCE,
+                        dailyLimitLogMessage(properties, "인증코드 보내지 않음 (이메일·" + purposeLabel(purpose) + ")"), null);
             }
-            String code = newCode();
-            VerificationCode row = new VerificationCode();
-            row.setPurposeCode(purpose.dbCode());
-            row.setChannelCode(CHANNEL_EMAIL);
-            row.setTargetHmac(target);
-            row.setCodeHash(passwordEncoder.encode(code));
-            row.setExpiresAt(now.plusSeconds(CODE_TTL_SECONDS));
-            row.setCreatedAt(now);
-            codeMapper.insertCode(row);
-            sender.send(email, code, purpose.name());
-            return new AuthResponses.EmailSent(CODE_TTL_SECONDS);
-        });
+            throw e;
+        }
         authLog.record(SystemLogService.Type.INFO, AuthService.LOG_SOURCE, "인증코드 발송 (이메일·" + purposeLabel(purpose) + ")", null);
         return sent;
+    }
+
+    // 발송 잠금·트랜잭션 안의 검사와 저장·발송. 거절(409·429·503)은 모두 저장 전이라 인증 기록·하루 횟수가 남지 않는다.
+    private AuthResponses.EmailSent sendInGuard(EmailPurpose purpose, String email, String target) {
+        if (purpose.blocksUsedEmail() && userMapper.countByEmailHmac(target) > 0) throw AuthErrors.duplicateEmail();
+
+        LocalDateTime now = LocalDateTime.now(clock);
+        // FP-295 같은 이메일로 마지막 인증코드를 만든 지 대기 시간(기본 60초)이 안 됐으면 429. 목적이 달라도 같이 센다(관리자 번호 제외).
+        int wait = properties.getAuth().getEmail().getResendWaitSeconds();
+        if (wait > 0) {
+            LocalDateTime lastSentAt = codeMapper.selectLatestSentAt(CHANNEL_EMAIL, target);
+            if (lastSentAt != null) {
+                long remainingMillis = Duration.between(now, lastSentAt.plusSeconds(wait)).toMillis();
+                if (remainingMillis > 0) throw AuthErrors.codeSendCooldown(wait, Math.max(1, (remainingMillis + 999) / 1000));
+            }
+        }
+        // FP-258 같은 이메일로 오늘(0시부터) 보낸 횟수가 상한이면 429. 가입 여부와 상관없이 보내는 목적(FIND_ID·RESET_PASSWORD)도 같이 센다.
+        if (codeMapper.countSentSince(CHANNEL_EMAIL, target, now.toLocalDate().atStartOfDay()) >= AuthErrors.DAILY_CODE_SEND_LIMIT) {
+            throw AuthErrors.codeSendDailyLimit("이메일");
+        }
+        // FP-295 SMTP 모드에서 서비스 전체 오늘 발송이 상한이면 503(Gmail 계정 정지 방지).
+        if (dailyGlobalLimitReached(codeMapper, properties, clock)) throw AuthErrors.emailDailyLimit();
+        String code = newCode();
+        VerificationCode row = new VerificationCode();
+        row.setPurposeCode(purpose.dbCode());
+        row.setChannelCode(CHANNEL_EMAIL);
+        row.setTargetHmac(target);
+        row.setCodeHash(passwordEncoder.encode(code));
+        row.setExpiresAt(now.plusSeconds(CODE_TTL_SECONDS));
+        row.setCreatedAt(now);
+        codeMapper.insertCode(row);
+        // FP-295 메일에 유효 시간을 적는다. 발송이 실패하면(503 EMAIL_SEND_FAILED) 이 트랜잭션이 되돌아가 인증 기록·하루 횟수가 남지 않고, 발송 로그도 없다.
+        sender.send(email, code, purpose.name(), CODE_TTL_SECONDS);
+        return new AuthResponses.EmailSent(CODE_TTL_SECONDS);
+    }
+
+    // FP-295 N-02-3 서비스 전체 하루 인증 메일 상한 — SMTP 모드에서 오늘(한국 시간 0시부터) 이메일로 만든 인증 기록 수가 상한 이상이면 true.
+    // LOG·FIXED 모드는 메일을 보내지 않으므로 늘 false. 사용자 인증코드·관리자 인증번호·잠금 알림이 함께 쓴다.
+    // 수를 센 뒤 저장하기 전에 다른 요청이 들어오면 상한을 몇 통 넘을 수 있다(서버 메모리 잠금은 같은 이메일끼리만 줄을 세운다).
+    public static boolean dailyGlobalLimitReached(VerificationCodeMapper codeMapper, AvenueProperties properties, Clock clock) {
+        AvenueProperties.Email settings = properties.getAuth().getEmail();
+        if (settings.getMode() != AvenueProperties.EmailMode.SMTP) return false;
+        LocalDateTime startOfDay = LocalDateTime.now(clock).toLocalDate().atStartOfDay();
+        return codeMapper.countChannelSince(CHANNEL_EMAIL, startOfDay) >= settings.getDailyGlobalLimit();
+    }
+
+    // FP-295 상한에 걸려 보내지 않았을 때 시스템 로그 WARN 문구. what은 보내지 않은 메일과 가린 아이디(주소 원문 금지).
+    public static String dailyLimitLogMessage(AvenueProperties properties, String what) {
+        return "인증 메일 하루 발송 상한(" + properties.getAuth().getEmail().getDailyGlobalLimit() + "통) 도달 — " + what;
     }
 
     // FP-299 로그에 쓰는 인증 목적 이름.
