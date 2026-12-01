@@ -1,0 +1,89 @@
+/* N-30-2 쉬운 금융사전 툴팁(FP-157) — 라벨 뒤 작은 ? 표시와, 마우스를 올리거나 Tab으로 갔을 때 위쪽에 뜨는 풀이 말풍선. */
+.gloss-tip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  margin-left: var(--sp-1);
+  vertical-align: middle;
+}
+
+.gloss-tip__btn {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--acc) 12%, transparent);
+  color: var(--acc);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: help;
+}
+
+.gloss-tip__btn:hover,
+.gloss-tip__btn:focus-visible {
+  background: color-mix(in srgb, var(--acc) 20%, transparent);
+}
+
+/* 말풍선 — 열렸을 때만 document.body에 그려진다(GlossaryTip.jsx). 표가 든 카드(.card__body:has(> table))가 넘치는 내용을 잘라서,
+   카드 밖 화면 기준(fixed)으로 띄운다. 좌표(--tip-*)는 GlossaryTip.jsx가 ?에 맞춰 넣는다. */
+.gloss-tip__bubble {
+  position: fixed;
+  left: var(--tip-left, 0);
+  top: var(--tip-top, 0);
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  width: 280px;
+  padding: var(--sp-3);
+  border-radius: var(--r);
+  background: var(--fg);
+  box-shadow: var(--shadow);
+  color: var(--panel);
+  font-size: var(--fs-sm);
+  font-weight: 400;
+  letter-spacing: normal;
+  line-height: 1.6;
+  text-align: left;
+  white-space: normal;
+  /* 기본은 ? 위쪽. 위쪽 공간이 좁으면 data-placement="below"로 ? 아래쪽 */
+  transform: translateY(calc(-100% - 10px));
+}
+
+.gloss-tip__bubble[data-placement='below'] {
+  transform: translateY(10px);
+}
+
+/* 꼬리 — ?를 가리킨다 */
+.gloss-tip__bubble::after {
+  content: '';
+  position: absolute;
+  left: var(--tip-tail, 50%);
+  bottom: -5px;
+  width: 10px;
+  height: 10px;
+  background: var(--fg);
+  transform: translateX(-50%) rotate(45deg);
+}
+
+.gloss-tip__bubble[data-placement='below']::after {
+  top: -5px;
+  bottom: auto;
+}
+
+.gloss-tip__term {
+  font-size: var(--fs-xs);
+  opacity: 0.7;
+}
+
+.gloss-tip__easy {
+  font-weight: 700;
+}
+
+.gloss-tip__more {
+  opacity: 0.85;
+}

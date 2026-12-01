@@ -1,11 +1,13 @@
 import { Card, Chip } from '../../../common/components/index.js'
 import { ASSET_DEBT_RISK_THRESHOLDS } from '../utils/financeCalculations.js'
+import GlossaryTip from '../../ai/components/GlossaryTip.jsx'
 
 const LABELS = { safe: '안전', caution: '주의', danger: '위험', unavailable: '계산 불가' }
+// term: 게이지 제목 옆 ? 툴팁에 보여 줄 사전 용어(N-30-2 FP-157)
 const METRICS = [
-  { key: 'dsr', label: '상환 부담률 (DSR)', max: 80, description: '연소득 중 1년간 빚을 갚는 데 쓰는 금액의 비율입니다.' },
-  { key: 'debtToAsset', label: '자산 대비 부채', max: 120, description: '가진 자산에 비해 부채가 얼마나 되는지 봅니다.' },
-  { key: 'debtToNetAsset', label: '순자산 대비 부채', max: 200, description: '자산에서 부채를 뺀 순자산과 부채를 비교합니다.' },
+  { key: 'dsr', label: '상환 부담률 (DSR)', term: '상환 부담률', max: 80, description: '연소득 중 1년간 빚을 갚는 데 쓰는 금액의 비율입니다.' },
+  { key: 'debtToAsset', label: '자산 대비 부채', term: '자산 대비 부채 비율', max: 120, description: '가진 자산에 비해 부채가 얼마나 되는지 봅니다.' },
+  { key: 'debtToNetAsset', label: '순자산 대비 부채', term: '순자산 대비 부채 비율', max: 200, description: '자산에서 부채를 뺀 순자산과 부채를 비교합니다.' },
 ]
 const REASONS = {
   income_zero: '연소득이 0원이어서 비율을 계산할 수 없습니다.',
@@ -79,7 +81,7 @@ export default function AssetDebtRatios({ result, statusKey }) {
       const exceedsMax = available && value > metric.max
       const risk = available ? ratio.risk : 'unavailable'
       return <Card key={metric.key} className={`ad-gauge ad-risk--${risk}`}>
-        <div className="ad-gauge__head"><h3>{metric.label}</h3><Chip>{waiting?.chip ?? LABELS[risk] ?? '계산 불가'}</Chip></div>
+        <div className="ad-gauge__head"><h3>{metric.label}<GlossaryTip term={metric.term} /></h3><Chip>{waiting?.chip ?? LABELS[risk] ?? '계산 불가'}</Chip></div>
         <MetricGauge metric={metric} value={available ? value : null} risk={risk} exceedsMax={exceedsMax} />
         {available
           ? <p className="ad-hint ad-gauge__criteria num">주의 {ASSET_DEBT_RISK_THRESHOLDS[metric.key].caution}% · 위험 {ASSET_DEBT_RISK_THRESHOLDS[metric.key].danger}%{exceedsMax && <strong className="ad-gauge__over"> · 범위({metric.max}%) 초과</strong>}</p>

@@ -63,7 +63,7 @@
 .iv-details__grid > div { min-width: 0; padding: var(--sp-3); border-radius: var(--r-sm); background: var(--panel2); }
 .iv-details__grid dt { margin-bottom: 6px; color: var(--mut); font-size: var(--fs-sm); }
 .iv-details__grid dd { margin: 0; font-weight: 700; }
-.iv-details__grid span { display: block; margin-top: 5px; color: var(--mut2); font-size: var(--fs-xs); }
+.iv-details__grid > div > span { display: block; margin-top: 5px; color: var(--mut2); font-size: var(--fs-xs); }
 
 /* 소득 안정성 배너 — 왼쪽 상태 아이콘·문구, 오른쪽 연한 민트 상자 */
 .iv-stability { display: flex; align-items: center; gap: var(--sp-5); padding: var(--sp-5) var(--sp-6); border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); }
