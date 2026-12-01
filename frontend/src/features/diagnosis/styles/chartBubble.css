@@ -1,0 +1,22 @@
+/* 진단 그래프 공통 — 그래프 상자, 달 고르기 영역, 금액 말풍선(ChartBubble.jsx), 처음 그릴 때 애니메이션. 색은 토큰만 쓴다. */
+/* 막대가 바닥에서 차례로 올라온다 — 신용 리포트 SHAP 막대와 같은 곡선·길이(0.9s). --i는 막대 순번(JSX), 한 칸에 30ms씩 늦게.
+   움직임 줄이기 설정이면 forms.css 공통 규칙이 애니메이션을 끈다 */
+.diag-bars > path, .diag-bars > rect { transform-box: fill-box; transform-origin: center bottom; animation: diag-bar-rise .9s cubic-bezier(0.2, 0.8, 0.2, 1) both; animation-delay: calc(var(--i, 0) * 30ms); }
+@keyframes diag-bar-rise { from { transform: scaleY(0); } }
+/* 선 보기 — 왼쪽부터 선이 그려지고 점이 뒤따라 나타난다(pathLength=1 기준) */
+.diag-line-draw { stroke-dasharray: 1; animation: diag-line-draw 1.2s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@keyframes diag-line-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+.diag-dot-in { animation: diag-dot-in .4s ease-out both; animation-delay: calc(.3s + var(--i, 0) * 60ms); }
+@keyframes diag-dot-in { from { opacity: 0; } }
+/* 그래프 + 말풍선 상자 — 말풍선 %가 그래프 크기 기준이 되게 그래프와 같은 최소 폭 */
+.diag-chart-box { position: relative; min-width: 720px; }
+/* 달마다 칸 전체를 덮는 투명 영역 — 키보드 포커스일 때만 점선 테두리 */
+.diag-chart-hit { fill: transparent; cursor: pointer; outline: none; }
+.diag-chart-hit:focus-visible { stroke: var(--pri); stroke-width: 1.5; stroke-dasharray: 3 3; }
+/* 말풍선 — --x·--y가 꼬리 끝. 본체는 가운데 정렬 후 막대 영역(--min~--max) 안쪽 56px로 묶는다(가장 긴 금액 폭의 절반 + 여백 약 6px) */
+.diag-bubble { position: absolute; inset: 0; pointer-events: none; }
+.diag-bubble__body { position: absolute; left: clamp(calc(var(--min) + 56px), var(--x), calc(var(--max) - 56px)); top: var(--y); transform: translate(-50%, calc(-100% - 6px));
+  padding: 4px 12px; border-radius: 6px; background: var(--pri); color: var(--pri-fg); font-size: 12.5px; font-weight: 700; line-height: 18px;
+  white-space: nowrap; font-variant-numeric: tabular-nums; }
+.diag-bubble__tail { position: absolute; left: var(--x); top: var(--y); transform: translate(-50%, -100%);
+  border: 6px solid transparent; border-bottom: 0; border-top-color: var(--pri); }
