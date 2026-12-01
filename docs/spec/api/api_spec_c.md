@@ -404,8 +404,8 @@
 | 월 소득 | `USER_INCOME_MONTH` 최근 12개월 평균(급여소득자는 월급 그대로). DIAG-08-1과 같은 함수 | 소득이 하나도 없으면 404 |
 | 월 지출 | `USER_EXPENSE_ITEM` 기준월 합계 | 0 |
 | 월 상환액 | `USER_LOAN` 기준월 월 원리금 합계 | 0 |
-| 기준 응답의 월 상환액 | `loanItems[].monthlyPaymentAmount` 합계와 같다. 재계산 응답의 현재 월 상환액도 같은 목록의 합계다 | 대출이 없으면 0 |
-| 변동금리 대출 | `loanItems` 중 `rateTypeCode = 'VARIABLE'`인 항목의 잔액·연 금리·월 원리금만 계산에 사용한다(고정·`UNKNOWN` 제외). 기준값 응답에는 잔액 합계를 준다 | 잔액 0(행 없음) |
+| 기준 응답의 월 상환액 | 기준월 대출의 월 원리금 합계(`USER_LOAN`)와 같다. 재계산 응답의 현재 월 상환액도 같은 합계다 | 대출이 없으면 0 |
+| 변동금리 대출 | 기준월 대출 중 `RATE_TYPE_CODE = 'VARIABLE'`인 항목의 잔액·연 금리·월 원리금만 계산에 사용한다(고정·`UNKNOWN` 제외). 기준값 응답에는 잔액 합계를 준다 | 잔액 0(행 없음) |
 | 총자산 | `USER_ASSET_SNAPSHOT.TOTAL_ASSET_AMT` 기준월 | `null`(미입력, 0으로 바꾸지 않음) |
 | 현재 정책금리 | `FACT_POLICY_RATE`의 '한국은행 기준금리' 중 기준일이 가장 늦은 행(FP-153 적재 SQL) | `null` |
 
@@ -420,20 +420,14 @@
   | `totalAssetAmount` | 정수(원) 또는 `null` | 총자산. 미입력이면 `null`(버틸 개월 수를 구하지 않음) |
   | `policyRate` | 객체 또는 `null` | `{ baseDate: "2026-10-31", ratePct: 3.000 }` 출발 금리(연 %) |
   | `assumptions` | 문자열 배열 | 화면에 그대로 보여 줄 계산 가정 4개 |
-  | `loanItems` | 배열 | 기준월 `LOAN_ID` 순 대출 항목: `loanId`, `loanTypeName`, `annualRatePct`(연 %, 예: 8.9), `rateTypeCode`(`FIXED`·`VARIABLE`·`UNKNOWN`), `monthlyPaymentAmount`(원), `balanceAmount`(잔액 원). 대출이 없으면 빈 배열 |
 
-  `monthlyPaymentAmount`는 `loanItems[].monthlyPaymentAmount`의 합이다.
-  변동금리 대출은 `loanItems` 중 `rateTypeCode = 'VARIABLE'`인 항목만 계산에 사용한다.
+  `monthlyPaymentAmount`는 기준월 대출의 월 원리금 합계다. 변동금리 대출만 금리 변화 계산에 쓴다. 대출 목록은 응답에 싣지 않는다(11/30 FP-314에서 제거, 화면 미사용).
 
   ```json
   { "monthlyIncomeAmount": 2099498, "monthlyExpenseAmount": 1315514, "monthlyPaymentAmount": 350000,
     "variableLoanBalanceAmount": 12000000, "totalAssetAmount": 30000000,
     "policyRate": { "baseDate": "2026-10-31", "ratePct": 3.000 },
-    "assumptions": ["금리 변화는 변동금리 대출에만 반영하고, …"],
-    "loanItems": [
-      { "loanId": 101, "loanTypeName": "신용대출", "annualRatePct": 5, "rateTypeCode": "VARIABLE", "monthlyPaymentAmount": 200000, "balanceAmount": 12000000 },
-      { "loanId": 102, "loanTypeName": "주택담보대출", "annualRatePct": 4.2, "rateTypeCode": "FIXED", "monthlyPaymentAmount": 150000, "balanceAmount": 18000000 }
-    ] }
+    "assumptions": ["금리 변화는 변동금리 대출에만 반영하고, …"] }
   ```
 
 - 오류: `404 NOT_FOUND` "저장된 소득 데이터가 없습니다."(현금흐름 전망과 같음)
@@ -465,14 +459,11 @@
   | `survivableMonths` | 정수 또는 `null` | 버틸 수 있는 개월 수(위 규칙) |
   | `verdict` | 문자열 | `SHORTFALL`(조건 반영 후 적자), `IMPROVED`(지금보다 여유 자금 증가), `STILL_POSITIVE`(그 밖, 흑자 유지) |
   | `assumptions` | 문자열 배열 | 기준값 응답과 같은 계산 가정 |
-  | `loanItems` | 배열 | 현재 기준월 대출 항목. `scenario-base`와 같은 형식이며 `current.monthlyPaymentAmount`는 이 목록의 월 원리금 합계 |
 
   ```json
   { "current": { "monthlyIncomeAmount": 2099498, "monthlyExpenseAmount": 1315514, "monthlyPaymentAmount": 350000, "monthlySurplusAmount": 433984, "dsrPct": 16.67 },
     "changed": { "monthlyIncomeAmount": 1259699, "monthlyExpenseAmount": 1315514, "monthlyPaymentAmount": 370000, "monthlySurplusAmount": -425815, "dsrPct": 29.37 },
     "monthlyInterestChangeAmount": 20000, "surplusDiffAmount": -859799, "survivableMonths": 10, "verdict": "SHORTFALL",
-    "loanItems": [ { "loanId": 101, "loanTypeName": "신용대출", "annualRatePct": 5, "rateTypeCode": "VARIABLE", "monthlyPaymentAmount": 200000, "balanceAmount": 12000000 },
-                   { "loanId": 102, "loanTypeName": "주택담보대출", "annualRatePct": 4.2, "rateTypeCode": "FIXED", "monthlyPaymentAmount": 150000, "balanceAmount": 18000000 } ],
     "assumptions": ["금리 변화는 변동금리 대출 잔액에만 반영하고, …"] }
   ```
   (예: 변동금리 대출 1,200만 원·연 5%·월 원리금 20만 원(전체 상환액 35만 원 중), 총자산 3,000만 원, `{ "ratePctPoint": 2, "incomePct": -40 }`. 같은 기준값에 `-5`%p면 금리가 0%까지만 내려가 월 이자 −50,000원, 상환액은 고정 15만 원이 남아 30만 원)

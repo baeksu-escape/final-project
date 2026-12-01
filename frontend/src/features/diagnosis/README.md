@@ -17,7 +17,7 @@ UI 원본은 `5unyCwrGcxS3WrWFUk9qid`의 `1794641606-4f83` 버전으로 앞선 F
 - 자산·부채 기준값은 DIAG-03-1, 평균은 `peer-benchmark`(`/api/members/me/peer-benchmark`)의 직군 평균(`sameWorkerType`)과 연령대 평균(`sameAgeBand`)을 병렬 조회한다. 한 카드에서 항목마다 세 줄(나·같은 직군 평균·같은 연령대 평균)로 비교한다. mock 모드에서는 각 API의 mock 응답을 사용한다.
 - 대출 행은 `loanId`, `loanTypeName`, `balanceAmount`, `annualRatePct`, `rateTypeCode`, `remainingMonths`, `monthlyPaymentAmount`. 표는 원본 UI 열(종류·잔액·금리·방식·남은 기간·월 상환)만 사용한다.
 - `getCashFlowData(userId)`: DIAG-08-1 응답에서 정확히 12개 연속 월의 `months[{baseMonth,incomeAmount}]`와 기준값 `baseFixedExpenseAmount`·`baseOtherExpenseAmount`·`baseMonthlyLoanPayment`를 읽어 화면 이름 `fixedExpenseAmount`·`otherExpenseAmount`·`monthlyPaymentAmount`로 옮긴다. `baseOtherExpenseItems`·`baseLoanItems`는 화면 이름 `otherExpenseItems`·`loanPaymentItems`로 옮기며, 배열이 아니거나 항목의 금액 형식이 잘못되면 빈 목록으로 둔다. 저장값이 없으면 null을 유지하고 예측은 불가로 표시한다. 현재 점수는 쓰지 않는다(11/25 팀 결정으로 현금흐름 화면에서 예상 점수 제거). 🆕 11/26
-- `forecastCashFlow({userId,baseline,conditions})`: 조건은 `incomeVariationPct`, `fixedExpenseAmount`, `months`(납부 상태 `paymentStatus`는 보내지 않는다). 결과는 `forecastMonths`, `monthlyExpenseAmount`, `cumulativeSurplusAmount`, `tightestMonth`, `source`. DIAG-09 예상 점수(`getExpectedScore`)는 11/25 팀 결정으로 화면에서 부르지 않으며 `scorePath`·`currentScore`·`endScore`도 결과에 없다. 🆕 11/26
+- `forecastCashFlow({userId,baseline,conditions})`: 조건은 `incomeVariationPct`, `fixedExpenseAmount`, `months`(납부 상태 `paymentStatus`는 보내지 않는다). 결과는 `forecastMonths`, `monthlyExpenseAmount`, `cumulativeSurplusAmount`, `tightestMonth`, `source`.
 - 금액은 정수 원 단위, 비율은 %, 점수는 0~1000이다. 미입력은 NULL을 유지한다. UI와 mock 요청 입구에서 형식·범위 검사를 하며 실제 서버 검증을 의미하지 않는다.
 - `VITE_USE_MOCK=false`에서는 서버 API를 호출하며 mock으로 자동 대체하지 않는다.
 

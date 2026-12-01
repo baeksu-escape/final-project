@@ -62,19 +62,6 @@ export const SAMPLE_CASH_FLOW_BASE = Object.freeze({
   monthlyLoanPayment: 0,
 })
 
-// N-21-8 DIAG-09 예상 점수 mock의 현재 점수(11/25 팀 결정으로 현금흐름 화면은 쓰지 않으며 API·mock만 남겨 둠. 점수가 나온 최근 평가 예시, 시뮬레이터 mock과 같은 588점).
-// 등급 경계는 CUT-0.4(645·712). 예상 점수는 mock 규칙으로만 계산하며 진짜 모델 점수가 아니다.
-export const SAMPLE_EXPECTED_SCORE_BASE = Object.freeze({
-  baseRequestId: '00000000-0000-4000-8000-000000000588',
-  modelVersion: 'DEV-DUMMY',
-  score: 588,
-  gradeCutoffs: Object.freeze({ standard: 645, good: 712 }),
-  incomePointPerPercent: 1, // 평균 소득이 1% 늘 때 +1점
-  expensePointPerPercent: 0.5, // 월 지출이 1% 늘 때 −0.5점
-  storedDelinquencyCount: 0, // 저장된 최근 1년 30일 이상 연체 건수 예시(밀림이면 +1)
-  delayedPointPenalty: 15, // mock 전용: 밀림이면 −15점(실제 감점은 모델이 정한다)
-})
-
 // FP-239 N-16 DIAG-03-1 자산·부채 저장값 mock. 연소득은 위 현금흐름 예시(시드 회원 2번)의 월 평균 × 12에 가깝게 둔 예시값이고,
 // 총자산·대출은 아래 시나리오 기준값 예시와 같다(변동금리 1,200만 원 월 20만 원 + 고정금리 월 15만 원 = 월 35만 원). 실제 저장 데이터 아님.
 export const SAMPLE_MEMBER_FINANCIAL_HEALTH = Object.freeze({
@@ -100,10 +87,7 @@ export const SAMPLE_SCENARIO_BASE = Object.freeze({
   totalAssetAmount: 30000000,
   policyRate: Object.freeze({ baseDate: '2026-10-31', ratePct: 3 }),
   survivableAssetRatioPct: 15,
-  // mock 계산용 variableLoans에는 변동금리 대출만 담고, 응답 loanItems에는 모든 대출을 담는다.
   // N-17-1 대출 상세와 계산용 변동금리 목록은 자산·부채 mock의 동일 대출 자료에서 만든다.
-  loanItems: Object.freeze(SAMPLE_MEMBER_FINANCIAL_HEALTH.loans.map(({ loanId, loanTypeName, balanceAmount, annualRatePct, rateTypeCode, monthlyPaymentAmount }) =>
-    Object.freeze({ loanId, loanTypeName, balanceAmount, annualRatePct, rateTypeCode, monthlyPaymentAmount }))),
   variableLoans: Object.freeze(SAMPLE_MEMBER_FINANCIAL_HEALTH.loans.filter((loan) => loan.rateTypeCode === 'VARIABLE').map(({ balanceAmount, annualRatePct, monthlyPaymentAmount }) =>
     Object.freeze({ balanceAmount, annualRatePct, monthlyPaymentAmount }))),
   assumptions: Object.freeze([
