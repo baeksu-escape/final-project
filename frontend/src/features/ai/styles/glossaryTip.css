@@ -37,9 +37,10 @@
   z-index: 50;
   display: flex;
   flex-direction: column;
-  gap: var(--sp-1);
-  width: 280px;
-  padding: var(--sp-3);
+  /* 12/01 읽기 쉽게 — 폭 320px(GlossaryTip.jsx BUBBLE_WIDTH와 같게), 안쪽 여백 넓게, 항목명·요약·풀이 사이를 띄운다 */
+  gap: var(--sp-2);
+  width: 320px;
+  padding: var(--sp-4);
   border-radius: var(--r);
   background: var(--fg);
   box-shadow: var(--shadow);
@@ -75,15 +76,26 @@
   bottom: auto;
 }
 
+/* 위계: 항목명(작게·흐리게) → 핵심 요약 한 줄(크게·굵게) → 풀이 문단(가는 선 아래, 보통 굵기·줄간격 넉넉히) */
 .gloss-tip__term {
   font-size: var(--fs-xs);
-  opacity: 0.7;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  opacity: 0.65;
 }
 
 .gloss-tip__easy {
+  font-size: var(--fs-md);
   font-weight: 700;
+  line-height: 1.5;
 }
 
 .gloss-tip__more {
+  margin-top: var(--sp-1);
+  padding-top: var(--sp-2);
+  border-top: 1px solid color-mix(in srgb, var(--panel) 18%, transparent);
+  font-size: var(--fs-sm);
+  line-height: 1.7;
   opacity: 0.85;
+  word-break: keep-all;
 }

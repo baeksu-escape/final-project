@@ -46,6 +46,8 @@ $b = New-Object byte[] 48; [Security.Cryptography.RandomNumberGenerator]::Create
 - `avenue.altdata.source-dir`가 비었거나 경로가 틀리면 서버는 켜지지만 로그에 "대안 데이터 원천 폴더가 없어 불러오기를 쓸 수 없습니다" 경고가 뜨고, 데이터 입력의 [불러오기]가 503으로 실패한다. 경로의 폴더 이름 철자부터 확인한다.
 
 ## Docker로 켜기 (2차 개발, FP-286) 🆕 11/30
+🆕 12/01 구성·문제 해결·시연 전 확인까지 자세한 안내는 [DOCKER.md](DOCKER.md).
+
 화면·backend·FastAPI를 `docker compose` 한 번으로 켠다(11/30 팀 합의). 위의 STS·가상환경·Vite 방법도 그대로 쓸 수 있다. **Oracle DB는 컨테이너로 만들지 않는다** — backend가 각자 `application.properties`에 적힌 DB에 붙는다.
 
 **처음 한 번**

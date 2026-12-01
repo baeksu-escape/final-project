@@ -186,6 +186,10 @@ p {
 .mega__bar:has([aria-current='page']) .mega__link:not([aria-current='page']):not(:hover):not(:focus-visible):not([aria-expanded='true']) {
   opacity: 0.4;
 }
+/* 다크에서는 0.4면 어두운 바탕에 묻혀 안 보인다 — 조금 덜 흐리게(12/01) */
+:root[data-theme='dark'] .mega__bar:has([aria-current='page']) .mega__link:not([aria-current='page']):not(:hover):not(:focus-visible):not([aria-expanded='true']) {
+  opacity: 0.65;
+}
 
 .mega__panel {
   position: fixed;
