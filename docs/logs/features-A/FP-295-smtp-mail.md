@@ -34,11 +34,32 @@
 | `docs/spec/api/api_definition.md`, `backend/README.md` | 503 `EMAIL_SEND_FAILED`, 잠금 알림, Gmail 설정 순서. 🆕 README에 표시 이름 설정 안내 |
 | `docs/spec/api/api_spec_a.md` | 최근 변경 한 줄, AUTH-01·07 행 표시, 5장 오류 목록에 503 `EMAIL_SEND_FAILED` (정의서와 같은 표기) |
 
+🆕 12/01 보안 보강(재요청 대기 60초·SMTP 하루 전체 상한 300통)에서 더 바꾼 파일:
+
+| 파일 | 변경 내용 (1줄) |
+|------|-----------------|
+| `backend/.../global/config/AvenueProperties.java` | `resend-wait-seconds`(기본 60, 0이면 없음)·`daily-global-limit`(기본 300) 추가, 틀린 값이면 시작 때 멈춤 |
+| `backend/.../user/mapper/VerificationCodeMapper.java`·`resources/mapper/user/VerificationCodeMapper.xml` | 조회 2개 추가: `selectLatestSentAt`(관리자 번호 제외 마지막 발송 시각), `countChannelSince`(오늘 그 채널 전체 수) |
+| `backend/.../user/service/AuthErrors.java` | 429 `CODE_SEND_COOLDOWN`(문구 끝 "N초 뒤"), 503 `EMAIL_DAILY_LIMIT` |
+| `backend/.../user/service/EmailVerificationService.java` | 재요청 대기·전체 상한 검사(저장 전), 상한 WARN(트랜잭션 뒤), 공용 판정 `dailyGlobalLimitReached` |
+| `backend/.../admin/service/AdminAuthService.java` | 관리자 인증번호·재확인 번호도 전체 상한(503·WARN). 1분 재전송 규칙은 그대로 |
+| `backend/.../user/service/AccountLockNotifier.java` | 상한이면 잠금 알림을 보내지 않고 WARN. 상한을 보는 생성자 추가(기존 3인자 생성자 유지) |
+| `backend/src/main/resources/application.properties.example`·`backend/README.md` | 새 설정 두 줄(선택, 기본값 있음)과 설명. 표시 이름 "주소만" 값의 `\u0020`이 지난 커밋에서 공백으로 바뀌어 있던 것을 되돌림 |
+| 시험 `EmailVerificationServiceTest`·`AdminAuthServiceTest`·`AccountLockNotifierTest`·`AvenuePropertiesTest`, 새 `VerificationCodeSendSqlTest`, `CodeSendDailyLimitConcurrencyIT`(대기 0으로 한 줄) | 아래 「확인」 |
+| `frontend/src/features/auth/useResendCooldown.js`(새)·`components/EmailVerification.jsx`·`components/SplitEmailField.jsx` | [인증코드 받기]를 보낸 뒤·429 뒤 남은 초 동안 막고 "(N초)" 표시 |
+| `frontend/src/features/auth/authConstants.js`·`mocks/authMockHandlers.js` | 새 code·문구·대기 60초 상수, mock도 같은 이메일 60초 대기(429) |
+| `docs/spec/api/api_definition.md`·`api_spec_a.md` | 429 `CODE_SEND_COOLDOWN`·503 `EMAIL_DAILY_LIMIT` 행, AUTH-01·07 표시, 공통 규칙 설명(두 문서 같은 표기) |
+
 ## DB·API 변경
 - DB: 없음
 - API:
   - 새 오류 503 `EMAIL_SEND_FAILED` — AUTH-07, AUTH-01 관리자 인증번호(다시 보내기 포함), 관리자 재확인 번호
   - AUTH-01·05가 10회째 잠기면 알림 메일을 보낸다(응답은 그대로 423)
+  - 🆕 12/01 보안 보강:
+    - 새 오류 429 `CODE_SEND_COOLDOWN` — AUTH-07, 같은 이메일 60초 안 재요청(목적 무관). 문구 끝 "N초 뒤"가 남은 초다.
+    - 새 오류 503 `EMAIL_DAILY_LIMIT` — SMTP 모드에서 오늘 전체 인증 메일이 상한 이상. AUTH-07, AUTH-01 관리자 인증번호, 관리자 재확인 번호에서 난다.
+    - 응답 필드는 바꾸지 않았다. 공통 오류 응답 `{ code, message, fieldErrors }` 그대로다.
+    - 조회 쿼리 2개를 추가했다. DB 구조는 바꾸지 않았다.
 - 공통 설정: `application.properties.example`에 메일 줄을 추가했다. `LOG`·`FIXED`에서는 메일 서버 설정이 없어 쓰이지 않는다.
 - 영향을 받는 사람: SMTP를 켜는 PC만 각자 `application.properties`에 줄을 더한다(보고·README).
 
@@ -100,9 +121,40 @@
   - 전체 컨텍스트 시험(`SecurityConfigTest` 14건·`UserApiContractTest` 16건)은 내 PC의 `application.properties`를 읽는다.
     - SMTP 모드로 둔 PC에서 Maven 창에 `SPRING_MAIL_HOST`가 없으면, 기존 시작 검사("spring.mail.host 필요")로 멈춘다.
     - `"-Davenue.auth.email.mode=LOG"`로 기본 모드를 주고 돌리면 모두 통과했다(LOG 기본 동작 그대로).
-  - properties 파일은 `=` 뒤 공백을 버린다(Spring Boot 3.2.5 로더로 직접 읽어 확인). 그래서 "주소만"은 `from-name= `으로 쓴다.
+  - properties 파일은 `=` 뒤 공백을 버린다(Spring Boot 3.2.5 로더로 직접 읽어 확인). 그래서 "주소만"은 `from-name=\u0020`으로 쓴다.
 - 🆕 12/01 표시 이름 실제 확인: 서버 재시작 뒤 아이디 찾기(이메일) 인증코드를 다시 보내 받은편지함에서 보낸 사람이 "Avenue <보내는 계정>"으로 보이는 것을 확인했다. 받은 코드로 인증도 통과했다.
+- 🆕 12/01 보안 보강(재요청 대기·하루 전체 상한) 시험 — 바꾼 클래스만 돌렸다(전체 `./mvnw test` 안 함). 모두 통과했다.
+
+  | 시험 | 건수 | 본 것 |
+  |---|---|---|
+  | `EmailVerificationServiceTest` | 26 (새 4) | 아래 |
+  | `AdminAuthServiceTest` | 14 (새 1) | SMTP·상한이면 로그인 번호·재확인 번호 503, WARN 2줄, 저장·발송 없음. 299면 보냄. 기존 1분 규칙 시험 그대로 통과 |
+  | `AccountLockNotifierTest` | 6 (새 2) | SMTP·상한이면 알림 안 보내고 WARN(주소 없음), 299면 보냄. LOG면 세지 않고 보냄 |
+  | `AvenuePropertiesTest` | 7 (새 1) | 기본값 60·300, 대기 0 허용, 음수 대기·상한 0이면 시작 오류(값 없는 문구) |
+  | `VerificationCodeSendSqlTest` (새, H2 Oracle 모드) | 2 | 매퍼 XML 두 SELECT를 그대로 실행. 마지막 시각은 관리자 번호·다른 대상 제외, 오늘 수는 EMAIL만(관리자 번호 포함, 휴대폰·어제 제외) |
+  | `AuthServiceTest` | 63 | 잠금 알림 생성자 영향 없음 |
+  | `SecurityConfigTest`·`UserApiContractTest` (`"-Davenue.auth.email.mode=LOG"`) | 14·16 | 전체 컨텍스트에서 새 생성자·설정 연결 |
+
+  - **`EmailVerificationServiceTest` 새 시험:**
+    - 대기 안·밖:
+      - 30초 전에 보냈으면 네 목적 모두 429 "… 30초 뒤 다시 시도해 주세요."다. 하루 횟수 조회·저장·발송·로그가 없다.
+      - 0.5초 전이면 429(남은 초 올림), 정확히 60초 지났으면 보낸다.
+    - 설정:
+      - 대기 10초면 30초 전 발송이 통과한다.
+      - 90초면 "90초에 한 번 … 60초 뒤"다.
+      - 0이면 마지막 시각을 조회하지 않는다.
+    - SMTP 상한:
+      - 300이면 503이고 WARN "인증 메일 하루 발송 상한(300통) 도달 — 인증코드 보내지 않음 (이메일·아이디 찾기)"가 남는다(주소 없음). 저장·발송은 없다.
+      - 299면 보낸다. 상한을 5로 바꾸면 5에서 막힌다.
+    - LOG·FIXED: 1000통이어도 보내고, 전체 수를 조회하지 않는다.
+  - **프론트:** `npm run lint` 오류 0, `npm run build` 성공.
+  - **헤드리스 mock:**
+    - 비밀번호 찾기에서 보내면 버튼이 "인증코드 다시 받기 (59초)"로 막히고, 3초 뒤 "(56초)"가 된다.
+    - 아이디 찾기(이메일)에서 같은 이메일로 [받기]를 누르면 429 문구 "… 55초 뒤 다시 시도해 주세요."가 나온다. 버튼은 "(55초)"로 막힌다.
+    - 다른 이메일로 바꾸면 바로 누를 수 있다.
+  - **실행하지 않음:** `CodeSendDailyLimitConcurrencyIT`(DB IT). 대기를 0으로 두는 한 줄만 고쳤다(오늘 만든 9건이 방금 시각이라 대기에 먼저 걸리기 때문).
 - 확인 못 함:
+  - 🆕 재요청 대기·하루 상한을 실제 서버·DB(Oracle)·Gmail로 확인하지 않았다(단위·H2·mock 화면으로 확인). 대기 60초가 끝난 뒤 버튼이 다시 열리는 것도 화면에서 끝까지 기다려 보지는 않았다(코드상 남은 초가 0이면 열림).
   - 실제 메일로 보내 본 것은 아이디 찾기뿐이다. 가입·비밀번호 찾기·이메일 변경·관리자 인증번호는 같은 발송 기능이고 제목만 다르다(단위 테스트로 확인).
   - 실제 메일 서버 오류 때의 503(단위 테스트·mock 화면으로만 확인)
   - DB IT(이번 변경은 DB 문장을 바꾸지 않음)
@@ -121,12 +173,26 @@
   - 🆕 `avenue.auth.email.from-name`은 선택이다. 비워 두면 보낸 사람이 "Avenue"로 보인다.
   - SMTP PC에서 Maven으로 전체 컨텍스트 시험을 돌릴 때 메일 환경변수가 없는 창이면 `"-Davenue.auth.email.mode=LOG"`를 붙인다.
   - 자세한 순서는 `backend/README.md` 「Gmail로 실제 메일 보내기(SMTP)」에 있다.
+- 🆕 12/01 보안 보강:
+  - **모든 팀원:** 바꿀 설정도 DB 변경도 없다. 새 설정 두 줄(`avenue.auth.email.resend-wait-seconds=60`, `avenue.auth.email.daily-global-limit=300`)은 선택이고 기본값이 있다.
+  - 달라지는 것은 같은 이메일로 인증코드를 60초 안에 다시 받을 수 없다는 것 하나다(LOG 모드 포함). 시험 중 자주 다시 받아야 하면 각자 `application.properties`에 `avenue.auth.email.resend-wait-seconds=0`을 넣는다.
 
 ## 다음 사람이 알아야 할 것
 - **남은 한계:**
   - 메일은 요청 처리 중에(인증코드는 발송 트랜잭션·잠금 안에서) 보낸다. 메일 서버가 느리면 응답이 최대 몇 초(시간 제한 5초씩) 늦어진다. 오래 걸리면 비동기 발송을 검토한다.
   - 접속지(IP)별 1시간 요청 상한(`ClientRateLimiter` CODE_SEND)은 요청 수라 실패한 요청도 센다(남용 방지). 이메일별 하루 10회 상한은 인증 기록 수라 실패는 세지 않는다.
   - 🆕 보낸 사람 표시 이름("Avenue")은 메일함에 먼저 보이는 이름만 바꾼다. 주소는 숨기지 못한다. 받는 사람이 보낸 사람을 누르면 실제 보내는 주소가 보인다. 개인 주소를 숨기려면 전용 계정으로 `SPRING_MAIL_USERNAME`·`SPRING_MAIL_PASSWORD`를 바꾼다.
+  - 🆕 **하루 전체 상한은 근사치다.**
+    - 개수 확인과 저장 사이에 다른 이메일의 동시 요청이 들어오면 몇 통 넘을 수 있다(허용함). 서버 메모리 잠금(`CodeSendGuard`)은 같은 이메일끼리만 줄을 세운다.
+    - 수는 인증 기록(`VERIFICATION_CODE`)으로 센다. 그래서 잠금 알림 메일은 상한이면 보내지 않지만 수에는 들어가지 않는다.
+    - 실패한 발송은 기록이 되돌아가 세지 않는다.
+  - 🆕 **재요청 대기의 범위:**
+    - 같은 이메일 대기는 DB의 마지막 발송 시각으로 본다. 서버가 여러 대면 같은 이메일의 동시 요청이 대마다 따로 들어올 수 있다(지금은 서버 한 대).
+    - 휴대폰 인증번호에는 대기를 넣지 않았다.
+  - 🆕 **남은 초 전달:** 화면은 남은 초를 429 문구 끝 "N초 뒤"에서 읽는다. 문구를 바꾸면 `useResendCooldown.js`의 읽기도 함께 바꾼다.
+    - 보낸 직후 화면 대기는 `EMAIL_RESEND_WAIT_SECONDS`(60) 상수다. 서버 값을 바꾸면 다시 누를 때 429 문구의 초로 맞춰진다.
+  - 🆕 **IP별 제한(Docker Desktop):** Docker Desktop에서는 모든 사용자가 같은 IP로 보여 IP별 제한을 함께 쓴다. 11/30 nginx 담당 결정이고, 실제 서버 배포 때 재검토한다.
+  - 🆕 **상한 WARN 위치:** 사용자 인증코드는 트랜잭션이 끝난 뒤 남긴다. 관리자 번호는 기존 관리자 로그와 같이 `@Transactional` 안에서 남긴다(상한일 때만, 따로 저장).
 - 잠금 알림은 로그인(AUTH-01)과 간편 로그인 연결(AUTH-05)이 같은 확인(`authenticate`)을 쓰므로 둘 다 적용된다.
 - `docs/spec/api/api_spec_a.md`에는 12/01 503 `EMAIL_SEND_FAILED`를 반영했다. `features.md`는 이번 범위가 아니라 고치지 않았다.
 
