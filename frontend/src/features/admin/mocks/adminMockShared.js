@@ -1,6 +1,6 @@
 import { ApiError } from '../../../common/api/ApiError.js'
 import { ROLES } from '../../../common/config/roles.js'
-import { addMockAccount, listMockAccounts, requireAccountByToken } from '../../auth/mocks/authMockHandlers.js'
+import { addMockAccount, listMockAccounts, onMockAuthLog, requireAccountByToken } from '../../auth/mocks/authMockHandlers.js'
 import { ACCOUNT_STATUS, ADMIN_ERROR_CODES, ADMIN_FIRST_PAGE, ADMIN_PAGE_SIZE, STEP_UP_HEADER } from '../adminConstants.js'
 import {
   ADMIN_VIEW_EXTRAS,
@@ -70,6 +70,9 @@ export function consumeStepUpToken(headers, account) {
 export function addSystemLog(type, source, message) {
   systemLogs.push({ createdAt: nowText(), type, source, message })
 }
+
+// FP-299 N-28-1 인증·회원 mock(찾기·재설정·발송·간편 로그인 연결·마이페이지 변경)이 내는 로그도 같은 목록에 쌓는다.
+onMockAuthLog(addSystemLog)
 
 // 열람 감사 로그 1건을 남긴다(N-35-2). 고치거나 지우는 함수는 두지 않는다.
 export function addAccessLog(entry) {

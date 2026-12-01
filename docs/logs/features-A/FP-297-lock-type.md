@@ -98,7 +98,7 @@
     ```
     .\mvnw.cmd -s <빈 settings.xml> test -Ddb.it=true "-Dtest=UserAccountLoginFailIT,UserAccountLoginFailConcurrencyIT,LoginFailPoolIT,LoginSuccessFailureRaceIT" "-DargLine=-Ddb.it=true -Dfile.encoding=UTF-8 -Xmx512m"
     ```
-  - 잠긴 관리자에게 [잠금 해제]가 보이는지는 화면에서 확인하지 못했다. mock에서 잠긴 관리자를 만들 방법이 없다(관리자는 더 이상 잠기지 않고, 잠글 수도 없음). 조건식만 코드로 확인했다.
+  - 11/30 화면 확인 완료(STS+Vite, 관리자 10회 실패 30분 제한·[잠금] 없음·잠긴 관리자 [잠금 해제] 동작). (처음에는 mock에서 잠긴 관리자를 만들 수 없어 조건식만 코드로 확인했었다.)
 
 ## 다음 사람이 알아야 할 것
 - `JwtAuthenticationFilter`(이미 받은 토큰의 401 `ACCOUNT_LOCKED`)는 바꾸지 않았다. 관리자가 잠근 회원의 남은 토큰도 "비밀번호 찾기" 문구를 받는다. 지금 프론트는 401이면 code와 상관없이 로그아웃하므로 동작 차이는 없지만, 문구를 맞추려면 공통 Security 파일을 고쳐야 한다(팀 확인 필요).
