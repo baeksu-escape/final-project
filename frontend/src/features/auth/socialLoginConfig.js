@@ -38,6 +38,8 @@ export const SOCIAL_ERROR_CODES = Object.freeze({
   INVALID_STATE: 'INVALID_SOCIAL_STATE',
   PROVIDER_FAILED: 'SOCIAL_PROVIDER_FAILED',
   PROVIDER_NOT_CONFIGURED: 'SOCIAL_PROVIDER_NOT_CONFIGURED',
+  // FP-291 리뷰: 이미 연결된 간편 로그인(409) — 기존 계정 연결(AUTH-05), 가입 중 같은 소셜 계정이 먼저 연결됨(AUTH-06)
+  ALREADY_LINKED: 'SOCIAL_ALREADY_LINKED',
 })
 
 // 사용자가 제공자 화면에서 취소했을 때 콜백 주소의 error 값.
@@ -58,6 +60,11 @@ export const SOCIAL_FAILED_MESSAGE = '소셜 로그인을 완료하지 못했습
 export const SOCIAL_PROVIDER_FAILED_MESSAGE = '간편 로그인에 실패했습니다. 다시 시도해 주세요.'
 export const SOCIAL_STATE_EXPIRED_MESSAGE = '간편 로그인 요청이 만료되었습니다. 처음부터 다시 시도해 주세요.'
 export const SOCIAL_NOT_CONFIGURED_MESSAGE = '지금은 이 간편 로그인을 쓸 수 없습니다. 다른 방법으로 로그인해 주세요.'
+// FP-291 리뷰: 연결 409(서버 AuthErrors.SOCIAL_ALREADY_LINKED_MESSAGE와 같은 문장)와 연결 키(30분) 만료 안내.
+export const SOCIAL_ALREADY_LINKED_MESSAGE = '이미 다른 계정과 연결된 간편 로그인이거나, 이 계정에 같은 간편 로그인이 연결돼 있습니다.'
+export const SOCIAL_LINK_EXPIRED_MESSAGE = '간편 로그인 연결 시간이 지났습니다. 처음부터 다시 시도해 주세요.'
+// FP-291 리뷰: 연결·가입 화면에서 로그인 화면으로 돌아가는 길을 함께 보여 줄 오류(처음부터 다시 해야 하거나 이미 연결된 경우).
+export const SOCIAL_RESTART_ERROR_CODES = Object.freeze([SOCIAL_ERROR_CODES.LINK_EXPIRED, SOCIAL_ERROR_CODES.ALREADY_LINKED])
 
 // FP-291 제공자가 이메일을 주지 않았을 때(카카오는 비즈 앱이 아니면 이메일을 주지 않는다) 가입 화면 이메일 칸 위 안내.
 export function socialEmailMissingMessage(providerKey) {
@@ -86,7 +93,9 @@ export function toSocialErrorMessage(error, fallback) {
   if (code === AUTH_ERROR_CODES.ACCOUNT_LOCKED_BY_ADMIN) return ACCOUNT_LOCKED_BY_ADMIN_MESSAGE
   // FP-258 계정 연결도 로그인처럼 5회째 실패부터 5분 제한(429) — 남은 분이 담긴 서버 문구를 그대로 보여 준다.
   if (error?.status === 429) return error.message
-  if (code === SOCIAL_ERROR_CODES.LINK_EXPIRED) return SOCIAL_FAILED_MESSAGE
+  // FP-291 리뷰: 연결 키 만료는 일반 실패 문구 대신 "연결 시간이 지났다"고 알린다. 이미 연결된 간편 로그인(409)도 따로 알린다.
+  if (code === SOCIAL_ERROR_CODES.LINK_EXPIRED) return SOCIAL_LINK_EXPIRED_MESSAGE
+  if (code === SOCIAL_ERROR_CODES.ALREADY_LINKED) return SOCIAL_ALREADY_LINKED_MESSAGE
   if (code === SOCIAL_ERROR_CODES.PROVIDER_FAILED) return SOCIAL_PROVIDER_FAILED_MESSAGE
   if (code === SOCIAL_ERROR_CODES.INVALID_STATE) return SOCIAL_STATE_EXPIRED_MESSAGE
   if (code === SOCIAL_ERROR_CODES.PROVIDER_NOT_CONFIGURED) return SOCIAL_NOT_CONFIGURED_MESSAGE

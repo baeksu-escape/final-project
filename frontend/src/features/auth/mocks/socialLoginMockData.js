@@ -6,7 +6,18 @@ import { SOCIAL_PROVIDERS } from '../socialLoginConfig.js'
 //   | 'LOCKED_BY_ADMIN'(FP-297 관리자가 잠근 회원, 423 ACCOUNT_LOCKED_BY_ADMIN)
 export const mockSocialSettings = {
   scenario: 'LINKED',
+  // FP-291 리뷰: 카카오 b 시나리오 닉네임을 바꿔 본다(undefined면 MOCK_SOCIAL_PROFILES.kakao 값). 규칙 밖 사례는 MOCK_KAKAO_NICKNAME_CASES.
+  kakaoNickname: undefined,
+  // FP-291 리뷰: true면 같은 소셜 계정이 그사이 다른 계정에 연결된 것처럼 연결(AUTH-05)·소셜 가입(AUTH-06)이 409 SOCIAL_ALREADY_LINKED.
+  alreadyLinked: false,
 }
+
+// FP-291 리뷰: 가입 닉네임 규칙(한글·영문·숫자 2~7자) 밖의 카카오 닉네임 사례 — 가입 화면 초안은 걸러진 값(→ 뒤)이 된다.
+export const MOCK_KAKAO_NICKNAME_CASES = Object.freeze({
+  EMOJI: '🍀행운카카오🍀', // → '행운카카오'
+  TOO_LONG: '카카오톡닉네임열글자', // → '카카오톡닉네임'(7자)
+  ONE_LEFT: '🍀가!', // → ''(한 글자만 남아 비움)
+})
 
 // a 시나리오에서 로그인되는 데모 계정의 아이디.
 export const MOCK_LINKED_LOGIN_ID = 'employee'

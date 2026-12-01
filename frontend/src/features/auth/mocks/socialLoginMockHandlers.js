@@ -5,6 +5,7 @@ import { toMockToken } from '../../../common/mocks/mockUsers.js'
 import { ACCOUNT_LOCKED_BY_ADMIN_MESSAGE, ACCOUNT_LOCKED_MESSAGE, AUTH_ERROR_CODES } from '../authConstants.js'
 import {
   SOCIAL_ADMIN_BLOCKED_MESSAGE,
+  SOCIAL_ALREADY_LINKED_MESSAGE,
   SOCIAL_CANCEL_ERROR,
   SOCIAL_ERROR_CODES,
   SOCIAL_EXCHANGE_RESULTS,
@@ -36,8 +37,14 @@ function linkRequiredResponse(provider) {
   mockLinkKeys.add(linkKey)
   mockLinkKeyProviders.set(linkKey, String(provider).toUpperCase())
   // FP-291 제공자별 프로필(카카오는 이메일 없이 닉네임만). 모르는 제공자는 예전 공통 프로필.
-  return { result: SOCIAL_EXCHANGE_RESULTS.LINK_REQUIRED, linkKey, provider, profile: { ...(MOCK_SOCIAL_PROFILES[provider] ?? MOCK_SOCIAL_PROFILE) } }
+  const profile = { ...(MOCK_SOCIAL_PROFILES[provider] ?? MOCK_SOCIAL_PROFILE) }
+  // FP-291 리뷰: 카카오 닉네임을 바꿔 규칙 밖 사례(이모지·8자 초과 등)를 확인한다.
+  if (provider === 'kakao' && mockSocialSettings.kakaoNickname !== undefined) profile.nickname = mockSocialSettings.kakaoNickname
+  return { result: SOCIAL_EXCHANGE_RESULTS.LINK_REQUIRED, linkKey, provider, profile }
 }
+
+// FP-291 리뷰: 서버 AuthErrors.socialAlreadyLinked와 같은 409.
+export const alreadyLinkedError = () => new ApiError(409, SOCIAL_ALREADY_LINKED_MESSAGE, { code: SOCIAL_ERROR_CODES.ALREADY_LINKED })
 
 // N-01-6 백엔드 대신 콜백 주소를 만든다 — 취소·오류 시나리오는 error를, 나머지는 일회용 코드를 싣는다.
 export function createMockCallbackUrl(providerKey) {
@@ -83,6 +90,8 @@ registerMockHandlers({
     // FP-258 로그인과 같은 접속지별 실패 제한을 함께 센다.
     const account = countMockFailures(() => authenticateMockAccount(body.loginId, body.password))
     if (account.user.role === ROLES.ADMIN) throw adminBlockedError()
+    // FP-291 리뷰: 서버처럼 아이디·비밀번호 확인 뒤 연결을 저장할 때 409(mockSocialSettings.alreadyLinked).
+    if (mockSocialSettings.alreadyLinked) throw alreadyLinkedError()
     account.loginFailCount = 0
     account.lastLoginFailureAt = null
     // FP-299 N-28-1 서버 SocialLoginService.link와 같은 연결 로그(제공자·가린 아이디)

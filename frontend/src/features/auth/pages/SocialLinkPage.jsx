@@ -1,11 +1,11 @@
 import { useState } from 'react'
-import { Navigate, useLocation, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../../common/auth/useAuth.js'
 import { TextInput } from '../../../common/components/index.js'
 import { linkSocialAccount } from '../api/socialLoginApi.js'
 import { LOGIN_FAILED_MESSAGE } from '../authConstants.js'
 import { AUTH_PATHS } from '../authPaths.js'
-import { SOCIAL_PROVIDERS, toSocialErrorMessage } from '../socialLoginConfig.js'
+import { SOCIAL_PROVIDERS, SOCIAL_RESTART_ERROR_CODES, toSocialErrorMessage } from '../socialLoginConfig.js'
 import '../auth.css'
 
 // N-01-6 처음 연결하는 소셜 계정 — 기존 계정에 연결하거나, 제공자에게 받은 이름·이메일을 채운 가입 화면으로 보낸다.
@@ -19,6 +19,8 @@ export default function SocialLinkPage() {
   const [password, setPassword] = useState('')
   const [fieldErrors, setFieldErrors] = useState({})
   const [formError, setFormError] = useState('')
+  // FP-291 리뷰: 연결 키 만료·이미 연결됨이면 오류 문구 옆에 로그인 화면으로 돌아가는 링크를 보여 준다.
+  const [socialRestart, setSocialRestart] = useState(false)
   const [pending, setPending] = useState(false)
 
   if (!state?.linkKey) return <Navigate to={AUTH_PATHS.LOGIN} replace />
@@ -49,6 +51,7 @@ export default function SocialLinkPage() {
     if (!password) errors.password = '비밀번호를 입력해 주세요.'
     setFieldErrors(errors)
     setFormError('')
+    setSocialRestart(false)
     if (Object.keys(errors).length > 0) return
 
     setPending(true)
@@ -58,6 +61,7 @@ export default function SocialLinkPage() {
     } catch (error) {
       setPassword('')
       setFormError(toSocialErrorMessage(error, LOGIN_FAILED_MESSAGE))
+      setSocialRestart(SOCIAL_RESTART_ERROR_CODES.includes(error?.data?.code))
       setPending(false)
     }
   }
@@ -88,6 +92,14 @@ export default function SocialLinkPage() {
           {formError && (
             <p className="auth-form__error" role="alert">
               {formError}
+              {socialRestart && (
+                <>
+                  {' '}
+                  <Link to={AUTH_PATHS.LOGIN} className="text-link">
+                    로그인 화면으로 돌아가기
+                  </Link>
+                </>
+              )}
             </p>
           )}
           <button type="submit" className="auth-form__submit" disabled={pending}>
