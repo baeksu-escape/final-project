@@ -96,34 +96,47 @@
   color: var(--acc);
 }
 
+/* 제목·설명·바로가기·미리보기가 모두 같은 왼쪽 선(본문 칸 왼쪽)에서 시작한다. 세로 간격은 아래 margin-top 네 값으로만 정한다
+   (제목 → 설명 16px, 설명 → 바로가기 12px, 바로가기 → 미리보기 32px) */
 .hub-section__body {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  align-items: stretch;
   min-width: 0;
+  text-align: left;
 }
 
 .hub-section__title {
-  font-size: clamp(32px, 4vw, 54px);
+  margin: 0;
+  font-size: clamp(30px, 3.6vw, 48px);
   font-weight: 800;
-  line-height: 1.22;
-  letter-spacing: -0.045em;
-  white-space: pre-line;
+  line-height: 1.25;
+  letter-spacing: -0.04em;
+  word-break: keep-all;
 }
 
+/* 제목 한 줄 — 블록이라 줄마다 왼쪽 선이 같다. 칸이 좁아 다시 접힐 때도 낱말 단위로 고르게 접는다 */
+.hub-section__line {
+  display: block;
+  text-wrap: balance;
+}
+
+/* 제목 → 설명 한두 줄 → 바로가기를 한 덩어리로(간격을 좁게), 미리보기는 그 아래 넉넉히 띄운다 */
 .hub-section__text {
-  max-width: 40em;
-  margin-top: 22px;
-  color: var(--mut);
-  font-size: 18px;
-  line-height: 1.75;
+  max-width: 32em;
+  margin: 16px 0 0;
+  color: var(--fg2);
+  font-size: 17px;
+  line-height: 1.65;
+  word-break: keep-all;
 }
 
 .hub-section__cta {
   display: inline-flex;
+  align-self: flex-start;
   align-items: center;
   gap: 6px;
-  margin-top: 24px;
+  margin-top: 12px;
   color: var(--acc);
   font-size: 17px;
   font-weight: 700;
@@ -142,7 +155,7 @@
 .hub-preview {
   position: relative;
   width: 100%;
-  margin-top: 48px;
+  margin-top: 32px;
   padding: 56px clamp(24px, 5vw, 72px);
   border-radius: 32px;
   background: var(--panel);
@@ -325,6 +338,71 @@
   font-size: 17px;
   font-style: normal;
   font-weight: 800;
+}
+
+/* ---- 재무 진단 미리보기 (N-16·N-21·N-17) — 상세 화면과 같은 모양, 숫자는 모두 tabular-nums ---- */
+.hub-neg { color: var(--bad); }
+.hub-pos { color: var(--mint); }
+
+/* 01 자산·부채 — 상세 화면의 반원 게이지(MetricGauge) 3개. 게이지 색·띠는 assetDebt.css의 ad-gauge ad-risk--* 를 그대로 쓴다 */
+.hub-gauges { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-4); }
+.hub-gauge { display: grid; gap: var(--sp-2); padding: var(--sp-4) var(--sp-4) var(--sp-3); border-radius: var(--r); background: var(--panel2); }
+.hub-gauge__head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); margin: 0; color: var(--fg); font-size: 15px; font-weight: 700; }
+.hub-gauge__head .chip { padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+.hub-gauge .ad-gauge__svg { max-width: 200px; }
+.hub-gauge__sub { margin: 0; text-align: center; }
+
+/* 02 현금흐름 — 최근 12개월 월 소득 막대. --h(높이 %)·--i(순번)는 JSX 계산값 */
+.hub-bars { display: grid; gap: var(--sp-5); }
+.hub-bars__plot { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); align-items: end; gap: 6px; height: 200px; }
+.hub-bars__col { display: grid; grid-template-rows: 1fr auto; align-items: end; justify-items: center; gap: 8px; height: 100%; min-width: 0; }
+.hub-bars__bar { display: block; width: min(100%, 40px); height: var(--h); border-radius: 6px 6px 2px 2px;
+  background: color-mix(in srgb, var(--pri) 24%, var(--panel)); transform-origin: bottom; }
+.hub-bars__bar.is-last { background: var(--pri); }
+.hub-bars__bar.is-short { background: var(--bad); }
+.hub-preview.is-in .hub-bars__bar { animation: hub-bar-rise .9s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; animation-delay: calc(var(--i) * 30ms); }
+@keyframes hub-bar-rise { from { transform: scaleY(0); } }
+.hub-bars__label { color: var(--mut2); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.hub-bars__label.is-last { color: var(--fg); font-weight: 700; }
+
+/* 숫자 두 칸 요약(현금흐름·시나리오 공통) — 이름 작게 위, 큰 숫자 아래 */
+.hub-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-3); margin: 0; }
+.hub-facts > div { display: grid; gap: 4px; padding: var(--sp-4) var(--sp-5); border-radius: var(--r); background: var(--panel2); }
+.hub-facts dt { color: var(--mut); font-size: 14px; font-weight: 600; }
+.hub-facts dd { margin: 0; color: var(--fg); font-size: 24px; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.hub-facts dd.hub-neg { color: var(--bad); }
+.hub-facts dd.hub-pos { color: var(--mint); }
+
+/* 03 시나리오 — 지금 소득 사용 비율 막대 → 상황 4개 한 달 남는 돈 → 앞으로 12개월 요약 */
+.hub-scn { display: grid; gap: var(--sp-5); }
+.hub-scn__now { display: grid; gap: var(--sp-2); }
+.hub-scn__label { margin: 0; color: var(--fg2); font-size: 15px; font-weight: 600; }
+.hub-scn__label b { color: var(--fg); font-variant-numeric: tabular-nums; }
+.hub-scn__bar { display: flex; gap: 3px; height: 12px; }
+.hub-scn__bar i { display: block; width: var(--w); min-width: 0; border-radius: 4px; background: color-mix(in srgb, var(--pri) 40%, var(--panel)); }
+.hub-scn__bar i.is-left { background: var(--mint); }
+.hub-scn__bar i.is-over { background: var(--bad); }
+.hub-scn__legend { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px var(--sp-4); margin: 0; color: var(--fg2); font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.hub-scn__list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-2); margin: 0; padding: 0; list-style: none; }
+.hub-scn__list li { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); min-width: 0; padding: var(--sp-3) var(--sp-4); border-radius: var(--r); background: var(--panel2); }
+.hub-scn__case { display: grid; gap: 2px; min-width: 0; }
+.hub-scn__case b { color: var(--fg); font-size: 15px; }
+.hub-scn__case small { color: var(--mut); font-size: 12.5px; }
+.hub-scn__value { display: grid; justify-items: end; gap: 2px; text-align: right; font-variant-numeric: tabular-nums; }
+.hub-scn__value b { color: var(--fg); font-size: 17px; font-weight: 800; white-space: nowrap; }
+.hub-scn__value b.hub-neg { color: var(--bad); }
+.hub-scn__value small { color: var(--mut); font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+/* 지금 대비 변화 — 줄면 빨강, 늘면 초록(위 회색 규칙보다 뒤에 둬야 이긴다) */
+.hub-scn__value small.hub-neg { color: var(--bad); }
+.hub-scn__value small.hub-pos { color: var(--mint); }
+
+@media (max-width: 900px) {
+  .hub-gauges, .hub-scn__list { grid-template-columns: minmax(0, 1fr); }
+  .hub-bars__plot { height: 160px; gap: 3px; }
+  .hub-bars__label { font-size: 10.5px; }
+}
+@media (max-width: 480px) {
+  .hub-facts { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* 상권 미리보기 — 칸이 물결처럼 깜빡인다 */
