@@ -94,7 +94,8 @@ public class EmailVerificationService {
             row.setExpiresAt(now.plusSeconds(CODE_TTL_SECONDS));
             row.setCreatedAt(now);
             codeMapper.insertCode(row);
-            sender.send(email, code, purpose.name());
+            // FP-295 메일에 유효 시간을 적는다. 발송이 실패하면(503 EMAIL_SEND_FAILED) 이 트랜잭션이 되돌아가 인증 기록·하루 횟수가 남지 않고, 발송 로그도 없다.
+            sender.send(email, code, purpose.name(), CODE_TTL_SECONDS);
             return new AuthResponses.EmailSent(CODE_TTL_SECONDS);
         });
         authLog.record(SystemLogService.Type.INFO, AuthService.LOG_SOURCE, "인증코드 발송 (이메일·" + purposeLabel(purpose) + ")", null);

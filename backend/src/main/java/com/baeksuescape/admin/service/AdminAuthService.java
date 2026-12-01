@@ -244,7 +244,8 @@ public class AdminAuthService {
         row.setExpiresAt(now.plusSeconds(CODE_TTL_SECONDS));
         row.setCreatedAt(now);
         codeMapper.insertCode(row);
-        sender.send(email, code, PURPOSE);
+        // FP-295 메일에 유효 시간을 적는다. 발송이 실패하면(503 EMAIL_SEND_FAILED) 부르는 쪽 @Transactional이 번호 행을 되돌린다.
+        sender.send(email, code, PURPOSE, CODE_TTL_SECONDS);
         return new SentCode(row.getVerificationId(), email);
     }
 

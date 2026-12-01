@@ -183,7 +183,7 @@ class AdminAuthServiceTest {
 
         assertThat(result.twoFactorRequired()).isTrue();
         assertThat(result.maskedEmail()).isEqualTo("ad*****@example.com");
-        verify(sender).send("admin01@example.com", CODE, "ADMIN_LOGIN");
+        verify(sender).send("admin01@example.com", CODE, "ADMIN_LOGIN", AdminAuthService.CODE_TTL_SECONDS);
         VerificationCode saved = codes.get(0);
         assertThat(saved.getPurposeCode()).isEqualTo("ADMIN_LOGIN");
         assertThat(saved.getChannelCode()).isEqualTo("EMAIL");

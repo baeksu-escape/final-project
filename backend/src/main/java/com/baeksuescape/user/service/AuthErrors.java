@@ -50,6 +50,15 @@ public final class AuthErrors {
         return account.isLockedByAdmin() ? accountLockedByAdmin() : accountLocked();
     }
 
+    // FP-295 N-02-3 인증 메일(인증코드·관리자 인증번호) 발송 실패(503). 메일 서버 오류 문구는 받는 주소가 섞일 수 있어 넘기지 않는다.
+    //   인증 기록·하루 발송 횟수는 발송과 같은 트랜잭션이 되돌려 남지 않는다. 프론트 authConstants.js EMAIL_SEND_FAILED_MESSAGE와 같은 문장.
+    public static final String EMAIL_SEND_FAILED = "EMAIL_SEND_FAILED";
+    public static final String EMAIL_SEND_FAILED_MESSAGE = "인증 메일을 보내지 못했습니다. 잠시 후 다시 시도해 주세요.";
+
+    public static ApiException emailSendFailed() {
+        return new ApiException(HttpStatus.SERVICE_UNAVAILABLE, EMAIL_SEND_FAILED, EMAIL_SEND_FAILED_MESSAGE);
+    }
+
     // FP-258 로그인 5회 실패 뒤 잠깐 막을 때(429). minutes는 남은 분(올림, 최소 1). IP 실패 집계(ClientRateLimiter)도 이 code를 실패로 센다.
     public static final String LOGIN_TEMPORARILY_BLOCKED = "LOGIN_TEMPORARILY_BLOCKED";
 

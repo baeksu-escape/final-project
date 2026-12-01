@@ -62,6 +62,8 @@ public class AvenueProperties implements InitializingBean {
         private String fixedCode;
         // SMTP 모드에서 보내는 사람 주소
         private String from;
+        // FP-295 SMTP 모드에서 보낸 사람 표시 이름. 비어 있으면 "Avenue", 공백만이면 이름 없이 주소만 보낸다(해석은 SmtpEmailCodeSender).
+        private String fromName;
     }
 
     // avenue.auth.phone.mode(기본 LOG), avenue.auth.phone.fixed-code(FIXED일 때 필요). 이메일 설정과 같은 모양이다.

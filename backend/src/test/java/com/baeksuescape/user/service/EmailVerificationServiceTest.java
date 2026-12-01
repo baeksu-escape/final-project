@@ -132,6 +132,58 @@ class EmailVerificationServiceTest {
         assertThat(sentCodes).isEmpty();
     }
 
+    // FP-295 메일 발송이 실패하면(503 EMAIL_SEND_FAILED) 발송과 같은 트랜잭션이 되돌아가 인증 기록(=하루 발송 횟수)이 남지 않고, 발송 로그도 없다.
+    //   실제 TransactionTemplate과 mock 트랜잭션 관리자로 되돌림·커밋 없음을 본다. 성공하면 커밋하고 발송 로그를 남긴다.
+    @Test
+    void 메일_발송이_실패하면_503이고_인증_기록을_되돌리고_발송_로그가_없다() {
+        org.springframework.transaction.PlatformTransactionManager transactionManager =
+                org.mockito.Mockito.mock(org.springframework.transaction.PlatformTransactionManager.class);
+        org.springframework.transaction.TransactionStatus status = new org.springframework.transaction.support.SimpleTransactionStatus();
+        given(transactionManager.getTransaction(any())).willReturn(status);
+        List<Integer> validSeconds = new ArrayList<>();
+        com.baeksuescape.user.service.email.EmailCodeSender failing = new com.baeksuescape.user.service.email.EmailCodeSender() {
+            @Override
+            public void send(String email, String code, String purpose) {
+                throw new AssertionError("유효 시간을 넘기는 4인자 send를 불러야 한다");
+            }
+
+            @Override
+            public void send(String email, String code, String purpose, int seconds) {
+                validSeconds.add(seconds);
+                throw AuthErrors.emailSendFailed();
+            }
+        };
+        EmailVerificationService failingService = new EmailVerificationService(codeMapper, userMapper, tokenService, failing, ENCODER, HMAC, CRYPTO,
+                properties, CLOCK, new CodeSendGuard(new org.springframework.transaction.support.TransactionTemplate(transactionManager)),
+                new AuthEventLog(new SystemLogService(systemLogMapper, TransactionOperations.withoutTransaction(), CLOCK), TransactionOperations.withoutTransaction()));
+
+        assertThatThrownBy(() -> failingService.send(new AuthRequests.EmailSend(EMAIL, "SIGNUP", null)))
+                .isInstanceOfSatisfying(ApiException.class, e -> {
+                    assertThat(e.getStatus().value()).isEqualTo(503);
+                    assertThat(e.getCode()).isEqualTo("EMAIL_SEND_FAILED");
+                    assertThat(e.getMessage()).isEqualTo("인증 메일을 보내지 못했습니다. 잠시 후 다시 시도해 주세요.").doesNotContain(EMAIL);
+                });
+        assertThat(validSeconds).containsExactly(EmailVerificationService.CODE_TTL_SECONDS);
+        org.mockito.InOrder order = org.mockito.Mockito.inOrder(transactionManager, codeMapper);
+        order.verify(transactionManager).getTransaction(any());
+        order.verify(codeMapper).insertCode(any());
+        order.verify(transactionManager).rollback(status);
+        verify(transactionManager, never()).commit(any());
+        assertThat(SystemLogAssertions.lines(systemLogMapper)).isEmpty();
+
+        // 같은 틀로 성공하면 커밋하고 발송 로그(INFO)를 남긴다.
+        org.springframework.transaction.PlatformTransactionManager okManager =
+                org.mockito.Mockito.mock(org.springframework.transaction.PlatformTransactionManager.class);
+        org.springframework.transaction.TransactionStatus okStatus = new org.springframework.transaction.support.SimpleTransactionStatus();
+        given(okManager.getTransaction(any())).willReturn(okStatus);
+        EmailVerificationService okService = new EmailVerificationService(codeMapper, userMapper, tokenService, (email, code, purpose) -> sentCodes.add(code),
+                ENCODER, HMAC, CRYPTO, properties, CLOCK, new CodeSendGuard(new org.springframework.transaction.support.TransactionTemplate(okManager)),
+                new AuthEventLog(new SystemLogService(systemLogMapper, TransactionOperations.withoutTransaction(), CLOCK), TransactionOperations.withoutTransaction()));
+        okService.send(new AuthRequests.EmailSend(EMAIL, "SIGNUP", null));
+        verify(okManager).commit(okStatus);
+        assertThat(SystemLogAssertions.lines(systemLogMapper)).containsExactly("INFO|인증코드 발송 (이메일·가입)|null");
+    }
+
     @Test
     void 모르는_목적과_틀린_이메일_형식은_400() {
         assertThat(codeOf(() -> service.send(new AuthRequests.EmailSend(EMAIL, "UNKNOWN", null)))).isEqualTo("400 INVALID_INPUT");
