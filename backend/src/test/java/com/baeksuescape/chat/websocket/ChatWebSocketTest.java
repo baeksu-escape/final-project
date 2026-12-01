@@ -8,6 +8,7 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.BDDMockito.given;
 
 import java.net.URI;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.BlockingQueue;
@@ -36,6 +37,7 @@ import org.springframework.web.socket.handler.TextWebSocketHandler;
 
 import com.baeksuescape.chat.dto.ChatMessageSavedEvent;
 import com.baeksuescape.global.security.JwtTokenProvider;
+import com.baeksuescape.global.security.TokenScope;
 import com.baeksuescape.user.mapper.UserAccountMapper;
 
 // FP-287 N-07-6 웹소켓 — 실제 포트로 연결해 첫 메시지 인증, 커밋 뒤 신호 전달 대상, 허용하지 않은 출처 거절을 본다.
@@ -152,6 +154,52 @@ class ChatWebSocketTest {
                 "{\"type\":\"AUTH\",\"token\":\"" + tokenProvider.issue(7L, "ROLE_USER") + "\"}"));
 
         assertEquals(4401, client.closed.get(5, TimeUnit.SECONDS).getCode());
+    }
+
+    // 방 3(주인 7)에 새 메시지가 커밋된 것처럼 알린다.
+    private void publishSaved() {
+        new TransactionTemplate(transactionManager)
+                .executeWithoutResult(status -> publisher.publishEvent(new ChatMessageSavedEvent(3L, 7L)));
+    }
+
+    @Test
+    void 연결한_뒤_잠긴_계정에는_신호를_보내지_않고_닫는다() throws Exception {
+        Client owner = login(7L, "ROLE_USER");
+        Client admin = login(1L, "ROLE_ADMIN");
+        given(userAccountMapper.selectAccountStatus(7L)).willReturn("LOCKED");
+
+        publishSaved();
+
+        assertEquals(SIGNAL, admin.next());
+        assertEquals(4401, owner.closed.get(5, TimeUnit.SECONDS).getCode());
+        assertNull(owner.received.poll(500, TimeUnit.MILLISECONDS));
+    }
+
+    @Test
+    void 연결한_뒤_토큰이_만료되면_신호를_보내지_않고_닫는다() throws Exception {
+        String token = tokenProvider.issueScoped(1L, "ROLE_ADMIN", TokenScope.ACCESS, Duration.ofSeconds(2)).token();
+        Client admin = connect(null);
+        admin.session.sendMessage(new TextMessage("{\"type\":\"AUTH\",\"token\":\"" + token + "\"}"));
+        assertEquals(AUTH_OK, admin.next());
+        Thread.sleep(3_000);
+
+        publishSaved();
+
+        assertEquals(4401, admin.closed.get(5, TimeUnit.SECONDS).getCode());
+        assertNull(admin.received.poll(500, TimeUnit.MILLISECONDS));
+    }
+
+    @Test
+    void 계정_상태를_확인하지_못하면_그_신호만_건너뛰고_연결은_둔다() throws Exception {
+        Client owner = login(7L, "ROLE_USER");
+        given(userAccountMapper.selectAccountStatus(7L))
+                .willThrow(new IllegalStateException("조회 실패")).willReturn("ACTIVE");
+
+        publishSaved();
+        assertNull(owner.received.poll(500, TimeUnit.MILLISECONDS));
+
+        publishSaved();
+        assertEquals(SIGNAL, owner.next());
     }
 
     @Test

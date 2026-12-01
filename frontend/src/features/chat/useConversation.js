@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { CHAT_READ_EVENT } from './chatConstants.js'
+import { CHAT_READ_EVENT, FALLBACK_POLL_MS } from './chatConstants.js'
 
 // 두 메시지 묶음을 번호로 합친다(같은 번호는 하나만, 오래된 것부터).
 function mergeMessages(current, incoming) {
@@ -17,6 +17,9 @@ export function useConversation(api, tick) {
   const latestId = useRef(null)
   // 서버에 읽었다고 알린 가장 큰 번호
   const readId = useRef(0)
+  // 읽음 처리가 실패했을 때 다시 시도하려고 올리는 값과 그 예약
+  const [readRetry, setReadRetry] = useState(0)
+  const retryTimer = useRef(null)
 
   const sync = useCallback(async () => {
     try {
@@ -61,7 +64,10 @@ export function useConversation(api, tick) {
     await sync()
   }
 
+  useEffect(() => () => window.clearTimeout(retryTimer.current), [])
+
   // N-07-5 화면이 보일 때 마지막 메시지까지 읽음 처리하고 안 읽은 개수를 다시 불러오게 한다.
+  // 실패하면 잠시 뒤 다시 시도한다(웹소켓이 연결돼 있고 새 글이 없으면 다시 실행할 계기가 없다).
   useEffect(() => {
     const report = () => {
       const last = state.messages.at(-1)?.messageId
@@ -71,12 +77,14 @@ export function useConversation(api, tick) {
         .then(() => window.dispatchEvent(new Event(CHAT_READ_EVENT)))
         .catch(() => {
           readId.current = 0
+          window.clearTimeout(retryTimer.current)
+          retryTimer.current = window.setTimeout(() => setReadRetry((value) => value + 1), FALLBACK_POLL_MS)
         })
     }
     report()
     document.addEventListener('visibilitychange', report)
     return () => document.removeEventListener('visibilitychange', report)
-  }, [api, state.messages])
+  }, [api, state.messages, readRetry])
 
   return { ...state, loadOlder, send }
 }
