@@ -75,7 +75,7 @@ function adaptFinancialHealth(server, local) {
 }
 
 // N-21-2·N-21-4·N-21-5 조건(소득 변동 폭·월 고정 지출·예측 기간)을 검증한 뒤 DIAG-08-1로 전망을 조회한다.
-// 11/25 팀 결정으로 현금흐름 화면은 납부 상태(paymentStatus)를 보내지 않는다(서버는 생략 가능).
+// 11/25 팀 결정으로 예상 점수(DIAG-09)는 부르지 않고 납부 상태(paymentStatus)도 보내지 않는다(서버는 둘 다 생략 가능).
 export async function forecastCashFlow({ userId, baseline, conditions }) {
   requireUser(userId)
   requireExactKeys(conditions, ['incomeVariationPct', 'fixedExpenseAmount', 'months'])
