@@ -2,7 +2,7 @@ import { ApiError } from '../../../common/api/ApiError.js'
 import { ROLES } from '../../../common/config/roles.js'
 import { registerMockHandlers } from '../../../common/mocks/mockHandlers.js'
 import { toMockToken } from '../../../common/mocks/mockUsers.js'
-import { ACCOUNT_LOCKED_MESSAGE, AUTH_ERROR_CODES } from '../authConstants.js'
+import { ACCOUNT_LOCKED_BY_ADMIN_MESSAGE, ACCOUNT_LOCKED_MESSAGE, AUTH_ERROR_CODES } from '../authConstants.js'
 import {
   SOCIAL_ADMIN_BLOCKED_MESSAGE,
   SOCIAL_CANCEL_ERROR,
@@ -21,6 +21,8 @@ let sequence = 0
 // N-01-6 관리자 차단·잠금 오류를 만든다. 교환과 연결이 같은 응답을 쓴다.
 const adminBlockedError = () => new ApiError(403, SOCIAL_ADMIN_BLOCKED_MESSAGE, { code: SOCIAL_ERROR_CODES.ADMIN_NOT_ALLOWED })
 const lockedError = () => new ApiError(423, ACCOUNT_LOCKED_MESSAGE, { code: AUTH_ERROR_CODES.ACCOUNT_LOCKED })
+// FP-297 관리자가 잠근 회원(서버 AuthErrors.accountLockedByAdmin과 같은 응답).
+const lockedByAdminError = () => new ApiError(423, ACCOUNT_LOCKED_BY_ADMIN_MESSAGE, { code: AUTH_ERROR_CODES.ACCOUNT_LOCKED_BY_ADMIN })
 
 // 계정으로 로그인 응답을 만든다.
 function toLoginResponse(account) {
@@ -59,6 +61,8 @@ registerMockHandlers({
         throw adminBlockedError()
       case 'LOCKED':
         throw lockedError()
+      case 'LOCKED_BY_ADMIN':
+        throw lockedByAdminError()
       default: {
         // a 연결된 계정 — 이 제공자의 연결 기록으로 계정을 찾는다. 탈퇴로 기록이 지워졌거나 계정이 없으면 '처음 연결' 흐름으로 보낸다(N-04-7).
         const account = findMockAccountByUserId(mockSocialLinks.get(provider))

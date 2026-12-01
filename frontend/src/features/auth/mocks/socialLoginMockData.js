@@ -3,6 +3,7 @@ import { SOCIAL_PROVIDERS } from '../socialLoginConfig.js'
 
 // N-01-6 mock 설정 — scenario 값 하나를 바꾸면 소셜 로그인 결과가 달라진다.
 //   'LINKED'(a 연결된 계정) | 'NEW_ACCOUNT'(b 처음 연결) | 'ADMIN'(c 관리자) | 'LOCKED'(d 잠긴 계정) | 'FAILED'(e 취소·오류)
+//   | 'LOCKED_BY_ADMIN'(FP-297 관리자가 잠근 회원, 423 ACCOUNT_LOCKED_BY_ADMIN)
 export const mockSocialSettings = {
   scenario: 'LINKED',
 }

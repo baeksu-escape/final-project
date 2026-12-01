@@ -348,11 +348,15 @@ public class AuthService {
     // AUTH-10 비밀번호 재설정 — 이메일 인증 토큰(재설정 목적, 확인 때 찾은 계정)을 한 번 쓰고 새 비밀번호로 바꾼다. 잠긴 계정은 풀린다.
     // FP-258 아이디·이메일에 이름(복호화 비교)까지 같은 계정만 통과한다. 하나라도 다르면 같은 404.
     // FP-80 관리자는 쓸 수 없다: 조회가 일반 회원만 찾으므로(selectUserByLoginIdAndEmailHmac) 관리자 아이디는 "없는 계정"과 같은 404가 된다.
-    // FP-297 관리자가 잠근 회원(잠금 종류 ADMIN)은 토큰을 쓰기 전에 423 ACCOUNT_LOCKED_BY_ADMIN(재설정으로 풀 수 없다). 10회 실패 잠금(AUTO_FAIL)은 풀린다.
-    //   그다음 새 비밀번호가 지금과 같으면 400 SAME_PASSWORD(마이페이지 변경과 같음) — 잠금은 그대로 남는다.
-    //   확인 뒤 그사이 관리자가 잠가 SQL이 0행이면(updatePasswordAndUnlock이 ADMIN 잠금을 바꾸지 않음) 같은 423이고, 트랜잭션이 되돌아가 토큰도 그대로다.
-    // FP-299 N-28-1 트랜잭션이 끝난 뒤 로그 한 줄: 완료면 AUTH "비밀번호 재설정 (ab***)"(10회 실패 잠금이 풀렸으면 ", 10회 실패 잠금 해제"를 붙임),
-    //   관리자가 잠근 계정이면 WARN "비밀번호 재설정 거절 — 관리자 잠금 계정 (ab***)". 정보 불일치 404는 인증 토큰을 보기 전이라 남기지 않는다
+    // FP-297 검사 순서(PR #205 검수): 입력 형식(400) → 계정·이름 불일치(404) → 이메일 인증 토큰 확인(consume) → 관리자 잠금(423) → 같은 비밀번호(400).
+    //   관리자 잠금·같은 비밀번호는 토큰이 맞을 때만 본다. 토큰이 없거나 틀리면 비밀번호·잠금과 상관없이 같은 토큰 오류라, 토큰 없이 비밀번호를 대입해 볼 수 없다.
+    //   관리자가 잠근 회원(잠금 종류 ADMIN)은 423 ACCOUNT_LOCKED_BY_ADMIN(재설정으로 풀 수 없다). 10회 실패 잠금(AUTO_FAIL)은 풀린다.
+    //   SQL이 0행이면(그사이 관리자 잠금·탈퇴 등) 항상 예외로 끝낸다(resetNotApplied) — 200을 주지 않는다.
+    // FP-299 N-28-1 @Transactional 대신 authLog.run 한 트랜잭션으로 돈다(예외면 되돌림 — 토큰 확인 뒤의 423·400·0행 예외는 토큰 사용도 취소되어
+    //   같은 토큰으로 다시 시도할 수 있다). 트랜잭션이 끝난 뒤 로그 한 줄:
+    //   성공만 AUTH "비밀번호 재설정 (ab***)"(10회 실패 잠금이 풀렸으면 ", 10회 실패 잠금 해제"를 붙임),
+    //   관리자 잠금 423(토큰 확인 뒤, 또는 0행인데 다시 읽으니 관리자 잠금)은 WARN "비밀번호 재설정 거절 — 관리자 잠금 계정 (ab***)".
+    //   0행은 어떤 경우에도 성공 로그를 남기지 않는다. 정보 불일치 404는 인증 토큰을 보기 전이라 남기지 않는다
     //   (토큰 없이 대량으로 보낼 수 있어서다. 비밀번호 찾기의 정보 불일치는 코드를 맞힌 뒤인 인증코드 확인(EmailVerificationService.verify)에서 남긴다).
     public void resetPassword(AuthRequests.PasswordReset request) {
         authLog.run(draft -> {
@@ -369,25 +373,37 @@ public class AuthService {
         String email = AccountRules.normalizeEmail(request.email());
         UserAccount account = userMapper.selectUserByLoginIdAndEmailHmac(AccountRules.normalizeLoginId(request.loginId()), hmac.email(email));
         if (account == null || !AccountRules.nameMatches(request.name(), crypto.decrypt(account.getNameEnc()))) throw AuthErrors.accountNotFound();
+        // 404 앞에서는 계정 상태(잠금·비밀번호)에 따라 응답이 달라지는 검사를 하지 않는다. 토큰이 없거나 틀리면 여기서 400 EMAIL_VERIFICATION_REQUIRED.
+        emailVerification.consume(request.emailVerificationToken(), EmailPurpose.RESET_PASSWORD, email, account.getUserId());
         if (account.isLockedByAdmin()) {
             draft.set(SystemLogService.Type.WARN, LOG_SOURCE, resetRefusedLog(account), account.getUserId());
             throw AuthErrors.accountLockedByAdmin();
         }
-        // FP-297 지금 비밀번호와 같으면 마이페이지 변경(MEM-04)과 같은 400 SAME_PASSWORD(newPassword 칸). 토큰을 쓰기 전이라 잠금·비밀번호·토큰 모두 그대로다.
+        // FP-297 지금 비밀번호와 같으면 마이페이지 변경(MEM-04)과 같은 400 SAME_PASSWORD(newPassword 칸). 트랜잭션이 되돌아가 잠금·비밀번호·토큰 모두 그대로다.
         if (account.getPasswordHash() != null && passwordEncoder.matches(request.newPassword(), account.getPasswordHash())) throw AuthErrors.samePassword();
-        emailVerification.consume(request.emailVerificationToken(), EmailPurpose.RESET_PASSWORD, email, account.getUserId());
         int changed = userMapper.updatePasswordAndUnlock(account.getUserId(), passwordEncoder.encode(request.newPassword()), LocalDateTime.now(clock));
         if (changed == 0) {
             UserAccount current = userMapper.selectById(account.getUserId());
-            if (current != null && current.isLockedByAdmin()) {
-                draft.set(SystemLogService.Type.WARN, LOG_SOURCE, resetRefusedLog(account), account.getUserId());
-                throw AuthErrors.accountLockedByAdmin();
-            }
+            // FP-299 0행이면 성공 로그 없이 끝낸다. 그사이 관리자가 잠근 경우(423)만 거절 로그를 남긴다.
+            if (lockedOtherThanAutoFail(current)) draft.set(SystemLogService.Type.WARN, LOG_SOURCE, resetRefusedLog(account), account.getUserId());
+            throw resetNotApplied(current);
         }
         // 관리자 잠금은 위에서 막았으므로 여기서 잠겨 있던 계정은 10회 실패 잠금(AUTO_FAIL)이고, 이번 재설정으로 풀렸다.
         String unlocked = account.isLocked() ? ", 10회 실패 잠금 해제" : "";
         draft.set(SystemLogService.Type.AUTH, LOG_SOURCE, "비밀번호 재설정" + unlocked + " (" + SystemLogService.maskLoginId(account.getLoginId()) + ")",
                 account.getUserId());
+    }
+
+    // FP-297 재설정 SQL이 0행일 때의 오류. 다시 읽은 행이 10회 실패가 아닌 잠금(관리자 잠금)이면 423, 없거나 탈퇴했거나 그사이 상태가 바뀌었으면 404.
+    //   어느 쪽이든 예외라 트랜잭션이 되돌아가 토큰은 다시 쓸 수 있다.
+    private static ApiException resetNotApplied(UserAccount current) {
+        if (lockedOtherThanAutoFail(current)) return AuthErrors.accountLockedByAdmin();
+        return AuthErrors.accountNotFound();
+    }
+
+    // 다시 읽은 행이 10회 실패가 아닌 잠금(관리자 잠금, 또는 종류가 비어 있는 잠금)인지 — 재설정 0행의 423 판단과 거절 로그가 함께 쓴다.
+    private static boolean lockedOtherThanAutoFail(UserAccount current) {
+        return current != null && current.isLocked() && !UserAccount.LOCK_AUTO_FAIL.equals(current.getLockTypeCode());
     }
 
     // FP-299 관리자가 잠근 계정의 재설정 거절 로그 글(아이디는 가린 값).

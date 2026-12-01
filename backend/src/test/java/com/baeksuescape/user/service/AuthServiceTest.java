@@ -16,8 +16,10 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.ArgumentMatchers.notNull;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
@@ -33,6 +35,9 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 import org.springframework.http.HttpStatus;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionStatus;
+import org.springframework.transaction.support.SimpleTransactionStatus;
 import org.springframework.transaction.support.TransactionOperations;
 
 import com.baeksuescape.admin.service.AdminAuthService;
@@ -83,6 +88,17 @@ class AuthServiceTest {
                 new UserViewFactory(userMapper, CRYPTO), tokenProvider, ENCODER, CRYPTO, HMAC, CLOCK, adminAuth,
                 new SystemLogService(systemLogMapper, TransactionOperations.withoutTransaction(), CLOCK),
                 new LoginAttemptService(userMapper, ENCODER, CLOCK), notificationService, new AuthEventLog(new SystemLogService(systemLogMapper, TransactionOperations.withoutTransaction(), CLOCK), TransactionOperations.withoutTransaction()));
+        // FP-297 재설정 SQL은 기본으로 1행을 바꾼다(0행이면 예외 — 0행 시험은 따로 0을 준다).
+        given(userMapper.updatePasswordAndUnlock(anyLong(), anyString(), any())).willReturn(1);
+    }
+
+    // FP-299 실제 트랜잭션 틀(TransactionTemplate)을 쓰는 AuthEventLog로 만든 서비스 — 트랜잭션 관리자는 mock이라 시작·커밋·되돌림 호출을 볼 수 있다.
+    private AuthService serviceWithTransaction(PlatformTransactionManager transactionManager) {
+        return new AuthService(userMapper, consentMapper, socialMapper, emailVerification, phoneVerification, socialStore,
+                new UserViewFactory(userMapper, CRYPTO), tokenProvider, ENCODER, CRYPTO, HMAC, CLOCK, adminAuth,
+                new SystemLogService(systemLogMapper, TransactionOperations.withoutTransaction(), CLOCK),
+                new LoginAttemptService(userMapper, ENCODER, CLOCK), notificationService,
+                new AuthEventLog(new SystemLogService(systemLogMapper, TransactionOperations.withoutTransaction(), CLOCK), transactionManager));
     }
 
     private static String codeOf(Runnable action) {
@@ -822,9 +838,10 @@ class AuthServiceTest {
         verify(userMapper).updatePasswordAndUnlock(eq(9L), anyString(), any());
     }
 
-    // FP-297 관리자가 잠근 회원(ADMIN)은 재설정을 거절한다(423 ACCOUNT_LOCKED_BY_ADMIN, 토큰을 쓰지 않고 비밀번호도 그대로).
+    // FP-297 관리자가 잠근 회원(ADMIN)은 재설정을 거절한다(423 ACCOUNT_LOCKED_BY_ADMIN, 비밀번호 그대로).
+    //   PR #205 검수: 423은 토큰 확인(consume) 뒤에만 나온다. 예외로 트랜잭션이 되돌아가 토큰 사용도 취소된다(되돌림은 아래 트랜잭션 시험·db.it 시험).
     @Test
-    void 관리자가_잠근_회원은_재설정이_423이고_토큰을_쓰지_않는다() {
+    void 관리자가_잠근_회원은_토큰이_맞을_때_재설정이_423이고_비밀번호를_바꾸지_않는다() {
         UserAccount locked = UserFixtures.account(7L, "employee", UserAccount.ROLE_USER, UserAccount.LOCKED);
         locked.setLockTypeCode(UserAccount.LOCK_ADMIN);
         given(userMapper.selectUserByLoginIdAndEmailHmac("employee", HMAC.email("employee@example.com"))).willReturn(locked);
@@ -834,13 +851,14 @@ class AuthServiceTest {
                     assertThat(e.getCode()).isEqualTo("ACCOUNT_LOCKED_BY_ADMIN");
                     assertThat(e.getMessage()).isEqualTo(AuthErrors.ACCOUNT_LOCKED_BY_ADMIN_MESSAGE);
                 });
-        verify(emailVerification, never()).consume(anyString(), any(), anyString(), anyLong());
+        verify(emailVerification).consume("token", EmailPurpose.RESET_PASSWORD, "employee@example.com", 7L);
         verify(userMapper, never()).updatePasswordAndUnlock(anyLong(), anyString(), any());
     }
 
-    // FP-297 지금 비밀번호와 같은 새 비밀번호는 마이페이지 변경과 같은 400 SAME_PASSWORD(newPassword 칸) — 토큰을 쓰지 않고 비밀번호도 그대로다.
+    // FP-297 지금 비밀번호와 같은 새 비밀번호는 마이페이지 변경과 같은 400 SAME_PASSWORD(newPassword 칸) — 비밀번호는 그대로다.
+    //   PR #205 검수: 토큰 확인 뒤에만 나오고, 트랜잭션이 되돌아가 같은 토큰으로 다른 비밀번호를 다시 시도할 수 있다.
     @Test
-    void 재설정은_지금_비밀번호와_같으면_400_SAME_PASSWORD이고_바꾸지_않는다() {
+    void 재설정은_토큰이_맞고_지금_비밀번호와_같으면_400_SAME_PASSWORD이고_바꾸지_않는다() {
         given(userMapper.selectUserByLoginIdAndEmailHmac("employee", HMAC.email("employee@example.com"))).willReturn(UserFixtures.user(7L, "employee"));
         assertThatThrownBy(() -> service.resetPassword(new AuthRequests.PasswordReset("employee", "employee@example.com", "token", PASSWORD, "홍길동")))
                 .isInstanceOfSatisfying(ApiException.class, e -> {
@@ -849,11 +867,136 @@ class AuthServiceTest {
                     assertThat(e.getMessage()).isEqualTo("지금 쓰는 비밀번호와 같습니다. 다른 비밀번호를 입력해 주세요.");
                     assertThat(e.getFieldErrors()).extracting(FieldErrorItem::field).containsExactly("newPassword");
                 });
-        verify(emailVerification, never()).consume(anyString(), any(), anyString(), anyLong());
+        verify(emailVerification).consume("token", EmailPurpose.RESET_PASSWORD, "employee@example.com", 7L);
         verify(userMapper, never()).updatePasswordAndUnlock(anyLong(), anyString(), any());
     }
 
-    // FP-297 10회 실패로 잠긴 회원이 같은 비밀번호로 재설정해도 400 SAME_PASSWORD이고 잠금은 그대로(풀리지 않음).
+    // FP-297 PR #205 검수 토큰이 없거나 틀리면 새 비밀번호가 지금과 같든 다르든, 관리자 잠금이든 아니든 같은 400 EMAIL_VERIFICATION_REQUIRED다.
+    //   그래서 토큰 없이 아이디·이메일·이름만으로 비밀번호가 맞는지(SAME_PASSWORD)나 관리자 잠금인지(423) 알아낼 수 없다.
+    @Test
+    void 토큰이_틀리면_비밀번호와_잠금에_상관없이_같은_토큰_오류다() {
+        UserAccount active = UserFixtures.user(7L, "employee");
+        UserAccount adminLocked = UserFixtures.account(8L, "locked01", UserAccount.ROLE_USER, UserAccount.LOCKED);
+        adminLocked.setLockTypeCode(UserAccount.LOCK_ADMIN);
+        UserAccount autoLocked = UserFixtures.account(9L, "locked02", UserAccount.ROLE_USER, UserAccount.LOCKED);
+        autoLocked.setLockTypeCode(UserAccount.LOCK_AUTO_FAIL);
+        given(userMapper.selectUserByLoginIdAndEmailHmac("employee", HMAC.email("employee@example.com"))).willReturn(active);
+        given(userMapper.selectUserByLoginIdAndEmailHmac("locked01", HMAC.email("locked01@example.com"))).willReturn(adminLocked);
+        given(userMapper.selectUserByLoginIdAndEmailHmac("locked02", HMAC.email("locked02@example.com"))).willReturn(autoLocked);
+        willThrow(EmailVerificationService.verificationRequired()).given(emailVerification).consume(eq("bad-token"), any(), anyString(), anyLong());
+        willThrow(EmailVerificationService.verificationRequired()).given(emailVerification).consume(isNull(), any(), anyString(), anyLong());
+
+        List<String> codes = new java.util.ArrayList<>();
+        for (String loginId : new String[] { "employee", "locked01", "locked02" }) {
+            for (String token : new String[] { "bad-token", null }) {
+                for (String newPassword : new String[] { PASSWORD, "newpass99" }) {
+                    codes.add(codeOf(() -> service.resetPassword(
+                            new AuthRequests.PasswordReset(loginId, loginId + "@example.com", token, newPassword, "홍길동"))));
+                }
+            }
+        }
+        assertThat(codes).hasSize(12).containsOnly("400 EMAIL_VERIFICATION_REQUIRED");
+        verify(userMapper, never()).updatePasswordAndUnlock(anyLong(), anyString(), any());
+    }
+
+    // FP-297 PR #205 검수 재설정은 한 트랜잭션이라, 토큰 확인 뒤의 423·SAME_PASSWORD·0행 예외는 토큰 사용(VERIFICATION_CODE의 EXPIRES_AT 갱신)까지 되돌린다.
+    // FP-299 병합: @Transactional 대신 authLog.run(TransactionTemplate — 예외면 되돌림)이다. 토큰 확인이 그 트랜잭션 안에서 일어나고,
+    //   예외면 커밋 없이 되돌린 뒤 로그를 남기는지 실제 TransactionTemplate과 mock 트랜잭션 관리자로 본다. 실제 DB는 PasswordResetLockTypeIT.
+    @Test
+    void 재설정은_예외가_나면_토큰_사용까지_되돌리는_트랜잭션이다() {
+        UserAccount adminLocked = UserFixtures.account(7L, "employee", UserAccount.ROLE_USER, UserAccount.LOCKED);
+        adminLocked.setLockTypeCode(UserAccount.LOCK_ADMIN);
+        java.util.Map<String, Runnable> failures = new java.util.LinkedHashMap<>();
+        failures.put("423 ACCOUNT_LOCKED_BY_ADMIN", () -> given(userMapper.selectUserByLoginIdAndEmailHmac("employee", HMAC.email("employee@example.com")))
+                .willReturn(adminLocked));
+        failures.put("400 SAME_PASSWORD", () -> given(userMapper.selectUserByLoginIdAndEmailHmac("employee", HMAC.email("employee@example.com")))
+                .willReturn(UserFixtures.user(7L, "employee")));
+        failures.forEach((expected, arrange) -> {
+            arrange.run();
+            PlatformTransactionManager transactionManager = mock(PlatformTransactionManager.class);
+            TransactionStatus status = new SimpleTransactionStatus();
+            given(transactionManager.getTransaction(any())).willReturn(status);
+            String newPassword = expected.contains("SAME_PASSWORD") ? PASSWORD : "newpass99";
+            assertThat(codeOf(() -> serviceWithTransaction(transactionManager)
+                    .resetPassword(new AuthRequests.PasswordReset("employee", "employee@example.com", "token", newPassword, "홍길동"))))
+                    .isEqualTo(expected);
+            InOrder order = inOrder(transactionManager, emailVerification);
+            order.verify(transactionManager).getTransaction(any());
+            order.verify(emailVerification).consume("token", EmailPurpose.RESET_PASSWORD, "employee@example.com", 7L);
+            order.verify(transactionManager).rollback(status);
+            verify(transactionManager, never()).commit(any());
+            org.mockito.Mockito.clearInvocations(emailVerification);
+        });
+
+        // 0행도 되돌린다(성공처럼 커밋하지 않는다).
+        given(userMapper.selectUserByLoginIdAndEmailHmac("employee", HMAC.email("employee@example.com"))).willReturn(UserFixtures.user(7L, "employee"));
+        given(userMapper.updatePasswordAndUnlock(eq(7L), anyString(), any())).willReturn(0);
+        PlatformTransactionManager zeroRows = mock(PlatformTransactionManager.class);
+        TransactionStatus zeroStatus = new SimpleTransactionStatus();
+        given(zeroRows.getTransaction(any())).willReturn(zeroStatus);
+        assertThat(codeOf(() -> serviceWithTransaction(zeroRows)
+                .resetPassword(new AuthRequests.PasswordReset("employee", "employee@example.com", "token", "newpass99", "홍길동"))))
+                .isEqualTo("404 ACCOUNT_NOT_FOUND");
+        verify(zeroRows).rollback(zeroStatus);
+        verify(zeroRows, never()).commit(any());
+
+        // 성공이면 커밋한다.
+        given(userMapper.updatePasswordAndUnlock(eq(7L), anyString(), any())).willReturn(1);
+        PlatformTransactionManager success = mock(PlatformTransactionManager.class);
+        TransactionStatus successStatus = new SimpleTransactionStatus();
+        given(success.getTransaction(any())).willReturn(successStatus);
+        serviceWithTransaction(success).resetPassword(new AuthRequests.PasswordReset("employee", "employee@example.com", "token", "newpass99", "홍길동"));
+        verify(success).commit(successStatus);
+        verify(success, never()).rollback(any());
+    }
+
+    // FP-299 병합: 재설정 SQL이 0행이면 어떤 경우에도 성공 로그("비밀번호 재설정 …")를 남기지 않는다.
+    //   다시 읽은 행이 관리자 잠금(또는 종류 없는 잠금)이면 423과 거절 로그(WARN)만, 탈퇴·다시 ACTIVE·행 없음이면 404이고 로그도 없다.
+    @Test
+    void 재설정_SQL이_0행이면_성공_로그가_없다() {
+        given(userMapper.selectUserByLoginIdAndEmailHmac("employee", HMAC.email("employee@example.com"))).willReturn(UserFixtures.user(7L, "employee"));
+        given(userMapper.updatePasswordAndUnlock(eq(7L), anyString(), any())).willReturn(0);
+        UserAccount adminLockedNow = UserFixtures.account(7L, "employee", UserAccount.ROLE_USER, UserAccount.LOCKED);
+        adminLockedNow.setLockTypeCode(UserAccount.LOCK_ADMIN);
+        UserAccount lockedNoType = UserFixtures.account(7L, "employee", UserAccount.ROLE_USER, UserAccount.LOCKED);
+        java.util.List<UserAccount> rereads = java.util.Arrays.asList(adminLockedNow, lockedNoType,
+                UserFixtures.account(7L, "employee", UserAccount.ROLE_USER, UserAccount.WITHDRAWN), UserFixtures.user(7L, "employee"), null);
+        List<String> codes = new java.util.ArrayList<>();
+        for (UserAccount reread : rereads) {
+            given(userMapper.selectById(7L)).willReturn(reread);
+            codes.add(codeOf(() -> service.resetPassword(new AuthRequests.PasswordReset("employee", "employee@example.com", "token", "newpass99", "홍길동"))));
+        }
+        assertThat(codes).containsExactly("423 ACCOUNT_LOCKED_BY_ADMIN", "423 ACCOUNT_LOCKED_BY_ADMIN", "404 ACCOUNT_NOT_FOUND", "404 ACCOUNT_NOT_FOUND",
+                "404 ACCOUNT_NOT_FOUND");
+        assertThat(systemLogs()).containsExactly(
+                "WARN|비밀번호 재설정 거절 — 관리자 잠금 계정 (em***)|7",
+                "WARN|비밀번호 재설정 거절 — 관리자 잠금 계정 (em***)|7");
+        assertThat(systemLogs()).noneMatch(line -> line.startsWith("AUTH|비밀번호 재설정"));
+    }
+
+    // FP-297 PR #205 검수 재설정 SQL이 0행이면 200을 주지 않는다: 다시 읽어 관리자 잠금(또는 종류 없는 잠금)이면 423, 없거나 탈퇴했거나 상태가 바뀌었으면 404.
+    @Test
+    void 재설정_SQL이_0행이면_항상_예외다() {
+        given(userMapper.selectUserByLoginIdAndEmailHmac("employee", HMAC.email("employee@example.com"))).willReturn(UserFixtures.user(7L, "employee"));
+        given(userMapper.updatePasswordAndUnlock(eq(7L), anyString(), any())).willReturn(0);
+        UserAccount lockedNoType = UserFixtures.account(7L, "employee", UserAccount.ROLE_USER, UserAccount.LOCKED);
+        UserAccount withdrawn = UserFixtures.account(7L, "employee", UserAccount.ROLE_USER, UserAccount.WITHDRAWN);
+        UserAccount activeAgain = UserFixtures.user(7L, "employee");
+        java.util.Map<String, UserAccount> rereads = new java.util.LinkedHashMap<>();
+        rereads.put("종류 없는 잠금", lockedNoType);
+        rereads.put("탈퇴", withdrawn);
+        rereads.put("다시 ACTIVE", activeAgain);
+        rereads.put("행 없음", null);
+        java.util.Map<String, String> expected = java.util.Map.of("종류 없는 잠금", "423 ACCOUNT_LOCKED_BY_ADMIN", "탈퇴", "404 ACCOUNT_NOT_FOUND",
+                "다시 ACTIVE", "404 ACCOUNT_NOT_FOUND", "행 없음", "404 ACCOUNT_NOT_FOUND");
+        rereads.forEach((label, reread) -> {
+            given(userMapper.selectById(7L)).willReturn(reread);
+            assertThat(codeOf(() -> service.resetPassword(new AuthRequests.PasswordReset("employee", "employee@example.com", "token", "newpass99", "홍길동"))))
+                    .as(label).isEqualTo(expected.get(label));
+        });
+    }
+
+    // FP-297 10회 실패로 잠긴 회원이 같은 비밀번호로 재설정해도 400 SAME_PASSWORD이고 잠금은 그대로(풀리지 않음). 토큰 확인 뒤라 트랜잭션이 되돌린다.
     @Test
     void 잠긴_회원도_같은_비밀번호로는_재설정되지_않고_잠금이_남는다() {
         UserAccount locked = UserFixtures.account(7L, "employee", UserAccount.ROLE_USER, UserAccount.LOCKED);
@@ -862,7 +1005,7 @@ class AuthServiceTest {
         assertThat(codeOf(() -> service.resetPassword(new AuthRequests.PasswordReset("employee", "employee@example.com", "token", PASSWORD, "홍길동"))))
                 .isEqualTo("400 SAME_PASSWORD");
         verify(userMapper, never()).updatePasswordAndUnlock(anyLong(), anyString(), any());
-        verify(emailVerification, never()).consume(anyString(), any(), anyString(), anyLong());
+        verify(emailVerification).consume("token", EmailPurpose.RESET_PASSWORD, "employee@example.com", 7L);
     }
 
     // FP-297 관리자가 잠근 회원은 같은 비밀번호여도 423이 먼저다(순서: 관리자 잠금 거절 → 같은 비밀번호 검사).

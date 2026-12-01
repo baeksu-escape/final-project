@@ -44,8 +44,8 @@ def run(out, per_cohort=None, seed=None):
     if seed in TRAINING_SEEDS:
         raise ValueError('member seed must differ from training seeds')
     with tempfile.TemporaryDirectory() as tmp:
-        # v3.7.0 학습 데이터용 소득·지출 규칙은 시연 회원에 적용하지 않는다(시드 DB가 바뀌지 않게).
-        build_thinfile.run(tmp, per_cohort, seed, input_rules=False)
+        # 2026-11-30부터 시연 회원에도 학습 데이터와 같은 v3.7.0 소득·지출 규칙을 적용한다(모델 0.3 학습 분포와 맞춤).
+        build_thinfile.run(tmp, per_cohort, seed)
         t = Path(tmp)
         read = lambda name: pd.read_csv(t/f'{name}.csv', encoding='utf-8-sig')
         profiles, plan, monthly = read('profiles'), read('plan'), read('monthly_history')
@@ -70,7 +70,7 @@ def run(out, per_cohort=None, seed=None):
     members.to_csv(out/'members.csv', index=False, encoding='utf-8-sig')
     inputs.to_csv(out/'member_monthly_inputs.csv', index=False, encoding='utf-8-sig')
     # N-05-4 v0.2 전용 보조 출력이다. 기존 파일의 행·값·순서는 유지한다.
-    make_v02_asset_snapshots(profiles, ids, cfg['input_months']['value'][-1]).to_csv(
+    make_v02_asset_snapshots(profiles, ids, cfg['input_months']['value'][-1], cfg['young_asset_scale']).to_csv(
         out/'member_asset_snapshots_v02.csv', index=False, encoding='utf-8-sig')
     # Ledgers behind the dummy external APIs (same member IDs).
     # N-05-3 회원 계좌 ID를 기준으로 대출 종류와 금리 방식을 결정한다.
