@@ -22,7 +22,20 @@
 .loan-hint { font-size: 13px; }
 .loan-score { color: var(--bad); font-size: 13px; }
 .loan-score--met { color: var(--mint); }
+/* 상세 보기·즐겨찾기 — 같은 높이(button--sm)로 나란히, 사이 8px */
 .loan-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+/* N-37-3 즐겨찾기 — 꺼짐: 흰 면 + 옅은 테두리, 켜짐: 연한 파랑 면 + 파랑 테두리·별·글자. 누르면 별이 한 번 커졌다 돌아온다 */
+.loan-fav { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: var(--panel); color: var(--fg2);
+  transition: background .2s, border-color .2s, color .2s, transform .12s; }
+.loan-fav:hover:not(:disabled) { border-color: var(--line2); color: var(--fg); }
+.loan-fav:active:not(:disabled) { transform: scale(.97); }
+.loan-fav.is-on { border-color: var(--pri); background: color-mix(in srgb, var(--pri) 8%, var(--panel)); color: var(--pri); font-weight: 700; }
+.loan-fav.is-on:hover:not(:disabled) { border-color: var(--pri); color: var(--pri); background: color-mix(in srgb, var(--pri) 12%, var(--panel)); }
+.loan-fav:disabled { opacity: .6; cursor: progress; }
+.loan-fav__star { display: inline-block; font-size: 15px; line-height: 1; }
+.loan-fav.is-on .loan-fav__star { color: var(--pri); }
+.loan-fav__star.is-pop { animation: loan-fav-pop .38s cubic-bezier(0.34, 1.56, 0.64, 1); }
+@keyframes loan-fav-pop { 0% { transform: scale(1); } 45% { transform: scale(1.45); } 100% { transform: scale(1); } }
 .loan-actions a { text-decoration: none; }
 .loan-empty { padding: 32px; border: 1px dashed var(--line); border-radius: 12px; color: var(--mut); }
 .loan-detail-banner { padding: 32px; border-radius: 20px; color: var(--fg); background: color-mix(in srgb, var(--tone) 12%, var(--panel)); }
