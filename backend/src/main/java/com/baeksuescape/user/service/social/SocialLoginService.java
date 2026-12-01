@@ -30,7 +30,7 @@ import com.baeksuescape.user.service.AuthService;
 // FP-87 N-01-6 간편 로그인(AUTH-04·05) — avenue.auth.social.mode=DEV에서 실제 제공자 대신 개발용 가짜 제공자로 프론트 흐름을 끝까지 돌린다.
 //   시작 주소 → 프론트 콜백(?code) → 교환: 연결된 계정이면 바로 로그인, 처음이면 LINK_REQUIRED(기존 계정 연결 또는 가입).
 //   제공자마다 가짜 사용자가 하나라서, DEV에서는 먼저 연결한 계정 하나로만 그 제공자 로그인이 된다.
-// FP-291 avenue.auth.social.mode=REAL이면 시작 주소가 실제 제공자(지금은 Google, SocialOAuthClient 구현)로 보내고,
+// FP-291 avenue.auth.social.mode=REAL이면 시작 주소가 실제 제공자(Google·카카오·네이버, SocialOAuthClient 구현)로 보내고,
 //   교환이 state(10분·1회용·시작한 제공자와 시작한 브라우저의 nonce 해시에 묶음)를 확인한 뒤 code를 제공자 토큰·사용자 정보로 바꿔 같은 처리(연결 로그인 / LINK_REQUIRED)로 넘긴다.
 //   클라이언트 ID·시크릿은 환경변수로만 받는다(AvenueProperties.Social). 키가 없는 제공자는 프론트 콜백에 error를 붙여 돌려보낸다.
 @Service
@@ -82,7 +82,7 @@ public class SocialLoginService {
 
     // 시작 주소(GET /oauth2/authorization/{provider}) — DEV면 일회용 코드를 붙인 프론트 콜백 주소(nonce는 보지 않는다, state와 같은 기준).
     // FP-291 REAL이면 state를 만들어 제공자 인증 주소로 보낸다. 모르는 제공자·키 없음·state 상한이면 error를 붙인 콜백 주소(서버는 멈추지 않는다).
-    //   nonce: 시작한 브라우저가 sessionStorage에 둔 일회용 값. 해시만 state와 묶어 두고, 없거나 길이가 틀리면 Google로 보내지 않는다(로그인 CSRF 막기).
+    //   nonce: 시작한 브라우저가 sessionStorage에 둔 일회용 값. 해시만 state와 묶어 두고, 없거나 길이가 틀리면 제공자로 보내지 않는다(로그인 CSRF 막기).
     public URI authorizationRedirect(String providerKey, String nonce) {
         UriComponentsBuilder callback = UriComponentsBuilder.fromUriString(callbackUrl());
         SocialProvider provider = SocialProvider.fromKey(providerKey).orElse(null);
@@ -126,8 +126,9 @@ public class SocialLoginService {
             throw new ApiException(HttpStatus.BAD_REQUEST, "SOCIAL_PROVIDER_NOT_CONFIGURED", "지금은 이 간편 로그인을 쓸 수 없습니다.");
         }
         if (request.code() == null || request.code().isBlank()) throw invalidCode();
-        SocialUser user = client.fetchUser(keys, request.code(), callbackUrl());
-        return resolve(provider, user.providerUserId(), new AuthResponses.SocialProfile(user.name(), user.email()), false);
+        // FP-291 네이버는 토큰 요청에 state를 함께 보낸다(다른 제공자는 쓰지 않는다). 카카오는 이름 대신 닉네임만, 이메일은 없을 수 있다.
+        SocialUser user = client.fetchUser(keys, request.code(), callbackUrl(), request.state());
+        return resolve(provider, user.providerUserId(), new AuthResponses.SocialProfile(user.name(), user.email(), user.nickname()), false);
     }
 
     // DEV·REAL 공통 — 연결된 계정이면 로그인, 연결이 없거나 탈퇴 회원이면 LINK_REQUIRED(가입 화면에 채울 프로필과 연결 키).
@@ -175,11 +176,12 @@ public class SocialLoginService {
         return properties.getAuth().getSocial().getCallbackUrl();
     }
 
-    // FP-291 제공자별 키. 네이버·카카오를 더할 때 AvenueProperties.Social 필드와 함께 여기에 한 줄씩 더한다.
+    // FP-291 제공자별 키(AvenueProperties.Social). 키가 없으면 그 제공자만 "쓸 수 없음" 안내가 나온다.
     private AvenueProperties.ProviderKeys keysFor(SocialProvider provider) {
         return switch (provider) {
             case GOOGLE -> properties.getAuth().getSocial().getGoogle();
-            default -> null;
+            case KAKAO -> properties.getAuth().getSocial().getKakao();
+            case NAVER -> properties.getAuth().getSocial().getNaver();
         };
     }
 

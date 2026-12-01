@@ -299,6 +299,14 @@ class UserApiContractTest {
         assertThat(captor.getValue().nonce()).isEqualTo("n-browser-1");
         assertThat(captor.getValue().toString()).doesNotContain("g-code", "s-1", "n-browser-1");
 
+        // FP-291 카카오처럼 실명·이메일 없이 닉네임만 오면 profile.nickname에 담고 name·email은 null(JSON null)이다.
+        given(socialLoginService.exchange(any())).willReturn(AuthResponses.SocialExchange.linkRequired("link-10", "kakao",
+                new AuthResponses.SocialProfile(null, null, "카카오시험"), false));
+        mvc.perform(json(post("/api/auth/social/exchange"), "{\"code\":\"k-code\",\"state\":\"s-2\",\"nonce\":\"n-browser-2\"}"))
+                .andExpect(jsonPath("$.provider").value("kakao"))
+                .andExpect(jsonPath("$.profile.nickname").value("카카오시험"))
+                .andExpect(jsonPath("$.profile.email").isEmpty());
+
         given(socialLoginService.exchange(any())).willThrow(new ApiException(org.springframework.http.HttpStatus.BAD_GATEWAY, "SOCIAL_PROVIDER_FAILED",
                 "간편 로그인에 실패했습니다. 다시 시도해 주세요."));
         mvc.perform(json(post("/api/auth/social/exchange"), "{\"code\":\"g-code\",\"state\":\"s-1\"}"))

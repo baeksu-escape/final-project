@@ -8,6 +8,7 @@ import static com.baeksuescape.user.service.UserFixtures.PASSWORD;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.content;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
@@ -54,6 +55,7 @@ import com.baeksuescape.user.mapper.UserConsentMapper;
 import com.baeksuescape.user.mapper.UserSocialAccountMapper;
 import com.baeksuescape.user.service.social.DevSocialStore;
 import com.baeksuescape.user.service.social.GoogleOAuthTestSupport;
+import com.baeksuescape.user.service.social.OAuthClientTestSupport;
 import com.baeksuescape.user.service.social.SocialLoginService;
 
 /**
@@ -363,5 +365,124 @@ class SocialLoginRealModeTest {
         // 16자·128자는 받는다
         startGoogle("n".repeat(16));
         startGoogle("n".repeat(128));
+    }
+
+    // ---- FP-291 카카오·네이버 — Google과 같은 시작·state·nonce·교환 규칙 ----
+
+    private static final String KAKAO_ID = "test-kakao-rest-key-4410";
+    private static final String KAKAO_SECRET = "test-kakao-secret-not-real-2207";
+    private static final String NAVER_ID = "test-naver-client-id-3308";
+    private static final String NAVER_SECRET = "test-naver-secret-not-real-9915";
+
+    // 세 제공자를 한 흉내 서버(같은 RestClient)에 묶는다. 기대하지 않은 제공자 호출이 오면 흉내 서버가 시험을 실패시킨다.
+    private MockRestServiceServer allProviders() {
+        properties.getAuth().getSocial().getKakao().setClientId(KAKAO_ID);
+        properties.getAuth().getSocial().getKakao().setClientSecret(KAKAO_SECRET);
+        properties.getAuth().getSocial().getNaver().setClientId(NAVER_ID);
+        properties.getAuth().getSocial().getNaver().setClientSecret(NAVER_SECRET);
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        RestClient restClient = builder.build();
+        social = new SocialLoginService(properties, store, socialMapper, userMapper, auth, authLog, List.of(GoogleOAuthTestSupport.client(restClient),
+                OAuthClientTestSupport.kakao(restClient), OAuthClientTestSupport.naver(restClient)));
+        return server;
+    }
+
+    // 시작 주소가 그 제공자 인증 주소인지 보고 state를 꺼낸다(시크릿·nonce 원문은 주소에 없다).
+    private String start(String providerKey, String authorizationUri, String clientId, String secret) {
+        String location = social.authorizationRedirect(providerKey, NONCE).toString();
+        assertThat(location).startsWith(authorizationUri + "?").doesNotContain(secret).doesNotContain(NONCE);
+        Map<String, String> query = UriComponentsBuilder.fromUriString(location).build().getQueryParams().toSingleValueMap();
+        assertThat(query).containsEntry("client_id", clientId).containsEntry("redirect_uri", CALLBACK).containsEntry("response_type", "code");
+        return query.get("state");
+    }
+
+    private void expectKakao(MockRestServiceServer server, String userJson) {
+        server.expect(requestTo(OAuthClientTestSupport.KAKAO_TOKEN_URI))
+                .andRespond(withSuccess("{\"access_token\":\"" + ACCESS_TOKEN + "\",\"token_type\":\"bearer\"}", MediaType.APPLICATION_JSON));
+        server.expect(requestTo(OAuthClientTestSupport.KAKAO_USER_URI)).andExpect(header("Authorization", "Bearer " + ACCESS_TOKEN))
+                .andRespond(withSuccess(userJson, MediaType.APPLICATION_JSON));
+    }
+
+    @Test
+    void 카카오는_숫자_id로_연결하고_이메일_없이_닉네임만_가입_화면에_넘긴다() {
+        MockRestServiceServer server = allProviders();
+        String state = start("kakao", OAuthClientTestSupport.KAKAO_AUTHORIZATION_URI, KAKAO_ID, KAKAO_SECRET);
+        expectKakao(server, "{\"id\":4123456789,\"kakao_account\":{\"profile\":{\"nickname\":\"카카오시험\"}}}");
+
+        AuthResponses.SocialExchange result = social.exchange(new AuthRequests.SocialExchange(CODE, state, NONCE));
+
+        server.verify();
+        assertThat(result.result()).isEqualTo("LINK_REQUIRED");
+        assertThat(result.provider()).isEqualTo("kakao");
+        assertThat(result.devMode()).isFalse();
+        assertThat(result.profile()).isEqualTo(new AuthResponses.SocialProfile(null, null, "카카오시험"));
+        assertThat(store.findLinkKey(result.linkKey())).contains(new DevSocialStore.PendingLink("KAKAO", "4123456789"));
+        // 같은 state는 다시 쓸 수 없다(카카오도 부르지 않는다)
+        assertThat(codeOf(() -> social.exchange(new AuthRequests.SocialExchange(CODE, state, NONCE)))).isEqualTo("400 INVALID_SOCIAL_STATE");
+    }
+
+    @Test
+    void 네이버는_토큰_요청에_state를_함께_보내고_이름_이메일을_가입_화면에_넘긴다() {
+        MockRestServiceServer server = allProviders();
+        String state = start("naver", OAuthClientTestSupport.NAVER_AUTHORIZATION_URI, NAVER_ID, NAVER_SECRET);
+        server.expect(requestTo(OAuthClientTestSupport.NAVER_TOKEN_URI))
+                .andExpect(content().formDataContains(Map.of("state", state, "code", CODE, "client_id", NAVER_ID)))
+                .andRespond(withSuccess("{\"access_token\":\"" + ACCESS_TOKEN + "\",\"token_type\":\"bearer\"}", MediaType.APPLICATION_JSON));
+        server.expect(requestTo(OAuthClientTestSupport.NAVER_USER_URI)).andExpect(header("Authorization", "Bearer " + ACCESS_TOKEN))
+                .andRespond(withSuccess("{\"resultcode\":\"00\",\"message\":\"success\",\"response\":{\"id\":\"nv-id-1\",\"name\":\"네이버시험\","
+                        + "\"email\":\"qa.naver@example.com\"}}", MediaType.APPLICATION_JSON));
+
+        AuthResponses.SocialExchange result = social.exchange(new AuthRequests.SocialExchange(CODE, state, NONCE));
+
+        server.verify();
+        assertThat(result.result()).isEqualTo("LINK_REQUIRED");
+        assertThat(result.provider()).isEqualTo("naver");
+        assertThat(result.profile()).isEqualTo(new AuthResponses.SocialProfile("네이버시험", "qa.naver@example.com", null));
+        assertThat(store.findLinkKey(result.linkKey())).contains(new DevSocialStore.PendingLink("NAVER", "nv-id-1"));
+    }
+
+    // 다른 브라우저의 nonce·만료된 state는 제공자를 부르지 않고 400. 연결된 관리자는 403, 연결된 회원은 로그인(Google과 같은 resolve).
+    @Test
+    void 카카오_네이버도_nonce_state_관리자_차단_규칙이_Google과_같다(CapturedOutput output) {
+        MockRestServiceServer server = allProviders();
+        String kakaoState = start("kakao", OAuthClientTestSupport.KAKAO_AUTHORIZATION_URI, KAKAO_ID, KAKAO_SECRET);
+        assertThat(codeOf(() -> social.exchange(new AuthRequests.SocialExchange(CODE, kakaoState, "other-browser-nonce-0001"))))
+                .isEqualTo("400 INVALID_SOCIAL_STATE");
+        String naverState = start("naver", OAuthClientTestSupport.NAVER_AUTHORIZATION_URI, NAVER_ID, NAVER_SECRET);
+        storeClock.advance(Duration.ofMinutes(10));
+        assertThat(codeOf(() -> social.exchange(new AuthRequests.SocialExchange(CODE, naverState, NONCE)))).isEqualTo("400 INVALID_SOCIAL_STATE");
+        server.verify();
+
+        given(socialMapper.selectUserId("KAKAO", "900")).willReturn(1L);
+        given(userMapper.selectById(1L)).willReturn(UserFixtures.account(1L, "admin01", UserAccount.ROLE_ADMIN, UserAccount.ACTIVE));
+        String adminState = start("kakao", OAuthClientTestSupport.KAKAO_AUTHORIZATION_URI, KAKAO_ID, KAKAO_SECRET);
+        expectKakao(server, "{\"id\":900}");
+        assertThat(codeOf(() -> social.exchange(new AuthRequests.SocialExchange(CODE, adminState, NONCE)))).isEqualTo("403 SOCIAL_ADMIN_NOT_ALLOWED");
+        server.verify();
+        server.reset();
+
+        given(socialMapper.selectUserId("KAKAO", "901")).willReturn(7L);
+        given(userMapper.selectById(7L)).willReturn(UserFixtures.user(7L, "employee"));
+        String memberState = start("kakao", OAuthClientTestSupport.KAKAO_AUTHORIZATION_URI, KAKAO_ID, KAKAO_SECRET);
+        expectKakao(server, "{\"id\":901}");
+        AuthResponses.SocialExchange linked = social.exchange(new AuthRequests.SocialExchange(CODE, memberState, NONCE));
+        assertThat(linked.result()).isEqualTo("LINKED");
+        assertThat(tokenProvider.parse(linked.accessToken())).isPresent();
+        server.verify();
+        assertThat(output.getAll()).doesNotContain(KAKAO_SECRET, NAVER_SECRET, CODE, ACCESS_TOKEN, NONCE);
+    }
+
+    @Test
+    void 키가_없는_제공자만_쓸_수_없고_오류는_502다() {
+        MockRestServiceServer server = allProviders();
+        properties.getAuth().getSocial().getKakao().setClientSecret(null);
+        assertThat(social.authorizationRedirect("kakao", NONCE).toString()).isEqualTo(CALLBACK + "?error=social_provider_not_configured");
+        // 네이버는 그대로 쓸 수 있고, 네이버 오류(200 + error)는 502
+        String state = start("naver", OAuthClientTestSupport.NAVER_AUTHORIZATION_URI, NAVER_ID, NAVER_SECRET);
+        server.expect(requestTo(OAuthClientTestSupport.NAVER_TOKEN_URI))
+                .andRespond(withSuccess("{\"error\":\"invalid_request\",\"error_description\":\"no valid data in session\"}", MediaType.APPLICATION_JSON));
+        assertThat(codeOf(() -> social.exchange(new AuthRequests.SocialExchange(CODE, state, NONCE)))).isEqualTo("502 SOCIAL_PROVIDER_FAILED");
+        server.verify();
     }
 }

@@ -31,6 +31,9 @@ class AvenuePropertiesTest {
         AvenueProperties properties = TestKeys.properties();
         AvenueProperties.ProviderKeys google = properties.getAuth().getSocial().getGoogle();
         assertThat(google.configured()).isFalse();
+        // FP-291 카카오·네이버도 기본은 키가 없다(키 없는 PC는 지금처럼 켜지고, REAL에서 그 제공자만 쓸 수 없음 안내).
+        assertThat(properties.getAuth().getSocial().getKakao().configured()).isFalse();
+        assertThat(properties.getAuth().getSocial().getNaver().configured()).isFalse();
         properties.getAuth().getSocial().setMode(AvenueProperties.SocialMode.REAL);
         assertThatCode(properties::afterPropertiesSet).doesNotThrowAnyException();
 

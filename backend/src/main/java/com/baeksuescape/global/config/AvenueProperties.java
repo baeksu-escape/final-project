@@ -79,8 +79,10 @@ public class AvenueProperties implements InitializingBean {
         // 간편 로그인을 마친 뒤 돌려보낼 프론트 콜백 주소(프론트 SOCIAL_PATHS.CALLBACK)
         private String callbackUrl = "http://localhost:5173/oauth/callback";
         // FP-291 REAL 모드 Google 키 — application.properties에서 ${AVENUE_SOCIAL_GOOGLE_CLIENT_ID:}·${AVENUE_SOCIAL_GOOGLE_CLIENT_SECRET:}로 채운다.
-        // 네이버·카카오를 더할 때 같은 모양의 필드를 하나씩 더한다.
         private ProviderKeys google = new ProviderKeys();
+        // FP-291 카카오(REST API 키·Client Secret)·네이버(Client ID·Secret) — ${AVENUE_SOCIAL_KAKAO_CLIENT_ID:} 등 환경변수로 채운다. 없으면 그 제공자만 쓸 수 없다.
+        private ProviderKeys kakao = new ProviderKeys();
+        private ProviderKeys naver = new ProviderKeys();
     }
 
     // FP-291 간편 로그인 제공자 하나의 OAuth 클라이언트 ID·시크릿. 값이 찍히지 않도록 toString을 만들지 않는다.

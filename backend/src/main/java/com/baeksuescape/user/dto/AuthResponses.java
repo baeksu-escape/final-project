@@ -90,7 +90,12 @@ public final class AuthResponses {
         }
     }
 
-    // 제공자가 준 것처럼 보여 주는 프로필(가입 화면에 미리 채움). FP-291 REAL에서는 Google이 준 이름과, 확인된 이메일만(아니면 null).
-    public record SocialProfile(String name, String email) {
+    // 제공자가 준 것처럼 보여 주는 프로필(가입 화면에 미리 채움). FP-291 REAL에서는 제공자가 준 이름과, 확인된 이메일만(아니면 null, 카카오는 보통 null).
+    // FP-291 nickname — 실명을 주지 않는 제공자(카카오)의 별명. 가입 화면 닉네임 칸 초안으로만 쓴다(Google·네이버·DEV는 null).
+    public record SocialProfile(String name, String email, String nickname) {
+
+        public SocialProfile(String name, String email) {
+            this(name, email, null);
+        }
     }
 }
