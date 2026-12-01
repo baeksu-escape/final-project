@@ -87,10 +87,7 @@ export const SAMPLE_SCENARIO_BASE = Object.freeze({
   totalAssetAmount: 30000000,
   policyRate: Object.freeze({ baseDate: '2026-10-31', ratePct: 3 }),
   survivableAssetRatioPct: 15,
-  // mock 계산용 variableLoans에는 변동금리 대출만 담고, 응답 loanItems에는 모든 대출을 담는다.
   // N-17-1 대출 상세와 계산용 변동금리 목록은 자산·부채 mock의 동일 대출 자료에서 만든다.
-  loanItems: Object.freeze(SAMPLE_MEMBER_FINANCIAL_HEALTH.loans.map(({ loanId, loanTypeName, balanceAmount, annualRatePct, rateTypeCode, monthlyPaymentAmount }) =>
-    Object.freeze({ loanId, loanTypeName, balanceAmount, annualRatePct, rateTypeCode, monthlyPaymentAmount }))),
   variableLoans: Object.freeze(SAMPLE_MEMBER_FINANCIAL_HEALTH.loans.filter((loan) => loan.rateTypeCode === 'VARIABLE').map(({ balanceAmount, annualRatePct, monthlyPaymentAmount }) =>
     Object.freeze({ balanceAmount, annualRatePct, monthlyPaymentAmount }))),
   assumptions: Object.freeze([
