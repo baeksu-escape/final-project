@@ -54,7 +54,12 @@
 .ad-gauge__seg--caution { stroke: color-mix(in srgb, var(--warn) 18%, var(--panel2)); }
 .ad-gauge__seg--danger { stroke: color-mix(in srgb, var(--bad) 18%, var(--panel2)); }
 .ad-gauge.ad-risk--unavailable .ad-gauge__seg { stroke: var(--line); }
-.ad-gauge__value { fill: none; stroke: var(--gauge); stroke-width: 14; stroke-linecap: butt; }
+.ad-gauge__value { fill: none; stroke: var(--gauge); stroke-width: 14; stroke-linecap: butt;
+  /* 신용 리포트 게이지처럼 처음에 0에서 차오르고(1.6s), 값이 바뀌면 새 길이로 부드럽게 옮겨 간다. 움직임 줄이기 설정이면 forms.css가 끈다 */
+  /* backwards — 끝난 뒤에는 값을 붙잡지 않아야 입력이 바뀔 때 transition이 동작한다(both면 애니메이션이 값을 계속 덮어써 한 번에 채워진다) */
+  animation: ad-gauge-fill 1.6s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; transition: stroke-dasharray .8s cubic-bezier(0.2, 0.8, 0.2, 1); }
+/* 시작값의 둘째 수(빈칸)는 반원 길이보다 넉넉히 — 차오르는 동안 무늬가 반복돼 보이지 않게 */
+@keyframes ad-gauge-fill { from { stroke-dasharray: 0 1000; } }
 /* 구간 경계 — 띠를 끊어 보이게 하는 흰 눈금만(숫자 글자 없음) */
 .ad-gauge__tick { stroke: var(--panel); stroke-width: 2.5; }
 .ad-gauge__value-text { fill: var(--fg); font-size: 30px; font-weight: 800; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
@@ -75,13 +80,39 @@
    게이지·배지의 상태 색(초록·주황·빨강)은 쓰지 않는다 — "좋음·주의·위험"으로 읽히지 않게.
    CompareBar는 공통 부품이라 고치지 않고, 그 부품이 읽는 변수(나: --mint, 평균: --mut·--mut2·--line2)를 줄 단위로 바꾼다. */
 .ad-peer .card__body { gap: var(--sp-3); }
-.ad-peer__items { display: grid; gap: var(--sp-6); }
-.ad-peer__items .compare-bar-group { --row-me: var(--pri); --row-job: color-mix(in srgb, var(--pri) 62%, var(--mut)); --row-age: var(--mut); font-variant-numeric: tabular-nums; }
+/* --ad-icon-*는 여기서 미리 풀어 둔다 — 아래 줄이 막대 그룹 안에서 --mint를 파랑으로 덮어써서, 안쪽에서 var(--mint)를 쓰면 초록이 안 나온다 */
+.ad-peer__items { display: grid; --ad-icon-asset: var(--pri); --ad-icon-income: var(--mint); --ad-icon-debt: var(--bad); }
+/* 항목 제목 옆 아이콘 — 연한 원형 바탕 + 라인 아이콘 16px. 색은 위 재무 요약 % 배지와 같다(총자산 파랑 · 연소득 초록 · 총부채 빨강) */
+.ad-peer__label { display: inline-flex; align-items: center; gap: var(--sp-2); }
+/* 아이콘으로 제목 줄이 높아져 오른쪽 "단위: 원"도 세로 가운데로(공통 CompareBar 제목 줄은 align-items를 정하지 않는다) */
+.ad-peer__items .compare-bar-group > :first-child:has(.ad-peer__label) { align-items: center; }
+.ad-peer__icon { --tone: var(--ad-icon-asset); --tone-bg: color-mix(in srgb, var(--ad-icon-asset) 12%, var(--panel));
+  display: inline-grid; flex: none; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--tone-bg); color: var(--tone); }
+.ad-peer__icon svg { width: 16px; height: 16px; }
+.ad-peer__icon--annualIncomeAmount { --tone: var(--ad-icon-income); --tone-bg: var(--ok-bg); }
+.ad-peer__icon--totalDebtAmount { --tone: var(--ad-icon-debt); --tone-bg: color-mix(in srgb, var(--ad-icon-debt) 12%, var(--panel)); }
+.ad-peer__items .compare-bar-group { min-width: 0; --row-me: var(--pri); --row-job: color-mix(in srgb, var(--pri) 62%, var(--mut)); --row-age: var(--mut); font-variant-numeric: tabular-nums; }
 /* 나 — 제목 줄 다음 첫 줄(평균 줄과 달리 data-avg-index가 없다) */
 .ad-peer__items .compare-bar-group > :not([data-avg-index]) { --row-accent: var(--row-me); --mint: var(--row-accent); }
-.ad-peer__items .compare-bar-group > [data-avg-index="0"] { --row-accent: var(--row-job); }
+/* 평균 줄 — 막대만 줄 색(--line2), 이름은 차분하게(직군 평균 --fg · 연령대 평균은 기본 --mut 그대로), 금액·안내는 --fg2.
+   "나" 줄만 파랑 이름·금액이라 세 줄 이름 색이 섞여 보이지 않는다 */
+.ad-peer__items .compare-bar-group > [data-avg-index="0"] { --row-accent: var(--row-job); --mut: var(--fg); }
 .ad-peer__items .compare-bar-group > [data-avg-index="1"] { --row-accent: var(--row-age); }
-.ad-peer__items .compare-bar-group > [data-avg-index] { --line2: var(--row-accent); --mut: var(--row-accent); --mut2: var(--row-accent); }
+.ad-peer__items .compare-bar-group > [data-avg-index] { --line2: var(--row-accent); --mut2: var(--fg2); }
+/* 세 블록(총자산·연소득·총부채)을 위아래 여백 + 구분선으로 나눈다 */
+.ad-peer__items .compare-bar-group { padding-block: var(--sp-5); }
+.ad-peer__items .compare-bar-group:first-child { padding-top: var(--sp-2); }
+.ad-peer__items .compare-bar-group:last-child { padding-bottom: 0; }
+.ad-peer__items .compare-bar-group + .compare-bar-group { border-top: 1px solid var(--line); }
+/* 블록 안 줄 간격 — 공통 부품의 줄 간격(6px)은 인라인이라, 칸마다 위아래 3px을 더해 줄 사이를 약 12px로. 제목 줄 아래는 한 칸 더 */
+.ad-peer__items .compare-bar-group > :not(:first-child) > * { margin-block: 3px; }
+.ad-peer__items .compare-bar-group > :first-child { margin-bottom: var(--sp-1); }
+/* 막대가 왼쪽에서 자라난다 — 신용 리포트 SHAP 막대와 같은 곡선·길이(0.9s), 블록(총자산·연소득·총부채)마다 0.08s씩 늦게.
+   막대 칸(공통 CompareBar의 줄 > 바탕 > 채움)만 고르며, 안내 문구 줄(span)은 해당 없다 */
+.ad-peer__items .compare-bar-group > div > div > div { transform-origin: left center; animation: ad-bar-grow .9s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.ad-peer__items .compare-bar-group:nth-child(2) > div > div > div { animation-delay: .08s; }
+.ad-peer__items .compare-bar-group:nth-child(3) > div > div > div { animation-delay: .16s; }
+@keyframes ad-bar-grow { from { transform: scaleX(0); } }
 /* 평균 줄의 이름·금액은 굵기를 한 단계 낮춰 "나" 줄이 가장 돋보이게 */
 .ad-peer__items .compare-bar-group > [data-avg-index] > :first-child { font-weight: 500; }
 .ad-peer__head-bar {
@@ -136,9 +167,20 @@
 }
 .ad-green-banner__content {
   display: grid;
+  flex: 1 1 auto;
   gap: 4px;
   min-width: 0;
 }
+/* 굵은 원형 배지 — 단계 색(--tone)을 꽉 채우고 흰 굵은 선(체크·느낌표·i, 획 3.4/24).
+   기본 38px·아이콘 22px(파란 안내 제목 옆), --lg 52px·아이콘 30px(상태 배너 — 제목·설명 두 줄 높이) */
+.ad-mark { --tone: var(--pri); --mark: 38px; display: inline-grid; flex: none; place-items: center; width: var(--mark); height: var(--mark); border-radius: 50%; background: var(--tone); color: var(--pri-fg); }
+.ad-mark svg { width: 22px; height: 22px; }
+.ad-mark--lg { --mark: 52px; }
+.ad-mark--lg svg { width: 30px; height: 30px; }
+.ad-green-banner .ad-mark { --tone: var(--mint); }
+.ad-green-banner.ad-risk--caution .ad-mark { --tone: var(--warn); }
+.ad-green-banner.ad-risk--danger .ad-mark { --tone: var(--bad); }
+.ad-green-banner.ad-risk--unavailable .ad-mark { --tone: var(--mut2); }
 .ad-green-banner__badge {
   width: fit-content;
   padding: 2px 8px;
@@ -186,16 +228,18 @@
 .ad-green-banner:not(.ad-risk--safe) .ad-green-banner__action:hover { border-color: var(--pri); color: var(--pri); }
 
 /* 파란 안내 배너 — 연한 파랑 면(공통 안내 토큰 --note-*, 블랙 테마도 있음) */
-.ad-blue-banner { display: grid; gap: var(--sp-2); padding: var(--sp-5) var(--sp-6); border-radius: var(--r-lg); background: var(--note-bg); border: 1px solid var(--note-line); }
-.ad-blue-banner__title { margin: 0; font-size: 16px; font-weight: 700; letter-spacing: -0.02em; color: var(--note-fg); }
-.ad-blue-banner__list { display: grid; gap: var(--sp-1); margin: 0; padding-left: 1.2em; font-size: 13.5px; line-height: 1.6; color: var(--fg2); }
-.ad-blue-banner__list li::marker { color: var(--pri); }
+.ad-blue-banner { display: grid; gap: var(--sp-3); padding: var(--sp-6); border-radius: var(--r-lg); background: var(--note-bg); border: 1px solid var(--note-line); }
+.ad-blue-banner__title { display: flex; align-items: center; gap: var(--sp-3); margin: 0; font-size: 19px; font-weight: 800; letter-spacing: -0.02em; color: var(--note-fg); }
+/* 목록은 제목 글자 시작(배지 38px + 간격) 아래에 맞춘다. 글자는 진하게(--fg), 점은 --fg2 */
+/* 본문은 연한 파랑 면 위에서 흐리지 않게 --fg, 줄간격 1.75, 줄 사이 --sp-2 */
+.ad-blue-banner__list { display: grid; gap: var(--sp-2); margin: 0; padding-left: calc(38px + var(--sp-3) + 1.2em); font-size: 14.5px; line-height: 1.75; color: var(--fg); }
+.ad-blue-banner__list li::marker { color: var(--fg2); }
 
+/* 좁으면 배지 | 글 2열을 유지하고 버튼만 글 아래로 */
 @media (max-width: 640px) {
-  .ad-green-banner {
-    flex-direction: column;
-    align-items: flex-start;
-  }
+  .ad-green-banner { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; }
+  .ad-green-banner__action { grid-column: 2; justify-self: start; }
+  .ad-blue-banner__list { padding-left: 1.2em; }
 }
 
 /* 왼쪽 열 — 내 재무 상태 아래에 보유 대출 */

@@ -76,7 +76,7 @@
 | 400 | `INVALID_INPUT` | 입력 형식 오류(`fieldErrors` 포함) |
 | 400 | `INVALID_PASSWORD` | 비밀번호 확인 실패(MEM-02·MEM-07 등) |
 | 400 | `INVALID_VERIFICATION_CODE`, `VERIFICATION_CODE_EXPIRED`, `VERIFICATION_ATTEMPTS_EXCEEDED` | 인증번호 틀림·만료·5회 초과 |
-| 400 | `EMAIL_VERIFICATION_REQUIRED`, `SAME_EMAIL`, `SAME_PASSWORD`, `SAME_NICKNAME` | 이메일 인증 누락, 같은 값으로 변경(SAME_NICKNAME은 MEM-08, FP-222) 🆕 11/23 |
+| 400 | `EMAIL_VERIFICATION_REQUIRED`, `SAME_EMAIL`, `SAME_PASSWORD`, `SAME_NICKNAME` | 이메일 인증 누락, 같은 값으로 변경(SAME_NICKNAME은 MEM-08, FP-222) 🆕 11/23. 🆕 11/30 `SAME_PASSWORD`는 AUTH-10 비밀번호 찾기 재설정에도 쓴다(MEM-04와 같은 문구, FP-297) |
 | 400 | `SAME_JOB_TYPE` | 지금 직군과 같은 직군으로 변경(MEM-05, FP-298) 🆕 11/28 |
 | 400 | `ADMIN_CHALLENGE_INVALID`, `PASSWORD_SETUP_INVALID` | 관리자 1회용 토큰 만료·재사용 |
 | 400 | `ACCESS_REASON_REQUIRED` | ADM-08 사유 없음 |
@@ -96,9 +96,11 @@
 | 409 | `CREDIT_PROFILE_IMPORTED` | 같은 기준일에 불러온 신용 정보가 있어 직접 입력 저장 불가 |
 | 409 | `SOCIAL_ALREADY_LINKED` | 이미 연결된 간편 로그인 |
 | 409 | `CANNOT_CHANGE_SELF`, `ACCOUNT_WITHDRAWN`, `ADMIN_EMAIL_UNAVAILABLE` | 본인 잠금, 탈퇴 계정 잠금, 관리자 업무 이메일 복호화 불가 |
-| 423 | `ACCOUNT_LOCKED` | 잠긴 계정 로그인 시도(누적 10회 실패 자동 잠금 포함, FP-258) 🆕 11/26 |
+| 409 | `CANNOT_LOCK_ADMIN` | 관리자 계정 잠금 시도(ADM-06, 해제는 됨, FP-297) 🆕 11/30 |
+| 423 | `ACCOUNT_LOCKED` | 잠긴 계정 로그인 시도(누적 10회 실패 자동 잠금 포함, FP-258) 🆕 11/26. 🆕 11/30 FP-297 잠긴 계정은 비밀번호와 상관없이 423 |
+| 423 | `ACCOUNT_LOCKED_BY_ADMIN` | 관리자가 잠근 회원의 로그인·간편 로그인(AUTH-01·04·05)과 비밀번호 찾기(AUTH-08 재설정 목적·AUTH-10) — 재설정으로 풀 수 없음(FP-297) 🆕 11/30 |
 | 429 | `CODE_RESEND_TOO_SOON` | 인증번호 1분 안에 재요청 |
-| 429 | `LOGIN_TEMPORARILY_BLOCKED` | 로그인 5회 실패 뒤 5분 제한(AUTH-01·05, 문구에 남은 분, FP-258) 🆕 11/26 |
+| 429 | `LOGIN_TEMPORARILY_BLOCKED` | 로그인 5회 실패 뒤 5분 제한(AUTH-01·05, 문구에 남은 분, FP-258) 🆕 11/26. 🆕 11/30 FP-297 관리자 계정은 10회째와 그 뒤 실패마다 30분 제한(잠그지 않음) |
 | 503 | `ALT_DATA_SOURCE_UNAVAILABLE` | 기관 응답 파일 폴더 없음 |
 
 - B팀 점수 산출 오류(`INPUT_INCOMPLETE`, `REQUEST_ID_CONFLICT`, `ASSESSMENT_NOT_FOUND` 등)는 B팀 명세서 3장에 있다.
@@ -131,16 +133,16 @@
 
 | ID | 메서드 · 경로 | 기능 | 주요 표 | 인증 | 상태 |
 |---|---|---|---|---|---|
-| AUTH-01 | `POST /api/auth/login` | N-01-1 로그인 (관리자는 `{ twoFactorRequired, challengeToken, maskedEmail }`로 2단계 인증 시작, [다시 보내기]도 이 경로·1분 1번). 🆕 11/26 FP-258 5회째 실패하면 5분 동안 429 `LOGIN_TEMPORARILY_BLOCKED`, 누적 10회째 잠금 423 | `APP_USER` | 없음 | ✅ |
+| AUTH-01 | `POST /api/auth/login` | N-01-1 로그인 (관리자는 `{ twoFactorRequired, challengeToken, maskedEmail }`로 2단계 인증 시작, [다시 보내기]도 이 경로·1분 1번). 🆕 11/26 FP-258 5회째 실패하면 5분 동안 429 `LOGIN_TEMPORARILY_BLOCKED`, 누적 10회째 잠금 423. 🆕 11/30 FP-297 잠긴 계정은 비밀번호와 상관없이 423(관리자가 잠근 회원 `ACCOUNT_LOCKED_BY_ADMIN`), 관리자는 10회째부터 잠그지 않고 30분 429 | `APP_USER` | 없음 | ✅ |
 | AUTH-02 | `POST /api/auth/logout` | N-01-4 로그아웃 | — | USER·ADMIN | ✅ |
 | AUTH-03 | `GET /api/auth/me` | N-01-2 역할별 첫 화면 이동 (로그인 정보) | `APP_USER` | USER·ADMIN | ✅ |
 | AUTH-04 | `POST /api/auth/social/exchange` | N-01-6 소셜 로그인 (코드 교환) | `USER_SOCIAL_ACCOUNT` | 없음 | ✅ |
 | AUTH-05 | `POST /api/auth/social/link` | N-01-6 소셜 로그인 (계정 연결) | `USER_SOCIAL_ACCOUNT` | 없음 | ✅ |
 | AUTH-06 | `POST /api/auth/signup` | N-02-1 가입 정보 입력·형식 검사, N-02-2 필수 동의, N-02-4 계정 생성·개인정보 암호화 저장. 휴대폰 인증 필수(`phoneVerificationToken`), 이름 한글 2~20자, 닉네임 2~7자 | `APP_USER`, `USER_CONSENT` | 없음 | ✅ |
 | AUTH-07 | `POST /api/auth/email/send` | N-02-3 이메일 인증코드 발송·확인 (발송. 🆕 11/26 `purpose`에 `FIND_ID` 추가 — 가입 여부와 상관없이 보냄, FP-258) | `VERIFICATION_CODE` | 없음 | ✅ |
-| AUTH-08 | `POST /api/auth/email/verify` | N-02-3 이메일 인증코드 발송·확인 (확인. 🆕 11/26 재설정 목적은 `name`도 받아 아이디·이메일·이름이 같은 계정만 통과, 아니면 404) | `VERIFICATION_CODE` | 없음 | ✅ |
+| AUTH-08 | `POST /api/auth/email/verify` | N-02-3 이메일 인증코드 발송·확인 (확인. 🆕 11/26 재설정 목적은 `name`도 받아 아이디·이메일·이름이 같은 계정만 통과, 아니면 404. 🆕 11/30 FP-297 관리자가 잠근 회원이면 423 `ACCOUNT_LOCKED_BY_ADMIN`) | `VERIFICATION_CODE` | 없음 | ✅ |
 | AUTH-09 | `POST /api/auth/find-id` | N-03-1 아이디 찾기 (관리자 계정은 찾지 않음). 🆕 11/26 FP-258 `{ method: PHONE\|EMAIL, name, phone 또는 email, verificationToken }` → `{ maskedLoginId, loginId }` — 휴대폰(AUTH-14·15)·이메일(AUTH-07·08) `FIND_ID` 인증 토큰 필수, 통과하면 가리지 않은 아이디 | `APP_USER`(HMAC 조회), `VERIFICATION_CODE` | 없음 | ✅ |
-| AUTH-10 | `POST /api/auth/password/reset` | N-03-2 비밀번호 찾기 본인 확인, N-03-3 비밀번호 재설정 (관리자 아이디는 "없는 계정"과 같은 404). 🆕 11/26 `name` 추가 — 아이디·이메일·이름이 같은 계정만, 아니면 같은 404 | `APP_USER`, `VERIFICATION_CODE` | 없음 | ✅ |
+| AUTH-10 | `POST /api/auth/password/reset` | N-03-2 비밀번호 찾기 본인 확인, N-03-3 비밀번호 재설정 (관리자 아이디는 "없는 계정"과 같은 404). 🆕 11/26 `name` 추가 — 아이디·이메일·이름이 같은 계정만, 아니면 같은 404. 🆕 11/30 FP-297 10회 실패 잠금만 풀고, 관리자가 잠근 회원은 423 `ACCOUNT_LOCKED_BY_ADMIN`. 새 비밀번호가 지금과 같으면 400 `SAME_PASSWORD`(MEM-04와 같음, 잠금 그대로). 🆕 11/30 PR #205 검수 423·`SAME_PASSWORD`는 이메일 인증 토큰이 맞을 때만(토큰이 없거나 틀리면 늘 400 `EMAIL_VERIFICATION_REQUIRED`), 그때 토큰은 쓰이지 않은 채 남음. 재설정 SQL 0행은 423 또는 404 | `APP_USER`, `VERIFICATION_CODE` | 없음 | ✅ |
 | AUTH-11 | `POST /api/auth/admin/verify-code` | 관리자 로그인 2단계 인증 (6자리 번호). 통과 `{ token, user }`, 임시 비밀번호면 `{ passwordChangeRequired, passwordSetupToken }` | `VERIFICATION_CODE`(`ADMIN_LOGIN`) | 없음(challengeToken) | ✅ |
 | AUTH-12 | `POST /api/auth/admin/password-setup` | 관리자 첫 비밀번호 설정 `{ passwordSetupToken, newPassword }` → `{ token, user }` | `APP_USER` | 없음(setup 토큰) | ✅ (새 경로) |
 | AUTH-13 | `POST /api/auth/nickname/check` | N-02-1 닉네임 중복 확인 `{ nickname }` → `{ available }` (주소에 닉네임을 남기지 않으려고 POST, 가입 때 서버가 다시 막음) | `APP_USER` | 없음 | ✅ (FP-219, PR #89) |
@@ -313,8 +315,8 @@
 | ADM-02 | `GET /api/admin/model-performance/roc?group=…&label=…` 🆕 11/20 | N-25-3 ROC 곡선 | 위와 같음 | 동주 (FP-184) 🆕 11/20 | ✅ 🆕 11/20 |
 | ADM-03 | `GET /api/admin/stats?groupBy=WORKER_TYPE\|AGE_BAND` 🆕 11/20 | N-26-1 구분 선택(직군별·연령대별), N-26-2 요약 수치(평가 고객 수·평균 기존·대안 점수·상승폭·Standard 이상 비율 기존·대안·가입 회원 수·오늘 산출), N-26-3 기존·대안 등급 분포, N-26-4 그룹별 통계 표(🆕 11/23 기존 모델 등급 값 추가). 서비스 회원이 ACTIVE 모델로 낸 최근 SCORED 평가(🆕 11/23 ACTIVE가 아닌 모델의 평가 제외), 탈퇴 회원 제외, 값마다 계산 인원 5명 미만이면 숨김(D-26·D-28 담당자 결정) | `ASSESSMENT`, `APP_USER` | 광희 (FP-161) 🆕 11/20 | ✅ 🆕 11/20 |
 | ADM-04 | `GET /api/members/me/group-comparison` 🆕 11/23 | N-26-5 비교 분석 화면 (사용자), N-26-6 직군 × 연령 격자·선택한 집단, N-26-7 직군별·연령별 비교. 전체·직군 3·연령대 4·격자 12칸과 내 평가(`me`)를 한 번에 준다. 집계 기준은 ADM-03과 같다(ACTIVE 모델 최근 SCORED 평가, 탈퇴 제외, 값마다 5명 미만 숨김, 11/23 동주 합의). 일반 회원만(Q-8 경로) | `ASSESSMENT`, `APP_USER` | 광희 (FP-164) 🆕 11/23 | ✅ 🆕 11/23 |
-| ADM-05 | `GET /api/admin/users?q&role&status&workerType&page&size` 🆕 11/26 | N-27-1 계정 목록 조회·검색 (size 최대 100). 🆕 11/26 직군 조건 `workerType`(EMPLOYEE·SELF_EMPLOYED·FREELANCER, 선택, 틀리면 role·status와 같은 400 `INVALID_INPUT`), 응답 한 줄에 `nickname`(탈퇴 회원은 '탈퇴'+회원 번호 표시값) 추가 (FP-273) | `APP_USER` | 경환·우찬 (FP-80, FP-273) | ✅ |
-| ADM-06 | `PATCH /api/admin/users/{userId}/lock` | N-27-3 회원 계정 잠금 `{ locked, reason }` (잠글 때 reason 필수, 본인·탈퇴 409) | `APP_USER` | 경환·우찬 | ✅ |
+| ADM-05 | `GET /api/admin/users?q&role&status&workerType&page&size` 🆕 11/26 | N-27-1 계정 목록 조회·검색 (size 최대 100). 🆕 11/26 직군 조건 `workerType`(EMPLOYEE·SELF_EMPLOYED·FREELANCER, 선택, 틀리면 role·status와 같은 400 `INVALID_INPUT`), 응답 한 줄에 `nickname`(탈퇴 회원은 '탈퇴'+회원 번호 표시값) 추가 (FP-273). 🆕 11/30 `lockTypeCode`(잠금 종류 `AUTO_FAIL`·`ADMIN`, 잠기지 않았으면 null, FP-297) 추가 | `APP_USER` | 경환·우찬 (FP-80, FP-273) | ✅ |
+| ADM-06 | `PATCH /api/admin/users/{userId}/lock` | N-27-3 회원 계정 잠금 `{ locked, reason }` (잠글 때 reason 필수, 본인·탈퇴 409). 🆕 11/30 관리자 계정 잠금은 409 `CANNOT_LOCK_ADMIN`(해제는 됨), 관리자 잠금은 종류 `ADMIN`으로 남음(FP-297) | `APP_USER` | 경환·우찬 | ✅ |
 | ADM-07 | `POST /api/admin/admins` | N-27-4 관리자 계정 추가 (임시 비밀번호), `X-Step-Up-Token` 필요 | `APP_USER` | 경환·우찬 | ✅ |
 | ADM-07-1 | `POST /api/admin/admins/{userId}/temporary-password` | 관리자 임시 비밀번호 재발급 (`X-Step-Up-Token`, 본인 불가, 화면 버튼 없음) | `APP_USER` | 경환·우찬 | ✅ (새 경로) |
 | ADM-08 | `POST /api/admin/users/{userId}/credit-data` | N-35-1 열람 사유 입력·권한 검증, N-35-2 감사 로그 자동 저장 (POST: 사유를 본문으로 받는다, 감사 로그 먼저 저장 `MEMBER_DETAIL`) | `ACCESS_AUDIT_LOG`, `ASSESSMENT`, `USER_*` | 경환·우찬 | ✅ |

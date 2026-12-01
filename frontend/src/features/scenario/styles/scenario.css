@@ -1,56 +1,165 @@
-/* N-17 시나리오 테스트 화면 전용 스타일. 클래스 접두어 sc-, 기존 테마 토큰만 쓴다. */
-.sc-page { display: grid; gap: 20px; }
-.sc-heading h1 { margin: 0 0 8px; }
-.sc-heading p, .sc-hint { color: var(--mut); }
-.sc-hint { font-size: 12.5px; }
+/* N-17 시나리오 테스트 화면 전용 스타일. 클래스 접두어 sc-, 기존 테마 토큰만 쓴다.
+   순서: 제목 → 자주 해보는 상황 4칸 → 직접 조절하기 | 결과 → 예측 조건(cashFlow.css의 cf-conditions). 숫자는 모두 tabular-nums. */
+.sc-page { display: grid; gap: var(--sp-5); font-variant-numeric: tabular-nums; }
+.sc-heading { display: grid; gap: var(--sp-2); }
+.sc-heading h1 { margin: 0; }
+.sc-heading p { margin: 0; color: var(--mut); }
+.sc-hint { margin: 0; color: var(--mut); font-size: 12.5px; line-height: 1.5; }
 .sc-neg { color: var(--bad); }
 .sc-pos { color: var(--mint); }
-.sc-warn { color: var(--warn); }
-.sc-num { font-variant-numeric: tabular-nums; text-align: right; }
-.sc-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 18px; align-items: stretch; }
-/* 시나리오 카드의 위아래 여백은 28px, 좌우 여백은 20px로 설정하고 초기화 버튼을 제목 줄에 두었다. */
-.sc-controls { position: relative; padding: 28px 20px; }
-.sc-reset { position: absolute; top: 28px; right: 20px; padding: 2px 4px; border: 0; background: transparent; color: var(--fg2); font: inherit; font-size: 13.5px; cursor: pointer; }
-.sc-reset:hover { color: var(--acc); }
-.sc-controls .card__body { display: grid; flex: 1; gap: 10px; align-content: space-evenly; }
-.sc-preset { min-height: 36px; padding: 4px 12px; border-radius: 10px; border: 1px solid var(--line2); background: var(--inp); color: var(--fg2); text-align: left; cursor: pointer; font-size: 13px; }
-.sc-preset:hover { border-color: var(--vio); }
-.sc-preset[aria-pressed="true"] { background: var(--pri); border-color: var(--pri); color: var(--pri-fg); font-weight: 600; }
-.sc-field { display: grid; gap: 4px; padding-top: 6px; }
-/* 입력 안내 줄 — 높이를 고정해 문구가 바뀌어도 오른쪽 결과가 움직이지 않게 한다. 넘치면 스크롤로 읽는다. */
-.sc-status { block-size: 3.2em; overflow: auto; margin: 0; font-size: 13px; line-height: 1.5; color: var(--mut); }
+.sc-mut { color: var(--mut); }
+.sc-num, .sc-num-text { font-variant-numeric: tabular-nums; }
+
+/* 자주 해보는 상황 — 가로 4칸 카드. 왼쪽 연한 원형 바탕 + 라인 아이콘, 고른 카드는 주 색 테두리 + 연한 파랑 바탕 */
+.sc-presets { display: grid; gap: var(--sp-3); }
+.sc-presets h2 { margin: 0; font-size: var(--fs-sm); font-weight: 600; color: var(--fg2); }
+.sc-presets__list { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--sp-3); }
+.sc-preset { display: flex; align-items: center; gap: var(--sp-3); min-width: 0; padding: var(--sp-4); border: 1.5px solid transparent; border-radius: var(--r-lg);
+  background: var(--panel); color: var(--fg); font: inherit; text-align: left; cursor: pointer; transition: border-color .15s, background .15s; }
+.sc-preset:hover:not(:disabled) { border-color: color-mix(in srgb, var(--pri) 40%, transparent); }
+.sc-preset:focus-visible { outline: 2px solid var(--pri); outline-offset: 2px; }
+.sc-preset[aria-pressed="true"] { border-color: var(--pri); background: color-mix(in srgb, var(--pri) 6%, var(--panel)); }
+.sc-preset:disabled { opacity: .5; cursor: not-allowed; }
+.sc-preset__icon { display: inline-grid; flex: none; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--panel2); color: var(--fg2); }
+.sc-preset[aria-pressed="true"] .sc-preset__icon { background: color-mix(in srgb, var(--pri) 14%, var(--panel)); color: var(--pri); }
+.sc-preset__icon svg { width: 18px; height: 18px; }
+.sc-preset__text { display: grid; gap: 2px; min-width: 0; }
+.sc-preset__text b { font-size: 14.5px; font-weight: 700; }
+.sc-preset__text small { color: var(--mut); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* 본문 2열 — 왼쪽 직접 조절하기(조금 좁게) | 오른쪽 결과 */
+/* 두 카드 아래 선을 맞춘다(stretch). 결과 카드는 아래에서 세로 여백을 줄여 왼쪽보다 길지 않게 해, 늘어나는 쪽이 결과 카드가 되게 한다 */
+.sc-layout { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 5fr); gap: var(--sp-4); align-items: stretch; }
+.sc-controls, .sc-result { position: relative; }
+/* 제목 줄 오른쪽 — 초기화 버튼, 결과 기준 배지 */
+.sc-reset { position: absolute; top: 28px; right: 28px; display: inline-flex; align-items: center; gap: 4px; padding: 4px 6px; border: 0; border-radius: var(--r-sm);
+  background: transparent; color: var(--fg2); font: inherit; font-size: 13px; cursor: pointer; }
+.sc-reset svg { width: 15px; height: 15px; }
+.sc-reset:hover { background: var(--panel2); color: var(--fg); }
+.sc-result__basis { position: absolute; top: 28px; right: 28px; padding: 3px 10px; border-radius: 999px; background: var(--panel2); color: var(--mut); font-size: 12px; font-weight: 600; }
+
+/* 직접 조절하기 — 항목마다 이름 줄 → 입력(스텝퍼·금액 칸) → 칩/안내. 항목 사이 구분선 */
+.sc-controls .card__body { gap: 0; }
+/* 입력 칸을 줄인 만큼 항목 사이(위아래 --sp-6)와 칸–안내–칩 사이(--sp-3) 여백으로 채운다 */
+.sc-field { display: grid; gap: var(--sp-3); padding-block: var(--sp-6); }
+.sc-field:first-of-type { padding-top: var(--sp-2); }
+.sc-field + .sc-field { border-top: 1px solid var(--line); }
+.sc-field__head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
+.sc-field__label { font-size: 15px; font-weight: 700; color: var(--fg); }
+.sc-field__side { color: var(--mut); font-size: 12px; }
+/* 금리 스텝퍼 — [−] 값 %p [+]가 한 회색 면 안에 */
+/* 금리 스텝퍼 — 높이 44px로 컴팩트하게. [−]/[+]는 32px 원 */
+.sc-stepper { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--sp-2); padding: 6px; border-radius: var(--r); background: var(--panel2); }
+.sc-stepper__btn { display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 50%; background: var(--panel); color: var(--fg); font-family: inherit; font-size: 18px; font-weight: 600; line-height: 1; cursor: pointer; }
+.sc-stepper__btn:hover:not(:disabled) { color: var(--pri); }
+.sc-stepper__btn:disabled { opacity: .4; cursor: not-allowed; }
+.sc-stepper__value { display: flex; align-items: baseline; justify-content: center; gap: 6px; }
+.sc-stepper__value input { width: 5ch; border: 0; background: transparent; color: var(--fg); font: 800 19px/1.2 var(--f-d); text-align: right; font-variant-numeric: tabular-nums; -moz-appearance: textfield; appearance: textfield; }
+.sc-stepper__value input::-webkit-outer-spin-button, .sc-stepper__value input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.sc-stepper__value input:focus-visible { outline: 2px solid var(--pri); outline-offset: 2px; border-radius: 4px; }
+.sc-stepper__value span { color: var(--mut); font-size: 14px; }
+/* 금액 칸 — 회색 면 + 큰 굵은 금액(오른쪽) + "원". 칸 이름은 위 항목 이름과 같아 화면에서는 숨기고 스크린리더에는 읽힌다 */
+.sc-money .money-input > .form-field__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+/* 금액 칸 — 높이 44px(스텝퍼와 같게), 금액 19px */
+.sc-money .money-input { padding: 2px 14px 2px 6px; border-radius: var(--r); background: var(--panel2); }
+.sc-money .money-input__control { min-height: 40px; padding: 4px; border: 0; background: transparent; font: 800 19px/1.2 var(--f-d); }
+.sc-money .money-input__control:focus { box-shadow: none; }
+.sc-money .money-input:focus-within { box-shadow: 0 0 0 2px var(--pri); }
+.sc-money .money-input__unit { font-size: 14px; color: var(--mut); }
+/* 빠른 선택 칩 — 같은 폭으로 한 줄. 고른 칩은 주 색 테두리 + 연한 파랑 */
+.sc-chips { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; margin-top: var(--sp-1); }
+.sc-chip { min-height: 34px; padding: 4px 2px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--panel); color: var(--fg2); font: inherit; font-size: 13px;
+  font-variant-numeric: tabular-nums; white-space: nowrap; cursor: pointer; }
+.sc-chip:hover:not(:disabled) { border-color: var(--line2); color: var(--fg); }
+/* 범위를 넘는 칩 — 흐리게, 누를 수 없음 */
+.sc-chip:disabled { background: var(--panel2); color: var(--mut2); cursor: not-allowed; }
+.sc-chip[aria-pressed="true"] { border-color: var(--pri); background: color-mix(in srgb, var(--pri) 8%, var(--panel)); color: var(--pri); font-weight: 700; }
+.sc-chip:focus-visible { outline: 2px solid var(--pri); outline-offset: 1px; }
+/* 배지 — 감소(빨강 옅은 면)·증가(초록 옅은 면) */
+.sc-badge { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 999px; background: var(--panel2); color: var(--fg2); font-size: 12.5px; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.sc-badge--down { background: color-mix(in srgb, var(--bad) 10%, var(--panel)); color: var(--bad); }
+.sc-badge--up { background: var(--ok-bg); color: var(--mint); }
+.sc-status { margin: var(--sp-3) 0 0; font-size: 13px; line-height: 1.5; }
 .sc-status--warn { color: var(--warn); }
-.sc-kpi { display: grid; gap: 2px; padding: 14px; background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; }
-.sc-big { font: 700 24px/1.2 var(--f-d); font-variant-numeric: tabular-nums; }
-.sc-bars { display: grid; gap: 12px; margin-top: 16px; }
-.sc-bar-row { display: grid; grid-template-columns: 44px minmax(0, 1fr) 110px; gap: 4px 8px; align-items: center; font-size: 12.5px; }
-.sc-bar-row__title { grid-column: 1 / -1; font-size: 12.5px; font-weight: 500; color: var(--mut); }
-.sc-track { position: relative; display: block; height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
-.sc-fill { position: absolute; inset: 0 auto 0 0; border-radius: 4px; }
-.sc-fill--current { background: var(--info); }
-.sc-fill--changed { background: var(--vio); }
-.sc-fill--pos { background: var(--mint); }
-.sc-fill--neg { background: var(--bad); }
-.sc-box { margin: 16px 0 8px; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--line2); font-size: 13px; }
-.sc-box--warn { border-color: var(--warn-line); background: var(--warn-bg); color: var(--warn-fg); }
-.sc-box--ok { border-color: var(--ok-line); background: var(--ok-bg); color: var(--ok-fg); }
-/* N-17 시나리오 입력과 결과 카드의 항목·요약·비교 영역을 배치한다. */
-.sc-chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.sc-chips .sc-preset { min-height: 34px; padding: 4px 14px; border-radius: 999px; text-align: center; }
-.sc-row-field { display: grid; gap: 6px; padding-top: 10px; }
-.sc-calc { display: grid; gap: 8px; padding-top: 6px; border-top: 1px solid var(--line); }
-/* N-17-2 베스트·워스트 버튼은 카드 너비를 반씩 나눠 쓴다. */
-.sc-calc .sc-chips { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.sc-row-field__help { margin-top: -2px; }
-.sc-detail { margin-top: 18px; }
-.sc-detail__title { margin: 0 0 4px; font-size: 14px; font-weight: 600; color: var(--fg2); }
-.sc-detail > .sc-hint { margin-top: 14px; }
-.sc-answer { margin: 0 0 14px; padding: 16px 18px; border-radius: 12px; border: 1px solid var(--line2); font-size: 17px; line-height: 1.55; }
-.sc-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.sc-big--xl { font-size: 32px; }
-.sc-lines { display: grid; gap: 6px; margin: 14px 0 0; }
-.sc-lines > div { display: flex; justify-content: space-between; gap: 12px; padding: 8px 2px; border-bottom: 1px solid var(--line); font-size: 14px; }
-.sc-lines dt { color: var(--mut); }
-.sc-lines dd { margin: 0; font-variant-numeric: tabular-nums; }
-@media (max-width: 960px) { .sc-layout { grid-template-columns: 1fr; } }
-@media (max-width: 480px) { .sc-pair { grid-template-columns: 1fr; } .sc-big--xl { font-size: 26px; } }
+
+/* 결과 — 큰 금액 → 변화 배지 → 비율 막대 → 요약 → 표. 다시 계산하는 동안은 살짝 흐리게 */
+/* 왼쪽 카드 높이에 맞춰 늘어난 만큼은 표와 하단 안내 사이로 — 안내 줄이 카드 바닥 선에 붙는다 */
+.sc-result .card__body { flex: 1; gap: var(--sp-2); }
+.sc-result .card__body > :last-child { margin-top: auto; }
+.sc-result.is-stale .card__body > :not(.sc-result__state) { opacity: .6; transition: opacity .2s; }
+/* 핵심 결론 묶음 — 이름(작게) → 큰 금액 → 변화 배지·지금 값 한 줄. 묶음 안은 촘촘히, 묶음 아래는 넉넉히 */
+.sc-result__label { margin: 0 0 -4px; color: var(--pri); font-size: 13.5px; font-weight: 700; }
+.sc-result__big { margin: 0; font: 800 42px/1.15 var(--f-d); letter-spacing: -0.03em; color: var(--fg); font-variant-numeric: tabular-nums; }
+.sc-result__big small { margin-left: 2px; font-size: 20px; font-weight: 700; }
+.sc-result__change { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); }
+.sc-result__change .sc-hint { color: var(--fg2); font-size: 13px; }
+.sc-result__state { color: var(--warn); }
+.sc-result__state:empty { display: none; }
+/* 소득 사용 비율 — 쓰는 돈(연한 파랑) | 남는 돈(초록). --w는 JSX 계산값 */
+.sc-usage { display: grid; gap: var(--sp-2); margin-top: var(--sp-2); padding-top: var(--sp-3); border-top: 1px solid var(--line); }
+.sc-usage__title { margin: 0; font-size: 14px; font-weight: 700; color: var(--fg); }
+.sc-usage__bar { display: flex; gap: 3px; height: 12px; }
+/* 처음에는 왼쪽에서 자라나고(신용 리포트 SHAP 막대와 같은 곡선), 상황이 바뀌면 새 비율로 부드럽게 옮겨 간다 */
+.sc-usage__bar i { display: block; width: var(--w); min-width: 0; border-radius: 4px; transform-origin: left center;
+  animation: sc-bar-grow .9s cubic-bezier(0.2, 0.8, 0.2, 1) both; transition: width .6s cubic-bezier(0.2, 0.8, 0.2, 1); }
+@keyframes sc-bar-grow { from { transform: scaleX(0); } }
+.sc-usage__spend { background: color-mix(in srgb, var(--pri) 40%, var(--panel)); }
+.sc-usage__spend--over { background: var(--bad); }
+.sc-usage__left { background: var(--mint); }
+.sc-usage__legend { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--sp-1) var(--sp-4); margin: 0; color: var(--fg2); font-size: 13px; font-variant-numeric: tabular-nums; }
+.sc-dot { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; vertical-align: middle; }
+.sc-dot--spend { background: color-mix(in srgb, var(--pri) 40%, var(--panel)); }
+.sc-dot--left { background: var(--mint); }
+/* 요약 문장 — 회색 면. 모자랄 때는 주의 면 */
+/* 요약 문장 — 회색 면 위 진한 글자, 넉넉한 안쪽 여백·줄간격. 모자랄 때는 주의 면 */
+.sc-comment { margin: var(--sp-1) 0 0; padding: var(--sp-3) var(--sp-4); border-radius: var(--r); background: var(--panel2); color: var(--fg); font-size: 14px; line-height: 1.6; }
+.sc-comment strong { color: var(--fg); font-weight: 800; }
+.sc-comment--warn { background: var(--warn-bg); }
+/* 지금과 비교 표 — 머리줄은 회색 면, 줄마다 위아래 12px + 구분선, 이름·지금 값은 --fg2로 대비를 올린다. 남는 돈 줄은 굵게 위 선 */
+.sc-compare { display: grid; gap: var(--sp-2); padding-top: var(--sp-2); }
+.sc-compare h3 { margin: 0; font-size: 14px; font-weight: 700; color: var(--fg); }
+.sc-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.sc-table th, .sc-table td { padding: 9px 10px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+.sc-table thead th { padding-block: 6px; border-bottom: 0; background: var(--panel2); color: var(--mut); font-size: 12px; font-weight: 600; }
+.sc-table thead th:first-child { border-radius: var(--r-sm) 0 0 var(--r-sm); }
+.sc-table thead th:last-child { border-radius: 0 var(--r-sm) var(--r-sm) 0; }
+.sc-table th:first-child { text-align: left; }
+.sc-table tbody th { font-weight: 600; color: var(--fg); }
+.sc-table td { color: var(--fg2); }
+.sc-table td b { color: var(--fg); }
+.sc-table td.sc-neg { color: var(--bad); font-weight: 700; }
+.sc-table tr.is-strong th, .sc-table tr.is-strong td b { color: var(--fg); font-weight: 800; }
+.sc-table tbody tr:last-child > * { border-bottom: 0; }
+.sc-table td.sc-mut { color: var(--mut); }
+/* 하단 안내 한 줄 — 왼쪽 안내 문구, 오른쪽 [계산 기준 보기 ▾] */
+.sc-assumptions { margin-top: var(--sp-1); }
+.sc-assumptions summary { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--sp-1) var(--sp-3); list-style: none; color: var(--mut); font-size: 12.5px; line-height: 1.5; cursor: pointer; }
+.sc-assumptions summary::-webkit-details-marker { display: none; }
+.sc-assumptions__toggle { flex: none; color: var(--fg2); font-weight: 600; }
+.sc-assumptions__toggle::after { content: ' ▾'; }
+.sc-assumptions[open] .sc-assumptions__toggle::after { content: ' ▴'; }
+.sc-assumptions ul { margin: var(--sp-1) 0 0; padding-left: 1.2em; }
+
+/* 예측 결과 요약(예측 조건 카드 안, 조건과 버튼 사이) — 두 칸에 이름(작게) 위, 큰 금액 아래. 플러스 초록·마이너스 빨강, 달 이름은 진하게 */
+.sc-forecast { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-3); transition: opacity .2s; }
+.sc-forecast.is-stale { opacity: .55; }
+.sc-forecast__item { display: grid; gap: var(--sp-1); padding: var(--sp-4) var(--sp-5); border-radius: var(--r); background: var(--panel2); }
+.sc-forecast__item > span { display: flex; align-items: center; gap: var(--sp-2); color: var(--fg2); font-size: 13px; font-weight: 600; }
+.sc-forecast__month { padding: 1px 8px; border-radius: 999px; background: var(--panel); color: var(--fg); font-size: 12.5px; font-weight: 800; }
+.sc-forecast__value { font: 800 26px/1.2 var(--f-d); letter-spacing: -0.02em; color: var(--fg); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sc-forecast__value small { margin-left: 2px; font-size: 15px; font-weight: 700; }
+/* 큰 금액의 기본 글자색(--fg)보다 뒤에 둬야 빨강·초록이 이긴다 */
+.sc-forecast__value.sc-pos { color: var(--mint); }
+.sc-forecast__value.sc-neg, .sc-result__big.sc-neg { color: var(--bad); }
+
+@media (max-width: 960px) {
+  .sc-layout { grid-template-columns: 1fr; }
+  .sc-presets__list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 480px) {
+  .sc-result__big { font-size: 34px; }
+  .sc-reset, .sc-result__basis { top: 22px; right: 20px; }
+  .sc-table th, .sc-table td { padding-inline: 4px; font-size: 12.5px; }
+  .sc-forecast { grid-template-columns: 1fr; }
+  .sc-forecast__value { font-size: 22px; }
+}
