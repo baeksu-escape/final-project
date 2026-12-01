@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { CountUp, ScoreRing, TrendArea } from '../components/viz.jsx'
+import { CountUp, ScoreRing } from '../components/viz.jsx'
 import { NAV_GROUPS, PATHS } from '../config/navigation.js'
 import { useAuth } from '../auth/useAuth.js'
 import Button from '../components/Button.jsx'
@@ -8,12 +8,16 @@ import Notice from '../components/Notice.jsx'
 import ScoreGauge from '../../features/credit/components/ScoreGauge.jsx'
 import { fetchCreditReport } from '../../features/credit/api/creditApi.js'
 import { getScorePercentile } from '../../features/comparison/api/scorePercentileApi.js'
-import { getCashFlowData } from '../../features/diagnosis/api/financeApi.js'
+import { forecastCashFlow, getCashFlowData } from '../../features/diagnosis/api/financeApi.js'
 import { getMemberFinancialHealth, getScenarioBase, recalculateMemberScenario } from '../../features/diagnosis/api/diagnosisApi.js'
 import { adaptAssetDebtData } from '../../features/diagnosis/adapters/financeAdapter.js'
+import { MetricGauge } from '../../features/diagnosis/components/AssetDebtRatios.jsx'
+import { isBaselineComplete } from '../../features/diagnosis/components/useCashFlowForecast.js'
 import { ASSET_DEBT_RISK_THRESHOLDS, calculateAssetDebt } from '../../features/diagnosis/utils/financeCalculations.js'
+import { EASY_PRESETS, presetScenario, presetUnavailableReason } from '../../features/scenario/components/scenarioConfig.js'
 import { DATA_INPUT_PATHS } from '../../features/dataInput/dataInputPaths.js'
 import '../../features/credit/credit.css'
+import '../../features/diagnosis/styles/assetDebt.css'
 import './hub.css'
 
 // N-18 시뮬레이터 미리보기 — 카드 사용률 예시와 예상 점수 변화를 보여 준다.
@@ -37,6 +41,91 @@ function SimPreview() {
         <b className="num"><CountUp key={step.score} value={step.score} duration={700} /><small>점</small></b>
         <em className="num">{step.score > 701 ? `+${step.score - 701}점` : '지금 점수'}</em>
       </div>
+    </div>
+  )
+}
+
+// N-16 반원 게이지 3개 — 상세 화면(AssetDebtRatios METRICS)과 같은 이름·최대값
+const HUB_METRICS = [
+  { key: 'dsr', label: '상환 부담률', max: 80 },
+  { key: 'debtToAsset', label: '자산 대비 부채', max: 120 },
+  { key: 'debtToNetAsset', label: '순자산 대비 부채', max: 200 },
+]
+const RISK_LABELS = { safe: '안전', caution: '주의', danger: '위험', unavailable: '계산 불가' }
+
+// 금액 표시 — 음수는 빼기 기호(−), 부호를 붙일 때는 +도 쓴다
+const won = (value, signed = false) => (Number.isFinite(value)
+  ? `${value < 0 ? '−' : signed && value > 0 ? '+' : ''}${Math.abs(Math.round(value)).toLocaleString('ko-KR')}원` : '—')
+const toneOf = (value) => (value < 0 ? 'hub-neg' : value > 0 ? 'hub-pos' : '')
+
+// N-21·N-22 월별 소득 막대 미리보기 — 상세 화면 소득 추이 기본값(최근 12개월 막대)과 같은 색 규칙:
+// 연한 파랑, 마지막 달만 진한 파랑, 월 고정지출보다 적은 달은 빨강. 높이는 계산값이라 CSS 변수(--h)로만 넘긴다.
+function IncomeBarsPreview({ months, fixedExpenseAmount }) {
+  const top = Math.max(...months.map((month) => month.incomeAmount), 1)
+  const average = months.reduce((sum, month) => sum + month.incomeAmount, 0) / months.length
+  const short = Number.isFinite(fixedExpenseAmount) ? months.filter((month) => month.incomeAmount < fixedExpenseAmount).length : null
+  return (
+    <div className="hub-bars">
+      <div className="hub-bars__plot" role="img" aria-label={`최근 ${months.length}개월 월 소득: ${months.map((month) => `${month.label} ${won(month.incomeAmount)}`).join(', ')}`}>
+        {months.map((month, index) => {
+          const isShort = Number.isFinite(fixedExpenseAmount) && month.incomeAmount < fixedExpenseAmount
+          const isLast = index === months.length - 1
+          return (
+            <span key={month.label + index} className="hub-bars__col">
+              <i className={`hub-bars__bar${isShort ? ' is-short' : isLast ? ' is-last' : ''}`} style={{ '--h': `${Math.max(2, (month.incomeAmount / top) * 100)}%`, '--i': index }} />
+              <span className={isLast ? 'hub-bars__label is-last' : 'hub-bars__label'}>{month.label}</span>
+            </span>
+          )
+        })}
+      </div>
+      <dl className="hub-facts">
+        <div><dt>월평균 소득</dt><dd className="num">{won(average)}</dd></div>
+        <div><dt>고정지출보다 적게 번 달</dt><dd className={short ? 'num hub-neg' : 'num'}>{short == null ? '—' : `${short}개월`}</dd></div>
+      </dl>
+    </div>
+  )
+}
+
+// N-17·N-21 시나리오 미리보기 — 지금 한 달 소득 사용 비율 → 자주 해보는 상황 4개의 한 달 남는 돈 → 앞으로 12개월 예측 요약.
+// 상황 결과·예측은 서버 계산값 그대로이고, 못 받은 줄은 "—"로 둔다.
+function ScenarioPreview({ current, presets, forecast }) {
+  const income = current.monthlyIncomeAmount
+  const surplus = current.monthlySurplusAmount
+  const spendPct = income > 0 && surplus >= 0 ? ((income - surplus) / income) * 100 : 100
+  return (
+    <div className="hub-scn">
+      <div className="hub-scn__now">
+        <p className="hub-scn__label">지금 한 달 소득 <b className="num">{won(income)}</b> 중</p>
+        <div className="hub-scn__bar" aria-hidden="true">
+          <i className={surplus < 0 ? 'is-over' : ''} style={{ '--w': `${spendPct}%` }} />
+          {surplus > 0 && <i className="is-left" style={{ '--w': `${100 - spendPct}%` }} />}
+        </div>
+        <p className="hub-scn__legend num">
+          <span>쓰는 돈 {won(income - surplus)}</span>
+          <span className={toneOf(surplus)}>{surplus < 0 ? '모자라는 돈' : '남는 돈'} {won(Math.abs(surplus))}</span>
+        </p>
+      </div>
+      <ul className="hub-scn__list" aria-label="상황별 한 달 남는 돈">
+        {presets.map(({ preset, available, surplus: after, diff }) => (
+          <li key={preset.id}>
+            <span className="hub-scn__case"><b>{preset.title}</b><small>{preset.desc}</small></span>
+            <span className="hub-scn__value num">
+              <b className={after < 0 ? 'hub-neg' : ''}>{won(after)}</b>
+              {!available ? <small>지금 값으로는 볼 수 없어요</small>
+                : Number.isFinite(diff) && diff !== 0 && <small className={toneOf(diff)}>{won(diff, true)}</small>}
+            </span>
+          </li>
+        ))}
+      </ul>
+      {forecast && (
+        <dl className="hub-facts">
+          <div><dt>앞으로 12개월 누적 여유 자금</dt><dd className={`num ${toneOf(forecast.cumulativeSurplusAmount)}`}>{won(forecast.cumulativeSurplusAmount, true)}</dd></div>
+          <div>
+            <dt>가장 빠듯한 달{forecast.tightestMonth && ` · ${Number(String(forecast.tightestMonth.baseMonth).slice(5, 7))}월`}</dt>
+            <dd className={`num ${forecast.tightestMonth ? toneOf(forecast.tightestMonth.netAmount) : ''}`}>{forecast.tightestMonth ? won(forecast.tightestMonth.netAmount, true) : '—'}</dd>
+          </div>
+        </dl>
+      )}
     </div>
   )
 }
@@ -80,7 +169,7 @@ const COPY = {
   },
   'asset-debt': {
     headline: '가진 것과 갚을 것,\n건강한 균형인가요',
-    body: '총자산·연소득·총부채로 상환 부담률(DSR), 자산 대비 부채, 순자산 대비 부채를 계산하고 안전·주의·위험으로 알려 줍니다.',
+    body: '총자산·연소득·총부채로 세 가지 비율을 계산해 안전·주의·위험으로 알려 줘요.',
     preview: ({ ratios, unavailableReasons }) => {
       const reasons = Object.values(unavailableReasons ?? {}).filter((code) => code != null).map((code) => ASSET_DEBT_UNAVAILABLE_COPY[code] ?? ASSET_DEBT_UNAVAILABLE_COPY.unknown)
       const hasMissing = reasons.some((reason) => reason.notice === 'missing')
@@ -88,13 +177,19 @@ const COPY = {
       const hasNetAssetRisk = reasons.some((reason) => reason.notice === 'netAsset')
       return (
         <>
-          <div className="hub-preview__rings">
-            {['dsr', 'debtToAsset', 'debtToNetAsset'].map((key, index) => {
-              const value = ratios[key]
-              const reason = ASSET_DEBT_UNAVAILABLE_COPY[unavailableReasons?.[key]] ?? ASSET_DEBT_UNAVAILABLE_COPY.unknown
-              return Number.isFinite(value)
-                ? <ScoreRing key={key} value={value} max={100} label={['상환 부담률', '자산 대비 부채', '순자산 대비'][index]} sub={formatPct(value)} tone={riskTone(value, ['dsr', 'debtToAsset', 'debtToNetAsset'][index])} size={160} />
-                : <ScoreRing key={key} value={null} max={100} label={['상환 부담률', '자산 대비 부채', '순자산 대비'][index]} sub={reason.sub} tone={reason.tone ?? 'var(--line2)'} size={160} />
+          {/* 상세 화면과 같은 반원 게이지(MetricGauge) 3개 — 색은 감싼 요소의 ad-gauge ad-risk--* 가 정한다 */}
+          <div className="hub-gauges">
+            {HUB_METRICS.map((metric) => {
+              const value = Number.isFinite(ratios[metric.key]) ? ratios[metric.key] : null
+              const risk = value == null ? 'unavailable' : riskKey(value, metric.key)
+              const reason = ASSET_DEBT_UNAVAILABLE_COPY[unavailableReasons?.[metric.key]] ?? ASSET_DEBT_UNAVAILABLE_COPY.unknown
+              return (
+                <div key={metric.key} className={`hub-gauge ad-gauge ad-risk--${risk}`}>
+                  <p className="hub-gauge__head"><span>{metric.label}</span><b className="chip">{RISK_LABELS[risk]}</b></p>
+                  <MetricGauge metric={metric} value={value} risk={risk} exceedsMax={value != null && value > metric.max} />
+                  {value == null && <p className="hint hub-gauge__sub">{reason.sub}</p>}
+                </div>
+              )
             })}
           </div>
           {hasNetAssetRisk && <Notice type="warn">순자산이 0원 이하라 순자산 대비 비율을 계산할 수 없어요. 위험 단계로 보세요.</Notice>}
@@ -106,21 +201,13 @@ const COPY = {
   },
   'cash-flow': {
     headline: '들어오고 나가는 돈,\n흔들림까지 봅니다',
-    body: '월별 수입·지출과 적자가 난 달을 그래프로 보고, 소득이 얼마나 들쭉날쭉한지(변동성)도 계산합니다. 프리랜서·자영업자에게 특히 중요해요.',
-    preview: ({ points }) => (
-      <TrendArea tone="var(--mint)" unit="만" ariaLabel="최근 6개월 월 수입 추이" points={points} />
-    ),
+    body: '월별 소득이 얼마나 들쭉날쭉한지, 고정지출보다 적게 번 달이 있는지 한눈에 봐요.',
+    preview: ({ months, fixedExpenseAmount }) => <IncomeBarsPreview months={months} fixedExpenseAmount={fixedExpenseAmount} />,
   },
   scenario: {
     headline: '금리가 오르거나\n소득이 줄면 버틸 수 있을까요',
-    body: '금리 상승·소득 감소 같은 상황을 골라 보면 매달 갚을 돈과 상환 여력(소득 대비 상환 부담)이 어떻게 바뀌는지 계산합니다. 나빠질 때와 좋아질 때를 모두 볼 수 있어요.',
-    preview: ({ ratios }) => (
-      <div className="hub-preview__rings">
-        {ratios.map((ratio, index) => Number.isFinite(ratio)
-          ? <ScoreRing key={index} value={ratio} max={100} label={['지금', '금리 +2%p', '소득 -15%'][index]} sub={`상환 부담 ${formatPct(ratio)}`} tone={riskTone(ratio, 'dsr')} size={160} />
-          : <ScoreRing key={index} value={null} max={100} label={['지금', '금리 +2%p', '소득 -15%'][index]} sub="불러오지 못했어요" tone="var(--line2)" size={160} />)}
-      </div>
-    ),
+    body: '월급이 줄거나 금리가 오를 때 한 달에 얼마가 남는지, 앞으로 12개월은 어떨지 계산해요.',
+    preview: ({ current, presets, forecast }) => <ScenarioPreview current={current} presets={presets} forecast={forecast} />,
   },
   market: {
     headline: '창업 전, 동네 상권부터\n살펴보세요',
@@ -133,16 +220,10 @@ const COPY = {
   },
 }
 
-// N-16·N-17·N-21 소개 수치의 표시는 각 기능 카드와 같은 소수 첫째 자리 기준으로 맞춘다.
-function formatPct(value) {
-  return Number.isFinite(value) ? `${value.toFixed(1)}%` : '—'
-}
-
-// N-16 위험 단계 기준을 재사용해 점수 링의 의미 색을 정한다.
-function riskTone(value, key) {
+// N-16 위험 단계 기준(상세 화면과 같은 ASSET_DEBT_RISK_THRESHOLDS)으로 안전·주의·위험을 정한다.
+function riskKey(value, key) {
   const thresholds = ASSET_DEBT_RISK_THRESHOLDS[key]
-  const risk = value >= thresholds.danger ? 'danger' : value >= thresholds.caution ? 'caution' : 'safe'
-  return ({ safe: 'var(--mint)', caution: 'var(--warn)', danger: 'var(--bad)' })[risk]
+  return value >= thresholds.danger ? 'danger' : value >= thresholds.caution ? 'caution' : 'safe'
 }
 
 // N-12·N-13·N-16·N-17·N-18·N-21 조회 실패는 이 목록에만 적용한다.
@@ -253,25 +334,28 @@ export default function GroupHubPage({ groupKey }) {
     })
     return () => { active = false }
   }, [groupKey, scope, user?.userId, retries.asset])
-  // N-21 DIAG-08-1 실적이 있는 최근 6개월만 만 원 단위로 반올림해 표시한다.
+  // N-21·N-22 DIAG-08-1 최근 12개월 소득을 막대로, 저장된 월 고정지출보다 적은 달을 빨강으로 표시한다(상세 화면 기본값과 같은 12개월).
   useEffect(() => {
     if (groupKey !== 'finance') return undefined
     let active = true
     getCashFlowData(user?.userId).then((data) => {
       if (!active) return
-      const recentMonths = (data?.months ?? []).slice(-6)
-      if (recentMonths.length !== 6 || recentMonths.some((month) => !Number.isFinite(month.incomeAmount))) {
+      const months = (data?.months ?? []).slice(-12)
+      if (months.length === 0 || months.some((month) => !Number.isFinite(month.incomeAmount))) {
         setCashFlowState({ scope, status: 'empty' })
         return
       }
-      const points = recentMonths.map((month) => ({ label: `${Number(month.baseMonth.slice(5, 7))}월`, value: Math.round(month.incomeAmount / 10000) }))
-      setCashFlowState({ scope, status: 'ready', data: { points } })
+      setCashFlowState({ scope, status: 'ready', data: {
+        months: months.map((month) => ({ label: `${Number(month.baseMonth.slice(5, 7))}월`, incomeAmount: month.incomeAmount })),
+        fixedExpenseAmount: data.fixedExpenseAmount,
+      } })
     }).catch((error) => {
       if (active) setCashFlowState({ scope, status: isMissingData(error) ? 'empty' : 'error' })
     })
     return () => { active = false }
   }, [groupKey, scope, user?.userId, retries.cashFlow])
-  // N-17 DIAG-04 기준과 재계산 응답이 모두 유효할 때만 현재·조건별 상환 부담률을 표시한다.
+  // N-17 DIAG-04 자주 해보는 상황 4개(시나리오 화면과 같은 EASY_PRESETS)의 한 달 남는 돈 + N-21 앞으로 12개월 예측 요약.
+  // 지금 값은 처음 성공한 응답의 current를 쓴다. 고를 수 없는 상황(기준 금액 없음·범위 넘음)과 실패한 상황은 "—", 예측을 못 하면 요약만 뺀다.
   useEffect(() => {
     if (groupKey !== 'finance') return undefined
     let active = true
@@ -282,24 +366,32 @@ export default function GroupHubPage({ groupKey }) {
         setScenarioState({ scope, status: 'empty' })
         return
       }
-      const scenarios = await Promise.allSettled([
-        recalculateMemberScenario({ ratePctPoint: 2, incomePct: 0, expensePct: 0 }),
-        recalculateMemberScenario({ ratePctPoint: 0, incomePct: -15, expensePct: 0 }),
+      const runnable = EASY_PRESETS.map((preset) => ({ preset, ok: !presetUnavailableReason(preset, baseline) }))
+      const [results, forecast] = await Promise.all([
+        Promise.allSettled(runnable.map(({ preset, ok }) => (ok ? recalculateMemberScenario(presetScenario(preset, baseline)) : Promise.reject(new Error('unavailable'))))),
+        getCashFlowData(user?.userId).then((cashFlow) => (isBaselineComplete(cashFlow)
+          ? forecastCashFlow({ userId: user?.userId, baseline: cashFlow, conditions: { incomeVariationPct: 100, fixedExpenseAmount: cashFlow.fixedExpenseAmount, months: 12 } })
+          : null)).catch(() => null),
       ])
       if (!active) return
-      const responses = scenarios.map((result) => result.status === 'fulfilled' ? result.value : null)
-      const baseRatio = responses.find((response) => Number.isFinite(response?.current?.dsrPct))?.current?.dsrPct
-      if (!Number.isFinite(baseRatio)) {
+      const responses = results.map((result) => (result.status === 'fulfilled' ? result.value : null))
+      const current = responses.find((response) => Number.isFinite(response?.current?.monthlySurplusAmount))?.current
+      if (!current) {
         setScenarioState({ scope, status: 'error' })
-      } else {
-        const changedRatios = responses.map((response) => Number.isFinite(response?.changed?.dsrPct) ? response.changed.dsrPct : null)
-        setScenarioState({ scope, status: 'ready', data: { ratios: [baseRatio, ...changedRatios] } })
+        return
       }
+      const presets = runnable.map(({ preset, ok }, index) => ({
+        preset,
+        available: ok,
+        surplus: responses[index]?.changed?.monthlySurplusAmount ?? null,
+        diff: responses[index]?.surplusDiffAmount ?? null,
+      }))
+      setScenarioState({ scope, status: 'ready', data: { current, presets, forecast } })
     }).catch((error) => {
       if (active) setScenarioState({ scope, status: isMissingData(error) ? 'empty' : 'error' })
     })
     return () => { active = false }
-  }, [groupKey, scope, retries.scenario])
+  }, [groupKey, scope, user?.userId, retries.scenario])
   const states = {
     report: stateForScope(reportState, scope),
     comparison: stateForScope(percentileState, scope),
@@ -341,7 +433,10 @@ export default function GroupHubPage({ groupKey }) {
           <section key={tab.key} id={`hub-${tab.key}`} className="hub-section" aria-labelledby={`hub-title-${tab.key}`}>
             <p className="hub-section__tag"><span className="num">0{index + 1}</span>{tab.label}</p>
             <div className="hub-section__body">
-              <h2 id={`hub-title-${tab.key}`} className="hub-section__title" data-hub-reveal>{copy?.headline ?? tab.label}</h2>
+              {/* 제목 줄(\n)마다 따로 블록으로 그려 모든 줄이 같은 왼쪽 선에서 시작한다(pre-line 줄바꿈은 브라우저에 따라 둘째 줄이 밀려 보였다) */}
+              <h2 id={`hub-title-${tab.key}`} className="hub-section__title" data-hub-reveal>
+                {(copy?.headline ?? tab.label).split('\n').map((line, index) => <span key={index} className="hub-section__line">{line}</span>)}
+              </h2>
               <p className="hub-section__text" data-hub-reveal>{copy?.body ?? tab.description}</p>
               <Link to={tab.path} className="hub-section__cta" data-hub-reveal>{tab.label} 바로가기 <span aria-hidden="true">›</span></Link>
               {copy && (
@@ -350,7 +445,8 @@ export default function GroupHubPage({ groupKey }) {
                   {!view ? copy.preview({}) : view.status === 'ready' ? (
                     <>
                       {copy.preview(view.data)}
-                      {tab.key === 'scenario' && view.data.ratios.slice(1).some((ratio) => !Number.isFinite(ratio)) && <Button size="sm" onClick={() => retryPreview('scenario')}>다시 시도</Button>}
+                      {/* 고를 수 있는 상황인데 계산을 못 받았을 때만 다시 시도(기준 금액이 없거나 범위를 넘는 상황은 원래 "—") */}
+                      {tab.key === 'scenario' && view.data.presets.some(({ available, surplus }) => available && surplus == null) && <Button size="sm" onClick={() => retryPreview('scenario')}>다시 시도</Button>}
                     </>
                   ) : view.status === 'loading' ? (
                     <p className="hint" role="status">불러오는 중…</p>
