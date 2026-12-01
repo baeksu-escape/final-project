@@ -37,7 +37,7 @@ export default function ScenarioControls({ values, inputError, calcError, variab
   const rate = values.ratePctPoint
   const setRate = (v) => onChange('ratePctPoint', Math.min(rateField.inputMax, Math.max(rateField.inputMin, Math.round(v * 100) / 100)))
   const interest = Number.isFinite(rate) && Number.isFinite(variableLoanBalanceAmount) ? Math.round(variableLoanBalanceAmount * rate / 100 / 12) : null
-  const rateHelp = !Number.isFinite(variableLoanBalanceAmount) ? '변동금리 대출 정보가 없어 대출 갚는 돈은 계산하지 않아요.'
+  const rateHelp = !Number.isFinite(variableLoanBalanceAmount) ? '변동금리 대출 정보가 없어 원리금은 계산하지 않아요.'
     : variableLoanBalanceAmount === 0 ? '지금은 변동금리 대출이 없어서, 금리를 바꿔도 결과는 그대로예요.'
       : interest ? <>변동금리 대출 {won(variableLoanBalanceAmount)}에만 적용돼요. 이자가 한 달에 약 <strong className="sc-num">{won(Math.abs(interest))}</strong> {interest > 0 ? '늘어요' : '줄어요'}.</>
         : `변동금리 대출 ${won(variableLoanBalanceAmount)}에만 적용돼요.`

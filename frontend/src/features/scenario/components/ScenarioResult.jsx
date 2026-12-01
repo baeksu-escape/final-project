@@ -1,4 +1,5 @@
 import { Card } from '../../../common/components/index.js'
+import GlossaryTip from '../../ai/components/GlossaryTip.jsx'
 
 // 음수는 다른 금액과 같은 '−'(빼기 기호)로 — toLocaleString의 '-'(하이픈)를 쓰지 않는다
 const won = (value) => (Number.isFinite(value) ? `${value < 0 ? '−' : ''}${Math.abs(Math.round(value)).toLocaleString('ko-KR')}원` : '—')
@@ -7,14 +8,14 @@ const signedWon = (value) => (Number.isFinite(value)
 const pct = (value) => (Number.isFinite(value) ? `${value.toFixed(1)}%` : '—')
 const signedPctPoint = (value) => `${value > 0 ? '+' : '−'}${Math.abs(value).toFixed(1)}%p`
 
-// N-17-5 지금과 비교 표 — 월 소득·월 지출·대출 갚는 돈·남는 돈(원)과 상환 부담률(%). 변화는 마이너스만 빨강.
-// 대출 갚는 돈은 원리금이라 금리 변화로 바뀐 이자가 여기에 들어 있다.
+// N-17-5 지금과 비교 표 — 월 소득·월 지출·원리금·남는 돈(원)과 상환 부담률(%). 변화는 마이너스만 빨강.
+// 원리금(대출 갚는 돈)에는 금리 변화로 바뀐 이자가 들어 있다. term은 줄 이름 옆 ? 툴팁의 사전 용어(N-30-2 FP-157).
 const ROWS = [
   { key: 'monthlyIncomeAmount', label: '월 소득' },
   { key: 'monthlyExpenseAmount', label: '월 지출' },
-  { key: 'monthlyPaymentAmount', label: '대출 갚는 돈' },
+  { key: 'monthlyPaymentAmount', label: '원리금', term: '원리금' },
   { key: 'monthlySurplusAmount', label: '남는 돈', strong: true },
-  { key: 'dsrPct', label: '상환 부담률', percent: true },
+  { key: 'dsrPct', label: '상환 부담률', percent: true, term: '상환 부담률' },
 ]
 
 // N-17-5 결과 — 제목·기준 배지 → 이 상황의 남는 돈(큰 금액)과 지금 대비 변화 → 소득 사용 비율 막대 → 요약 문장 → 지금과 비교 표 → 안내.
@@ -54,7 +55,7 @@ export default function ScenarioResult({ result, assumptions, conditions, stale,
               const fmt = row.percent ? pct : won
               return (
                 <tr key={row.key} className={row.strong ? 'is-strong' : undefined}>
-                  <th scope="row">{row.label}</th>
+                  <th scope="row">{row.label}{row.term && <GlossaryTip term={row.term} />}</th>
                   <td>{fmt(before)}</td>
                   <td><b>{fmt(after)}</b></td>
                   <td className={change < 0 ? 'sc-neg' : change === 0 || change === null ? 'sc-mut' : undefined}>

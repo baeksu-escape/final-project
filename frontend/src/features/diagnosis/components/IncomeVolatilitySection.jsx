@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useAuth } from '../../../common/auth/useAuth.js'
 import { Button, Chip, SegmentedControl } from '../../../common/components/index.js'
 import { getIncomeVolatility } from '../api/incomeVolatilityApi.js'
+import GlossaryTip from '../../ai/components/GlossaryTip.jsx'
 import ChartBubble from './ChartBubble.jsx'
 import { BAR_MAX_WIDTH, BAR_RADIUS, topRoundedBar } from './topRoundedBar.js'
 import '../styles/incomeVolatility.css'
@@ -219,7 +220,7 @@ function IncomeTrendCard({ months, stats, deficitMonths, fixedExpenseRatio }) {
                 <dd>{Number.isFinite(fixedExpenseRatio) ? `최저 소득 대비 ${formatPercent(fixedExpenseRatio)}` : '비율을 확인할 수 없습니다.'}</dd>
                 <span>{formatMonth(stats.lowestMonth?.baseMonth)} {formatWon(stats.lowestMonth?.incomeAmount)}</span>
               </div>
-              <div><dt>가장 많이 번 달과 적게 번 달의 차이</dt><dd>{formatWon(stats.gapAmount)}</dd></div>
+              <div><dt>가장 많이 번 달과 적게 번 달의 차이<GlossaryTip term="소득이 가장 많은 달·적은 달" /></dt><dd>{formatWon(stats.gapAmount)}</dd></div>
             </dl>
           )}
           {all.length > 0 && <MonthlyIncomeTable rows={all} lowestBaseMonth={stats?.lowestMonth?.baseMonth} deficitMonths={deficitMonths} />}
@@ -321,13 +322,13 @@ export default function IncomeVolatilitySection({ data }) {
         </article>
         <article className={`iv-kpi${highVolatility ? ' iv-kpi--high' : ''}`}>
           <KpiIcon name="trend" />
-          <h3>소득 변동계수</h3>
+          <h3>소득 변동계수<GlossaryTip term="변동계수" /></h3>
           <p className="iv-kpi__value">{formatPercent(stats?.coefficientOfVariationPct)}</p>
           <span>{volatilityLabel}</span>
         </article>
         <article className="iv-kpi">
           <KpiIcon name="calendar" />
-          <h3>고정지출 미달 월</h3>
+          <h3>고정지출 미달 월<GlossaryTip term="고정지출" /></h3>
           <p className="iv-kpi__value">{deficits == null ? '—' : `${deficits.length}개월`}</p>
           <span>소득이 월 고정지출보다 적은 달</span>
         </article>

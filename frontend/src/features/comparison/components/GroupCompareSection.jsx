@@ -3,6 +3,7 @@ import { Card, HeatmapGrid, Notice, SegmentedControl } from '../../../common/com
 import AdminStatsTable from '../../admin/components/AdminStatsTable.jsx'
 import { groupLabel } from '../../admin/adminStatsCodes.js'
 import { getGroupComparison } from '../api/groupComparisonApi.js'
+import GlossaryTip from '../../ai/components/GlossaryTip.jsx'
 import {
   AGE_BAND_ORDER,
   CELL_METRICS,
@@ -92,7 +93,7 @@ export default function GroupCompareSection() {
       <h2 id="group-compare-title">같은 집단과 나란히 보기</h2>
       <SegmentedControl label="비교 보기" options={VIEW_OPTIONS} value={view} onChange={setView} />
       <p className="hint">
-        {data.minGroupSize}명보다 적은 집단은 개인 점수가 드러나지 않게 숨겨요(—). 전체 평균 대안 점수는{' '}
+        {data.minGroupSize}명보다 적은 집단은 개인 점수가 드러나지 않게 숨겨요(—). 전체 평균 대안 점수<GlossaryTip term="대안 신용 점수" />는{' '}
         {data.overall.avgAltScore === null ? '—' : `${data.overall.avgAltScore.toFixed(1)}점`}이에요.
         {!me && " 내 점수가 없어 '나' 표시 없이 보여 드려요."}
       </p>
