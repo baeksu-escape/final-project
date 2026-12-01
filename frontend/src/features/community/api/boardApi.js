@@ -13,7 +13,7 @@ export const BOARD_API = Object.freeze({
 })
 
 // N-06-1 글 목록·검색 — → { items: [{ postId, categoryCode, title, nickname, commentCount, createdAt, hidden, mine }], page, size, totalCount }
-// filter 'mine'은 내 글만. 늘 최신순
+// filter 'mine'은 내 글만. 최신순(검색 서버를 켠 backend에서 검색어가 있으면 관련도순, FP-304)
 // category는 글 카테고리 코드(그 카테고리의 보이는 글만)
 export function fetchPosts({ page = 1, keyword = '', filter = '', category = '' } = {}) {
   const params = new URLSearchParams({ page: String(page), size: String(PAGE_SIZE) })
