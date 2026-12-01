@@ -31,6 +31,8 @@ import org.springframework.transaction.support.TransactionOperations;
 import com.baeksuescape.global.TestKeys;
 import com.baeksuescape.global.config.AvenueProperties;
 import com.baeksuescape.global.exception.ApiException;
+import com.baeksuescape.global.log.SystemLogMapper;
+import com.baeksuescape.global.log.SystemLogService;
 import com.baeksuescape.user.dto.AuthRequests;
 import com.baeksuescape.user.dto.AuthResponses;
 import com.baeksuescape.user.dto.VerificationCode;
@@ -49,6 +51,9 @@ class PhoneVerificationServiceTest {
 
     @Mock
     private VerificationCodeMapper codeMapper;
+    // FP-299 시스템 로그 저장(가짜)
+    @Mock
+    private SystemLogMapper systemLogMapper;
 
     private final List<String> sentCodes = new ArrayList<>();
     private AvenueProperties properties;
@@ -60,7 +65,8 @@ class PhoneVerificationServiceTest {
         properties = TestKeys.properties();
         tokenService = new VerificationTokenService(properties, CLOCK);
         service = new PhoneVerificationService(codeMapper, tokenService, (phone, code, purpose) -> sentCodes.add(code), ENCODER, HMAC, properties, CLOCK,
-                new CodeSendGuard(TransactionOperations.withoutTransaction()));
+                new CodeSendGuard(TransactionOperations.withoutTransaction()),
+                new AuthEventLog(new SystemLogService(systemLogMapper, TransactionOperations.withoutTransaction(), CLOCK), TransactionOperations.withoutTransaction()));
     }
 
     private static String codeOf(Runnable action) {
@@ -86,6 +92,17 @@ class PhoneVerificationServiceTest {
     }
 
     // ---- 발송 ----
+
+    // FP-299 N-28-1 보낸 발송은 목적별 INFO 한 줄이고, 번호·코드는 넣지 않는다.
+    @Test
+    void 발송은_목적별로_INFO_로그를_남기고_번호와_코드는_넣지_않는다() {
+        service.send(new AuthRequests.PhoneSend("010-1234-5678", "SIGNUP"));
+        service.send(new AuthRequests.PhoneSend("010-1234-5678", "FIND_ID"));
+        assertThat(SystemLogAssertions.lines(systemLogMapper))
+                .containsExactly("INFO|인증코드 발송 (휴대폰·가입)|null", "INFO|인증코드 발송 (휴대폰·아이디 찾기)|null");
+        SystemLogAssertions.assertNoPersonalData(systemLogMapper, sentCodes.toArray(String[]::new));
+        SystemLogAssertions.assertNoPersonalData(systemLogMapper, PHONE, "010-1234", "5678");
+    }
 
     @Test
     void 발송하면_PHONE_행에_HMAC과_해시만_저장하고_응답에는_유효_시간만_있다() {
