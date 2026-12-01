@@ -33,6 +33,7 @@ import com.baeksuescape.user.mapper.UserAccountMapper;
 import com.baeksuescape.user.mapper.VerificationCodeMapper;
 import com.baeksuescape.user.service.AccountRules;
 import com.baeksuescape.user.service.AuthErrors;
+import com.baeksuescape.user.service.EmailVerificationService;
 import com.baeksuescape.user.service.LoginAttemptService;
 import com.baeksuescape.user.service.UserViewFactory;
 import com.baeksuescape.user.service.email.EmailCodeSender;
@@ -234,6 +235,12 @@ public class AdminAuthService {
                 && latest.getCreatedAt().isAfter(now.minus(RESEND_INTERVAL))) {
             throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, RESEND_TOO_SOON, "인증번호는 1분에 한 번만 받을 수 있습니다. 잠시 후 다시 시도해 주세요.");
         }
+        // FP-295 SMTP 모드에서 서비스 전체 오늘 인증 메일이 상한이면 보내지 않고 503(사용자 인증코드와 같은 상한). 운영자용 WARN 한 줄(주소 없이).
+        if (EmailVerificationService.dailyGlobalLimitReached(codeMapper, properties, clock)) {
+            systemLog.record(SystemLogService.Type.WARN, LOG_SOURCE,
+                    EmailVerificationService.dailyLimitLogMessage(properties, "관리자 인증번호 보내지 않음 (" + masked(admin) + ")"), admin.getUserId());
+            throw AuthErrors.emailDailyLimit();
+        }
         String code = newCode();
         VerificationCode row = new VerificationCode();
         row.setPurposeCode(PURPOSE);
@@ -244,7 +251,8 @@ public class AdminAuthService {
         row.setExpiresAt(now.plusSeconds(CODE_TTL_SECONDS));
         row.setCreatedAt(now);
         codeMapper.insertCode(row);
-        sender.send(email, code, PURPOSE);
+        // FP-295 메일에 유효 시간을 적는다. 발송이 실패하면(503 EMAIL_SEND_FAILED) 부르는 쪽 @Transactional이 번호 행을 되돌린다.
+        sender.send(email, code, PURPOSE, CODE_TTL_SECONDS);
         return new SentCode(row.getVerificationId(), email);
     }
 

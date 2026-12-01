@@ -101,7 +101,10 @@
 | 423 | `ACCOUNT_LOCKED_BY_ADMIN` | 관리자가 잠근 회원의 로그인·간편 로그인(AUTH-01·04·05)과 비밀번호 찾기(AUTH-08 재설정 목적·AUTH-10) — 재설정으로 풀 수 없음(FP-297) 🆕 11/30 |
 | 429 | `CODE_RESEND_TOO_SOON` | 인증번호 1분 안에 재요청 |
 | 429 | `LOGIN_TEMPORARILY_BLOCKED` | 로그인 5회 실패 뒤 5분 제한(AUTH-01·05, 문구에 남은 분, FP-258) 🆕 11/26. 🆕 11/30 FP-297 관리자 계정은 10회째와 그 뒤 실패마다 30분 제한(잠그지 않음) |
+| 429 | `CODE_SEND_COOLDOWN` 🆕 12/01 | 같은 이메일로 재요청 대기 시간(기본 60초) 안에 인증코드를 다시 요청(AUTH-07, 목적 무관, 관리자 번호 제외) — "인증코드는 1분에 한 번 받을 수 있습니다. N초 뒤 다시 시도해 주세요." 화면은 문구 끝 N초 동안 [인증코드 받기]를 막는다. 하루 발송 횟수는 쓰지 않는다 (FP-295) |
 | 503 | `ALT_DATA_SOURCE_UNAVAILABLE` | 기관 응답 파일 폴더 없음 |
+| 503 | `EMAIL_SEND_FAILED` 🆕 12/01 | 인증 메일을 보내지 못함(SMTP 모드의 메일 서버 오류·시간 초과) — AUTH-07 인증코드, AUTH-01 관리자 2단계 인증번호(다시 보내기 포함), ADM 재확인 번호 발송. "인증 메일을 보내지 못했습니다. 잠시 후 다시 시도해 주세요." 그 요청의 인증 기록·하루 발송 횟수는 되돌려 남지 않는다. 문구·로그에 받는 주소 없음 (FP-295) |
+| 503 | `EMAIL_DAILY_LIMIT` 🆕 12/01 | SMTP 모드에서 서비스 전체 오늘(한국 시간 0시부터) 인증 메일이 상한(기본 300통) 이상 — AUTH-07 인증코드, AUTH-01 관리자 2단계 인증번호, ADM 재확인 번호 발송. "오늘 인증 메일 발송량이 많아 잠시 보낼 수 없습니다. 내일 다시 시도해 주세요." 시스템 로그 WARN 한 줄(주소 없음). 동시 요청으로 몇 통 넘을 수 있다. LOG·FIXED 모드는 보지 않는다 (FP-295) |
 
 - B팀 점수 산출 오류(`INPUT_INCOMPLETE`, `REQUEST_ID_CONFLICT`, `ASSESSMENT_NOT_FOUND` 등)는 B팀 명세서 3장에 있다.
 
@@ -131,13 +134,13 @@
 
 | ID | 메서드 · 경로 | 기능 | 주요 표 | 인증 | 상태 |
 |---|---|---|---|---|---|
-| AUTH-01 | `POST /api/auth/login` | N-01-1 로그인 (관리자는 `{ twoFactorRequired, challengeToken, maskedEmail }`로 2단계 인증 시작, [다시 보내기]도 이 경로·1분 1번). 🆕 11/26 FP-258 5회째 실패하면 5분 동안 429 `LOGIN_TEMPORARILY_BLOCKED`, 누적 10회째 잠금 423. 🆕 11/30 FP-297 잠긴 계정은 비밀번호와 상관없이 423(관리자가 잠근 회원 `ACCOUNT_LOCKED_BY_ADMIN`), 관리자는 10회째부터 잠그지 않고 30분 429 | `APP_USER` | 없음 | ✅ |
+| AUTH-01 | `POST /api/auth/login` | N-01-1 로그인 (관리자는 `{ twoFactorRequired, challengeToken, maskedEmail }`로 2단계 인증 시작, [다시 보내기]도 이 경로·1분 1번). 🆕 11/26 FP-258 5회째 실패하면 5분 동안 429 `LOGIN_TEMPORARILY_BLOCKED`, 누적 10회째 잠금 423. 🆕 11/30 FP-297 잠긴 계정은 비밀번호와 상관없이 423(관리자가 잠근 회원 `ACCOUNT_LOCKED_BY_ADMIN`), 관리자는 10회째부터 잠그지 않고 30분 429. 🆕 12/01 FP-295 일반 회원이 10회째로 잠기는 순간 한 번 본인 이메일로 잠금 알림 메일(잠금 커밋 뒤, 비밀번호 찾기로 풀 수 있다는 안내). 발송이 실패해도 423·잠금은 그대로이고 시스템 로그 WARN만(AUTH-05 연결도 같음). 관리자 인증번호 발송 실패는 503 `EMAIL_SEND_FAILED`. 🆕 12/01 FP-295 보안 보강 SMTP 모드에서 서비스 전체 하루 인증 메일 상한(기본 300통)이면 관리자 인증번호도 503 `EMAIL_DAILY_LIMIT`(1분 재전송 규칙은 그대로), 잠금 알림 메일은 보내지 않고 시스템 로그 WARN만 | `APP_USER` | 없음 | ✅ |
 | AUTH-02 | `POST /api/auth/logout` | N-01-4 로그아웃 | — | USER·ADMIN | ✅ |
 | AUTH-03 | `GET /api/auth/me` | N-01-2 역할별 첫 화면 이동 (로그인 정보) | `APP_USER` | USER·ADMIN | ✅ |
 | AUTH-04 | `POST /api/auth/social/exchange` | N-01-6 소셜 로그인 (코드 교환) | `USER_SOCIAL_ACCOUNT` | 없음 | ✅ |
 | AUTH-05 | `POST /api/auth/social/link` | N-01-6 소셜 로그인 (계정 연결) | `USER_SOCIAL_ACCOUNT` | 없음 | ✅ |
 | AUTH-06 | `POST /api/auth/signup` | N-02-1 가입 정보 입력·형식 검사, N-02-2 필수 동의, N-02-4 계정 생성·개인정보 암호화 저장. 휴대폰 인증 필수(`phoneVerificationToken`), 이름 한글 2~20자, 닉네임 2~7자 | `APP_USER`, `USER_CONSENT` | 없음 | ✅ |
-| AUTH-07 | `POST /api/auth/email/send` | N-02-3 이메일 인증코드 발송·확인 (발송. 🆕 11/26 `purpose`에 `FIND_ID` 추가 — 가입 여부와 상관없이 보냄, FP-258) | `VERIFICATION_CODE` | 없음 | ✅ |
+| AUTH-07 | `POST /api/auth/email/send` | N-02-3 이메일 인증코드 발송·확인 (발송. 🆕 11/26 `purpose`에 `FIND_ID` 추가 — 가입 여부와 상관없이 보냄, FP-258). 🆕 12/01 FP-295 SMTP 모드는 목적별 제목의 UTF-8 HTML 메일(코드·유효 시간·무시 안내, 이름·아이디 없음), 발송 실패 503 `EMAIL_SEND_FAILED`(인증 기록·하루 횟수 남지 않음). 🆕 12/01 FP-295 보안 보강 같은 이메일은 60초에 한 번(목적 무관, `avenue.auth.email.resend-wait-seconds`) — 더 빨리 부르면 429 `CODE_SEND_COOLDOWN`(문구 끝 "N초 뒤"가 남은 초, 하루 횟수 안 씀). SMTP 모드에서 서비스 전체 오늘 인증 메일이 상한(기본 300통, `avenue.auth.email.daily-global-limit`) 이상이면 503 `EMAIL_DAILY_LIMIT` | `VERIFICATION_CODE` | 없음 | ✅ |
 | AUTH-08 | `POST /api/auth/email/verify` | N-02-3 이메일 인증코드 발송·확인 (확인. 🆕 11/26 재설정 목적은 `name`도 받아 아이디·이메일·이름이 같은 계정만 통과, 아니면 404. 🆕 11/30 FP-297 관리자가 잠근 회원이면 423 `ACCOUNT_LOCKED_BY_ADMIN`) | `VERIFICATION_CODE` | 없음 | ✅ |
 | AUTH-09 | `POST /api/auth/find-id` | N-03-1 아이디 찾기 (관리자 계정은 찾지 않음). 🆕 11/26 FP-258 `{ method: PHONE\|EMAIL, name, phone 또는 email, verificationToken }` → `{ maskedLoginId, loginId }` — 휴대폰(AUTH-14·15)·이메일(AUTH-07·08) `FIND_ID` 인증 토큰 필수, 통과하면 가리지 않은 아이디 | `APP_USER`(HMAC 조회), `VERIFICATION_CODE` | 없음 | ✅ |
 | AUTH-10 | `POST /api/auth/password/reset` | N-03-2 비밀번호 찾기 본인 확인, N-03-3 비밀번호 재설정 (관리자 아이디는 "없는 계정"과 같은 404). 🆕 11/26 `name` 추가 — 아이디·이메일·이름이 같은 계정만, 아니면 같은 404. 🆕 11/30 FP-297 10회 실패 잠금만 풀고, 관리자가 잠근 회원은 423 `ACCOUNT_LOCKED_BY_ADMIN`. 새 비밀번호가 지금과 같으면 400 `SAME_PASSWORD`(MEM-04와 같음, 잠금 그대로). 🆕 11/30 PR #205 검수 423·`SAME_PASSWORD`는 이메일 인증 토큰이 맞을 때만(토큰이 없거나 틀리면 늘 400 `EMAIL_VERIFICATION_REQUIRED`), 그때 토큰은 쓰이지 않은 채 남음. 재설정 SQL 0행은 423 또는 404 | `APP_USER`, `VERIFICATION_CODE` | 없음 | ✅ |

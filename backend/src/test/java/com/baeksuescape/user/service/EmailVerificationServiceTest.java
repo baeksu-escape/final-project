@@ -132,6 +132,138 @@ class EmailVerificationServiceTest {
         assertThat(sentCodes).isEmpty();
     }
 
+    // ---- FP-295 재요청 대기·서비스 전체 하루 상한 ----
+
+    // 같은 이메일로 마지막 코드를 만든 지 60초가 안 됐으면 429와 남은 초. 목적이 달라도 같은 이메일(HMAC)이면 막힌다.
+    // 대기에 걸린 요청은 하루 횟수를 세지도, 기록을 남기지도 않는다.
+    @Test
+    void 같은_이메일로_60초_안에_다시_요청하면_목적과_상관없이_429와_남은_초이고_하루_횟수를_쓰지_않는다() {
+        given(codeMapper.selectLatestSentAt("EMAIL", HMAC.email(EMAIL))).willReturn(NOW.minusSeconds(30));
+        for (String purpose : new String[] { "SIGNUP", "FIND_ID", "RESET_PASSWORD", "CHANGE_EMAIL" }) {
+            assertThatThrownBy(() -> service.send(new AuthRequests.EmailSend(EMAIL, purpose, "newbie01"))).as(purpose)
+                    .isInstanceOfSatisfying(ApiException.class, e -> {
+                        assertThat(e.getStatus().value() + " " + e.getCode()).isEqualTo("429 CODE_SEND_COOLDOWN");
+                        assertThat(e.getMessage()).isEqualTo("인증코드는 1분에 한 번 받을 수 있습니다. 30초 뒤 다시 시도해 주세요.");
+                    });
+        }
+        verify(codeMapper, never()).countSentSince(anyString(), anyString(), any());
+        verify(codeMapper, never()).insertCode(any());
+        assertThat(sentCodes).isEmpty();
+        assertThat(SystemLogAssertions.lines(systemLogMapper)).isEmpty();
+
+        // 남은 시간은 올림(59.5초 남음 → 60초), 정확히 60초가 지나면 보낸다.
+        given(codeMapper.selectLatestSentAt("EMAIL", HMAC.email(EMAIL))).willReturn(NOW.minusNanos(500_000_000));
+        assertThat(codeOf(() -> service.send(new AuthRequests.EmailSend(EMAIL, "SIGNUP", null)))).isEqualTo("429 CODE_SEND_COOLDOWN");
+        given(codeMapper.selectLatestSentAt("EMAIL", HMAC.email(EMAIL))).willReturn(NOW.minusSeconds(60));
+        assertThat(codeOf(() -> service.send(new AuthRequests.EmailSend(EMAIL, "SIGNUP", null)))).isEqualTo("no error");
+        assertThat(sentCodes).hasSize(1);
+    }
+
+    @Test
+    void 재요청_대기_시간은_설정으로_바꾸고_0이면_기다리지_않는다() {
+        given(codeMapper.selectLatestSentAt("EMAIL", HMAC.email(EMAIL))).willReturn(NOW.minusSeconds(30));
+        properties.getAuth().getEmail().setResendWaitSeconds(10);
+        assertThat(codeOf(() -> service.send(new AuthRequests.EmailSend(EMAIL, "SIGNUP", null)))).isEqualTo("no error");
+
+        properties.getAuth().getEmail().setResendWaitSeconds(90);
+        assertThatThrownBy(() -> service.send(new AuthRequests.EmailSend(EMAIL, "SIGNUP", null)))
+                .hasMessage("인증코드는 90초에 한 번 받을 수 있습니다. 60초 뒤 다시 시도해 주세요.");
+
+        properties.getAuth().getEmail().setResendWaitSeconds(0);
+        org.mockito.Mockito.clearInvocations(codeMapper);
+        assertThat(codeOf(() -> service.send(new AuthRequests.EmailSend(EMAIL, "SIGNUP", null)))).isEqualTo("no error");
+        verify(codeMapper, never()).selectLatestSentAt(anyString(), anyString());
+    }
+
+    // SMTP 모드에서 오늘 이메일 인증 기록이 상한(기본 300) 이상이면 503이고, 저장·발송 없이 시스템 로그 WARN 한 줄(주소 없음).
+    @Test
+    void SMTP_모드는_오늘_전체_발송이_상한이면_503과_WARN이고_보내지_않는다() {
+        LocalDateTime today = NOW.toLocalDate().atStartOfDay();
+        properties.getAuth().getEmail().setMode(AvenueProperties.EmailMode.SMTP);
+        given(codeMapper.countChannelSince("EMAIL", today)).willReturn(300);
+
+        assertThat(codeOf(() -> service.send(new AuthRequests.EmailSend(EMAIL, "FIND_ID", null)))).isEqualTo("503 EMAIL_DAILY_LIMIT");
+        assertThatThrownBy(() -> service.send(new AuthRequests.EmailSend(EMAIL, "SIGNUP", null)))
+                .hasMessage("오늘 인증 메일 발송량이 많아 잠시 보낼 수 없습니다. 내일 다시 시도해 주세요.");
+        verify(codeMapper, never()).insertCode(any());
+        assertThat(sentCodes).isEmpty();
+        assertThat(SystemLogAssertions.lines(systemLogMapper)).containsExactly(
+                "WARN|인증 메일 하루 발송 상한(300통) 도달 — 인증코드 보내지 않음 (이메일·아이디 찾기)|null",
+                "WARN|인증 메일 하루 발송 상한(300통) 도달 — 인증코드 보내지 않음 (이메일·가입)|null");
+        SystemLogAssertions.assertNoPersonalData(systemLogMapper, EMAIL, "@", "newbie");
+
+        // 299통이면 보낸다. 상한은 설정으로 바꾼다.
+        given(codeMapper.countChannelSince("EMAIL", today)).willReturn(299);
+        assertThat(codeOf(() -> service.send(new AuthRequests.EmailSend(EMAIL, "SIGNUP", null)))).isEqualTo("no error");
+        properties.getAuth().getEmail().setDailyGlobalLimit(5);
+        given(codeMapper.countChannelSince("EMAIL", today)).willReturn(5);
+        assertThat(codeOf(() -> service.send(new AuthRequests.EmailSend(EMAIL, "SIGNUP", null)))).isEqualTo("503 EMAIL_DAILY_LIMIT");
+        assertThat(sentCodes).hasSize(1);
+    }
+
+    @Test
+    void LOG_FIXED_모드는_전체_하루_상한을_보지_않는다() {
+        given(codeMapper.countChannelSince(anyString(), any())).willReturn(1000);
+        assertThat(codeOf(() -> service.send(new AuthRequests.EmailSend(EMAIL, "SIGNUP", null)))).isEqualTo("no error");
+        properties.getAuth().getEmail().setMode(AvenueProperties.EmailMode.FIXED);
+        properties.getAuth().getEmail().setFixedCode("123456");
+        assertThat(codeOf(() -> service.send(new AuthRequests.EmailSend("other@example.com", "SIGNUP", null)))).isEqualTo("no error");
+        verify(codeMapper, never()).countChannelSince(anyString(), any());
+        assertThat(sentCodes).hasSize(2);
+    }
+
+    // FP-295 메일 발송이 실패하면(503 EMAIL_SEND_FAILED) 발송과 같은 트랜잭션이 되돌아가 인증 기록(=하루 발송 횟수)이 남지 않고, 발송 로그도 없다.
+    //   실제 TransactionTemplate과 mock 트랜잭션 관리자로 되돌림·커밋 없음을 본다. 성공하면 커밋하고 발송 로그를 남긴다.
+    @Test
+    void 메일_발송이_실패하면_503이고_인증_기록을_되돌리고_발송_로그가_없다() {
+        org.springframework.transaction.PlatformTransactionManager transactionManager =
+                org.mockito.Mockito.mock(org.springframework.transaction.PlatformTransactionManager.class);
+        org.springframework.transaction.TransactionStatus status = new org.springframework.transaction.support.SimpleTransactionStatus();
+        given(transactionManager.getTransaction(any())).willReturn(status);
+        List<Integer> validSeconds = new ArrayList<>();
+        com.baeksuescape.user.service.email.EmailCodeSender failing = new com.baeksuescape.user.service.email.EmailCodeSender() {
+            @Override
+            public void send(String email, String code, String purpose) {
+                throw new AssertionError("유효 시간을 넘기는 4인자 send를 불러야 한다");
+            }
+
+            @Override
+            public void send(String email, String code, String purpose, int seconds) {
+                validSeconds.add(seconds);
+                throw AuthErrors.emailSendFailed();
+            }
+        };
+        EmailVerificationService failingService = new EmailVerificationService(codeMapper, userMapper, tokenService, failing, ENCODER, HMAC, CRYPTO,
+                properties, CLOCK, new CodeSendGuard(new org.springframework.transaction.support.TransactionTemplate(transactionManager)),
+                new AuthEventLog(new SystemLogService(systemLogMapper, TransactionOperations.withoutTransaction(), CLOCK), TransactionOperations.withoutTransaction()));
+
+        assertThatThrownBy(() -> failingService.send(new AuthRequests.EmailSend(EMAIL, "SIGNUP", null)))
+                .isInstanceOfSatisfying(ApiException.class, e -> {
+                    assertThat(e.getStatus().value()).isEqualTo(503);
+                    assertThat(e.getCode()).isEqualTo("EMAIL_SEND_FAILED");
+                    assertThat(e.getMessage()).isEqualTo("인증 메일을 보내지 못했습니다. 잠시 후 다시 시도해 주세요.").doesNotContain(EMAIL);
+                });
+        assertThat(validSeconds).containsExactly(EmailVerificationService.CODE_TTL_SECONDS);
+        org.mockito.InOrder order = org.mockito.Mockito.inOrder(transactionManager, codeMapper);
+        order.verify(transactionManager).getTransaction(any());
+        order.verify(codeMapper).insertCode(any());
+        order.verify(transactionManager).rollback(status);
+        verify(transactionManager, never()).commit(any());
+        assertThat(SystemLogAssertions.lines(systemLogMapper)).isEmpty();
+
+        // 같은 틀로 성공하면 커밋하고 발송 로그(INFO)를 남긴다.
+        org.springframework.transaction.PlatformTransactionManager okManager =
+                org.mockito.Mockito.mock(org.springframework.transaction.PlatformTransactionManager.class);
+        org.springframework.transaction.TransactionStatus okStatus = new org.springframework.transaction.support.SimpleTransactionStatus();
+        given(okManager.getTransaction(any())).willReturn(okStatus);
+        EmailVerificationService okService = new EmailVerificationService(codeMapper, userMapper, tokenService, (email, code, purpose) -> sentCodes.add(code),
+                ENCODER, HMAC, CRYPTO, properties, CLOCK, new CodeSendGuard(new org.springframework.transaction.support.TransactionTemplate(okManager)),
+                new AuthEventLog(new SystemLogService(systemLogMapper, TransactionOperations.withoutTransaction(), CLOCK), TransactionOperations.withoutTransaction()));
+        okService.send(new AuthRequests.EmailSend(EMAIL, "SIGNUP", null));
+        verify(okManager).commit(okStatus);
+        assertThat(SystemLogAssertions.lines(systemLogMapper)).containsExactly("INFO|인증코드 발송 (이메일·가입)|null");
+    }
+
     @Test
     void 모르는_목적과_틀린_이메일_형식은_400() {
         assertThat(codeOf(() -> service.send(new AuthRequests.EmailSend(EMAIL, "UNKNOWN", null)))).isEqualTo("400 INVALID_INPUT");
@@ -158,6 +290,26 @@ class EmailVerificationServiceTest {
         assertThat(codeOf(() -> service.send(new AuthRequests.EmailSend("a+b@example.com", "SIGNUP", null)))).isEqualTo("400 INVALID_INPUT");
         assertThat(codeOf(() -> service.send(new AuthRequests.EmailSend("a+b@example.com", "CHANGE_EMAIL", null)))).isEqualTo("400 INVALID_INPUT");
         assertThat(codeOf(() -> service.send(new AuthRequests.EmailSend("not-an-email", "FIND_ID", null)))).isEqualTo("400 INVALID_INPUT");
+        assertThat(sentCodes).hasSize(2);
+    }
+
+    // FP-295 리뷰: 받는 주소는 하나 — 찾기·재설정 기본 형식도 주소 목록·표시 이름으로 읽힐 글자, 공백·제어 문자가 있으면 400(보내지 않음).
+    @Test
+    void 찾기와_재설정은_주소_구분_문자가_든_이메일을_400으로_막고_더하기_점_주소는_보낸다() {
+        List<String> rejected = List.of("a,b@example.com", "a@example.com,b@example.com", "a;b@example.com", "<a@example.com>",
+                "\"a\"@example.com", "a(b)@example.com", "a[b]@example.com", "a\\b@example.com", "a:b@example.com",
+                "a b@example.com", "a\tb@example.com", "a" + (char) 1 + "b@example.com", "a" + (char) 0x7F + "b@example.com",
+                "a" + (char) 0x3000 + "b@example.com", "a" + (char) 0xFEFF + "b@example.com", "a@example.com;b");
+        for (String email : rejected) {
+            assertThat(codeOf(() -> service.send(new AuthRequests.EmailSend(email, "FIND_ID", null)))).as(email).isEqualTo("400 INVALID_INPUT");
+            assertThat(codeOf(() -> service.send(new AuthRequests.EmailSend(email, "RESET_PASSWORD", "newbie01")))).as(email)
+                    .isEqualTo("400 INVALID_INPUT");
+        }
+        assertThat(sentCodes).isEmpty();
+
+        assertThat(codeOf(() -> service.send(new AuthRequests.EmailSend("a+b@example.com", "FIND_ID", null)))).isEqualTo("no error");
+        assertThat(codeOf(() -> service.send(new AuthRequests.EmailSend("first.last_x-y@example.co.kr", "RESET_PASSWORD", "newbie01"))))
+                .isEqualTo("no error");
         assertThat(sentCodes).hasSize(2);
     }
 

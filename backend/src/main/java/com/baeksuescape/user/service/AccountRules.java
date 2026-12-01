@@ -44,7 +44,10 @@ public final class AccountRules {
     }
 
     // FP-258 N-03-1·N-03-2 기존 이메일 기본 형식(새 규칙 전 develop 규칙, 100자 이하). 아이디·비밀번호 찾기와 관리자 업무 이메일이 쓴다.
-    private static final Pattern BASIC_EMAIL = Pattern.compile("^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$");
+    // FP-295 리뷰: 받는 주소는 하나 — 주소 목록·표시 이름으로 읽힐 수 있는 글자(, ; < > " ( ) [ ] \ :)와 공백(유니코드 포함)·제어 문자를 거절한다.
+    private static final String BASIC_EMAIL_CHAR = "[^@,;<>\"()\\[\\]\\\\:\\p{IsWhite_Space}\\x00-\\x1F\\x7F-\\x9F\\x{FEFF}]";
+    private static final Pattern BASIC_EMAIL = Pattern.compile(
+            "^" + BASIC_EMAIL_CHAR + "+@" + BASIC_EMAIL_CHAR + "+\\." + BASIC_EMAIL_CHAR + "{2,}$");
 
     // + 같은 글자가 든 기존 이메일도 통과한다. 프론트 validation.js isBasicEmail과 같다.
     public static boolean isBasicEmail(String value) {

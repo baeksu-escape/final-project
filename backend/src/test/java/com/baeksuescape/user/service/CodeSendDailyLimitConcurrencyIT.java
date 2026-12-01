@@ -36,7 +36,8 @@ import com.baeksuescape.user.service.phone.PhoneCodeSender;
  * 시험 대상(qa1127it 접두어 이메일, 시험용 번호)의 오늘 발송 기록 9건을 넣고 스레드 5개가 동시에 보낸다. 메일·문자는 보내지 않게 발송기만 가짜로 바꾼다.
  * 스레드마다 자기 트랜잭션을 써야 하므로 @Transactional을 붙이지 않고, 만든 발송 기록은 앞뒤로 지운다.
  */
-@SpringBootTest
+// FP-295 같은 이메일 재요청 대기(60초)를 끄고 하루 상한만 본다(오늘 만든 기록이 방금 시각이라 대기에 먼저 걸리기 때문).
+@SpringBootTest(properties = "avenue.auth.email.resend-wait-seconds=0")
 @EnabledIfSystemProperty(named = "db.it", matches = "true")
 class CodeSendDailyLimitConcurrencyIT {
 
