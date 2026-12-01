@@ -3,6 +3,7 @@ package com.baeksuescape.admin.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -11,11 +12,13 @@ import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
@@ -211,6 +214,29 @@ class AdminAuthServiceTest {
 
         assertThat(codeOf(() -> service.sendStepUp(1L))).isEqualTo("no error");
         assertThat(codeOf(() -> service.sendStepUp(1L))).isEqualTo("429 CODE_RESEND_TOO_SOON");
+    }
+
+    // FP-295 SMTP 모드에서 서비스 전체 오늘 인증 메일이 상한(300)이면 관리자 번호도 보내지 않고 503, 시스템 로그 WARN 한 줄(주소 없음).
+    // LOG·FIXED 모드(위 시험들)는 상한을 보지 않는다.
+    @Test
+    void smtpModeDailyGlobalLimitBlocksAdminCodesWith503AndWarn() {
+        AvenueProperties smtp = TestKeys.properties();
+        smtp.getAuth().getEmail().setMode(AvenueProperties.EmailMode.SMTP);
+        AdminAuthService smtpService = new AdminAuthService(codeMapper, userMapper, adminMapper, tokens, store, sender, ENCODER, CRYPTO,
+                new UserViewFactory(userMapper, CRYPTO), new SystemLogService(systemLogMapper, TransactionOperations.withoutTransaction(), clock),
+                smtp, clock, new LoginAttemptService(userMapper, ENCODER, clock));
+        LocalDateTime today = LocalDateTime.now(clock).toLocalDate().atStartOfDay();
+        given(codeMapper.countChannelSince("EMAIL", today)).willReturn(300);
+
+        assertThat(codeOf(() -> smtpService.startLogin(admin))).isEqualTo("503 EMAIL_DAILY_LIMIT");
+        assertThat(codeOf(() -> smtpService.sendStepUp(1L))).isEqualTo("503 EMAIL_DAILY_LIMIT");
+        verify(codeMapper, never()).insertCode(any());
+        verify(sender, never()).send(anyString(), anyString(), anyString(), anyInt());
+        verify(systemLogMapper, times(2)).insertLog(eq("WARN"), eq("auth-service"),
+                eq("인증 메일 하루 발송 상한(300통) 도달 — 관리자 인증번호 보내지 않음 (ad***)"), eq(1L), any());
+
+        given(codeMapper.countChannelSince("EMAIL", today)).willReturn(299);
+        assertThat(codeOf(() -> smtpService.startLogin(admin))).isEqualTo("no error");
     }
 
     // ── AUTH-11 ──

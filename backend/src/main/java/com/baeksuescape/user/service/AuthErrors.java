@@ -59,6 +59,23 @@ public final class AuthErrors {
         return new ApiException(HttpStatus.SERVICE_UNAVAILABLE, EMAIL_SEND_FAILED, EMAIL_SEND_FAILED_MESSAGE);
     }
 
+    // FP-295 N-02-3 같은 이메일로 재요청 대기 시간 안에 다시 요청할 때(429). 문구 끝의 "N초 뒤"는 프론트(useResendCooldown)가 읽어 버튼을 막는다.
+    public static final String CODE_SEND_COOLDOWN = "CODE_SEND_COOLDOWN";
+
+    public static ApiException codeSendCooldown(int waitSeconds, long remainingSeconds) {
+        String interval = waitSeconds % 60 == 0 ? (waitSeconds / 60) + "분" : waitSeconds + "초";
+        return new ApiException(HttpStatus.TOO_MANY_REQUESTS, CODE_SEND_COOLDOWN,
+                "인증코드는 " + interval + "에 한 번 받을 수 있습니다. " + remainingSeconds + "초 뒤 다시 시도해 주세요.");
+    }
+
+    // FP-295 N-02-3 SMTP 모드에서 서비스 전체 하루 인증 메일 상한에 닿았을 때(503). 프론트 authConstants.js EMAIL_DAILY_LIMIT_MESSAGE와 같은 문장.
+    public static final String EMAIL_DAILY_LIMIT = "EMAIL_DAILY_LIMIT";
+    public static final String EMAIL_DAILY_LIMIT_MESSAGE = "오늘 인증 메일 발송량이 많아 잠시 보낼 수 없습니다. 내일 다시 시도해 주세요.";
+
+    public static ApiException emailDailyLimit() {
+        return new ApiException(HttpStatus.SERVICE_UNAVAILABLE, EMAIL_DAILY_LIMIT, EMAIL_DAILY_LIMIT_MESSAGE);
+    }
+
     // FP-258 로그인 5회 실패 뒤 잠깐 막을 때(429). minutes는 남은 분(올림, 최소 1). IP 실패 집계(ClientRateLimiter)도 이 code를 실패로 센다.
     public static final String LOGIN_TEMPORARILY_BLOCKED = "LOGIN_TEMPORARILY_BLOCKED";
 

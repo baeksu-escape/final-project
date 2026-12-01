@@ -71,4 +71,23 @@ class AvenuePropertiesTest {
         properties.getAuth().getEmail().setFixedCode("123456");
         assertThatCode(properties::afterPropertiesSet).doesNotThrowAnyException();
     }
+
+    // FP-295 재요청 대기(기본 60초, 0이면 없음)와 SMTP 하루 전체 상한(기본 300통). 틀린 값이면 이름만 알려 주며 멈춘다.
+    @Test
+    void 인증코드_재요청_대기와_하루_전체_상한은_기본값이_있고_틀린_값이면_멈춘다() {
+        AvenueProperties properties = TestKeys.properties();
+        assertThat(properties.getAuth().getEmail().getResendWaitSeconds()).isEqualTo(60);
+        assertThat(properties.getAuth().getEmail().getDailyGlobalLimit()).isEqualTo(300);
+
+        properties.getAuth().getEmail().setResendWaitSeconds(0);
+        assertThatCode(properties::afterPropertiesSet).doesNotThrowAnyException();
+        properties.getAuth().getEmail().setResendWaitSeconds(-1);
+        assertThatThrownBy(properties::afterPropertiesSet).hasMessageContaining("avenue.auth.email.resend-wait-seconds").hasMessageNotContaining("-1");
+
+        properties.getAuth().getEmail().setResendWaitSeconds(60);
+        properties.getAuth().getEmail().setDailyGlobalLimit(0);
+        assertThatThrownBy(properties::afterPropertiesSet).hasMessageContaining("avenue.auth.email.daily-global-limit");
+        properties.getAuth().getEmail().setDailyGlobalLimit(1);
+        assertThatCode(properties::afterPropertiesSet).doesNotThrowAnyException();
+    }
 }
