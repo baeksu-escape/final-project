@@ -2,7 +2,6 @@ package com.baeksuescape.finance.controller;
 
 import com.baeksuescape.finance.dto.cashflow.CashFlowConditionRequest;
 import com.baeksuescape.finance.dto.cashflow.CashFlowForecastResponse;
-import com.baeksuescape.finance.dto.cashflow.ExpectedScoreResponse;
 import com.baeksuescape.finance.dto.cashflow.IncomeVolatilityResponse;
 import com.baeksuescape.finance.dto.scenario.ScenarioBaseResponse;
 import com.baeksuescape.finance.dto.scenario.ScenarioRecalculateRequest;
@@ -11,7 +10,6 @@ import com.baeksuescape.finance.dto.simulation.CreditCareBaseResponse;
 import com.baeksuescape.finance.dto.simulation.CreditCareSimulationRequest;
 import com.baeksuescape.finance.dto.simulation.CreditCareSimulationResponse;
 import com.baeksuescape.finance.service.CreditCareSimulationService;
-import com.baeksuescape.finance.service.ExpectedScoreService;
 import com.baeksuescape.finance.service.IncomeVolatilityService;
 import com.baeksuescape.finance.service.MemberFinancialHealthService;
 import com.baeksuescape.finance.service.ScenarioService;
@@ -72,7 +70,6 @@ class MemberFinanceControllerTest {
     private static final String CREDIT_CARE_RECALCULATE = "/api/members/me/credit-care-recalculate";
     private static final String INCOME_VOLATILITY = "/api/members/me/income-volatility";
     private static final String CASH_FLOW_FORECAST = "/api/members/me/cash-flow-forecast";
-    private static final String EXPECTED_SCORE = "/api/members/me/cash-flow-expected-score";
     private static final String SCENARIO_BASE = "/api/members/me/scenario-base";
     private static final String SCENARIO_RECALCULATE = "/api/members/me/scenario-recalculate";
     private static final String FINANCIAL_HEALTH = "/api/members/me/financial-health";
@@ -82,9 +79,6 @@ class MemberFinanceControllerTest {
 
     @MockBean
     private IncomeVolatilityService incomeVolatilityService;
-
-    @MockBean
-    private ExpectedScoreService expectedScoreService;
 
     @MockBean
     private CreditCareSimulationService creditCareSimulationService;
@@ -117,7 +111,7 @@ class MemberFinanceControllerTest {
         return builder.header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenProvider.issue(1L, "ROLE_ADMIN"));
     }
 
-    // 8개 API 요청 (POST는 빈 JSON 본문). FP-167에서 시나리오 2개, FP-239에서 자산·부채 저장값 1개를 더했다.
+    // 7개 API 요청 (POST는 빈 JSON 본문). FP-167에서 시나리오 2개, FP-239에서 자산·부채 저장값 1개를 더했다.
     private List<MockHttpServletRequestBuilder> allApis() {
         return List.of(
                 get(FINANCIAL_HEALTH),
@@ -125,32 +119,31 @@ class MemberFinanceControllerTest {
                 post(CREDIT_CARE_RECALCULATE).contentType(MediaType.APPLICATION_JSON).content("{\"changes\":{}}"),
                 get(INCOME_VOLATILITY),
                 get(CASH_FLOW_FORECAST),
-                post(EXPECTED_SCORE).contentType(MediaType.APPLICATION_JSON).content("{}"),
                 get(SCENARIO_BASE),
                 post(SCENARIO_RECALCULATE).contentType(MediaType.APPLICATION_JSON).content("{}"));
     }
 
     @Test
-    @DisplayName("8개 API 모두 토큰이 없으면 보안 설정이 401 UNAUTHORIZED를 내고 서비스를 부르지 않는다")
+    @DisplayName("7개 API 모두 토큰이 없으면 보안 설정이 401 UNAUTHORIZED를 내고 서비스를 부르지 않는다")
     void allApis_withoutToken_unauthorized() throws Exception {
         for (MockHttpServletRequestBuilder request : allApis()) {
             mockMvc.perform(request)
                     .andExpect(status().isUnauthorized())
                     .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
         }
-        verifyNoInteractions(incomeVolatilityService, expectedScoreService, creditCareSimulationService, scenarioService,
+        verifyNoInteractions(incomeVolatilityService, creditCareSimulationService, scenarioService,
                 memberFinancialHealthService);
     }
 
     @Test
-    @DisplayName("8개 API 모두 관리자 토큰이면 403 FORBIDDEN이고 서비스를 부르지 않는다 (/api/members/me/**는 ROLE_USER 전용)")
+    @DisplayName("7개 API 모두 관리자 토큰이면 403 FORBIDDEN이고 서비스를 부르지 않는다 (/api/members/me/**는 ROLE_USER 전용)")
     void allApis_admin_forbidden() throws Exception {
         for (MockHttpServletRequestBuilder request : allApis()) {
             mockMvc.perform(asAdmin(request))
                     .andExpect(status().isForbidden())
                     .andExpect(jsonPath("$.code").value("FORBIDDEN"));
         }
-        verifyNoInteractions(incomeVolatilityService, expectedScoreService, creditCareSimulationService, scenarioService,
+        verifyNoInteractions(incomeVolatilityService, creditCareSimulationService, scenarioService,
                 memberFinancialHealthService);
     }
 
@@ -448,34 +441,5 @@ class MemberFinanceControllerTest {
         assertEquals(100, captor.getValue().getIncomeVariationPct());
         assertEquals(1000000L, captor.getValue().getFixedExpenseAmount());
         assertEquals("ON_TIME", captor.getValue().getPaymentStatus());
-    }
-
-    @Test
-    @DisplayName("DIAG-09: 본문 조건이 전달되고 JSON 필드 이름이 고정된다")
-    void postExpectedScore() throws Exception {
-        when(expectedScoreService.expectedScore(eq(2L), any())).thenReturn(new ExpectedScoreResponse(588, "CAUTION", 571,
-                "CAUTION", -17, "LGBM-BASE-0.1", "DEV-DUMMY", "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee", true, 1));
-
-        mockMvc.perform(loggedIn(post(EXPECTED_SCORE)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"incomeVariationPct\":0,\"incomeChangePercent\":-10,\"fixedExpenseAmount\":500000,"
-                                + "\"paymentStatus\":\"DELAYED\"}"), 2L))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.currentScore").value(588))
-                .andExpect(jsonPath("$.expectedScore").value(571))
-                .andExpect(jsonPath("$.expectedGradeBandCode").value("CAUTION"))
-                .andExpect(jsonPath("$.scoreDiff").value(-17))
-                .andExpect(jsonPath("$.modelVersion").value("LGBM-BASE-0.1"))
-                .andExpect(jsonPath("$.baseModelVersion").value("DEV-DUMMY"))
-                .andExpect(jsonPath("$.baseRequestId").value("aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee"))
-                .andExpect(jsonPath("$.paymentStatusApplied").value(true))
-                .andExpect(jsonPath("$.assumedDelinquencyCount").value(1));
-
-        ArgumentCaptor<CashFlowConditionRequest> captor = ArgumentCaptor.forClass(CashFlowConditionRequest.class);
-        verify(expectedScoreService).expectedScore(eq(2L), captor.capture());
-        assertEquals(0, captor.getValue().getIncomeVariationPct());
-        assertEquals(-10.0, captor.getValue().getIncomeChangePercent());
-        assertEquals(500000L, captor.getValue().getFixedExpenseAmount());
-        assertEquals("DELAYED", captor.getValue().getPaymentStatus());
     }
 }

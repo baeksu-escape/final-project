@@ -2,7 +2,6 @@ package com.baeksuescape.finance.controller;
 
 import com.baeksuescape.finance.dto.cashflow.CashFlowConditionRequest;
 import com.baeksuescape.finance.dto.cashflow.CashFlowForecastResponse;
-import com.baeksuescape.finance.dto.cashflow.ExpectedScoreResponse;
 import com.baeksuescape.finance.dto.cashflow.IncomeVolatilityResponse;
 import com.baeksuescape.finance.dto.health.FinancialHealthBaseResponse;
 import com.baeksuescape.finance.dto.scenario.ScenarioBaseResponse;
@@ -12,7 +11,6 @@ import com.baeksuescape.finance.dto.simulation.CreditCareBaseResponse;
 import com.baeksuescape.finance.dto.simulation.CreditCareSimulationRequest;
 import com.baeksuescape.finance.dto.simulation.CreditCareSimulationResponse;
 import com.baeksuescape.finance.service.CreditCareSimulationService;
-import com.baeksuescape.finance.service.ExpectedScoreService;
 import com.baeksuescape.finance.service.IncomeVolatilityService;
 import com.baeksuescape.finance.service.MemberFinancialHealthService;
 import com.baeksuescape.finance.service.ScenarioService;
@@ -38,7 +36,6 @@ public class MemberFinanceController {
 
     private final CreditCareSimulationService creditCareSimulationService;
     private final IncomeVolatilityService incomeVolatilityService;
-    private final ExpectedScoreService expectedScoreService;
     private final ScenarioService scenarioService;
     private final MemberFinancialHealthService memberFinancialHealthService;
 
@@ -72,13 +69,6 @@ public class MemberFinanceController {
     public ResponseEntity<CashFlowForecastResponse> forecastSavedCashFlow(@AuthenticationPrincipal AuthUser user,
             @ModelAttribute CashFlowConditionRequest condition) {
         return ResponseEntity.ok(incomeVolatilityService.forecastSavedCashFlow(user.userId(), condition));
-    }
-
-    /** N-21-8 DIAG-09 전망 조건을 저장된 입력에 반영해 ML-03으로 다시 구한 예상 대안 점수 (저장 안 함). */
-    @PostMapping("/cash-flow-expected-score")
-    public ResponseEntity<ExpectedScoreResponse> expectedScore(@AuthenticationPrincipal AuthUser user,
-            @RequestBody(required = false) CashFlowConditionRequest condition) {
-        return ResponseEntity.ok(expectedScoreService.expectedScore(user.userId(), condition));
     }
 
     /** N-17-1 DIAG-04 시나리오 기준값: 월 소득(12개월 평균)·지출·상환액, 변동금리 대출 잔액, 총자산, 현재 정책금리. */
