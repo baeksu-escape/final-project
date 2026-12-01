@@ -71,7 +71,7 @@ docker compose --profile search down   # 검색 서버(FP-305)까지 켰다면 �
 
 | 주소 | 내용 |
 |---|---|
-| http://localhost:18888 | 화면(nginx). `/api`와 간편 로그인 시작 주소(`/oauth2/`)는 backend로 넘긴다 |
+| http://localhost:18888 | 화면(nginx). `/api`, 간편 로그인 시작 주소(`/oauth2/`), 1:1 채팅 웹소켓(`/ws/`)은 backend로 넘긴다 |
 | http://localhost:18080 | backend |
 | http://localhost:18000/docs | FastAPI |
 | http://localhost:19200 | 검색 서버(Elasticsearch, FP-305). 켰을 때만(아래). 직접 열 일은 거의 없다 |
