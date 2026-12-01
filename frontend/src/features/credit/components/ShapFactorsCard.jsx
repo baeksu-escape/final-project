@@ -51,16 +51,21 @@ function withIeyo(word) {
 // N-14-2·N-14-3·N-14-4 항목별 점수 기여도를 정렬해 표시한다.
 // 12/01 화면 개편: 제목 문장(가장 크게 내린 항목) → 한 줄 풀이 → 숫자 줄(기준점·올린 합·내린 합·그 외 합 → 내 점수) → 올린 항목 | 내린 항목 두 열.
 // 처음엔 쪽마다 큰 순서 TOP_COUNT개, [항목 전체 자세히 보기]를 누르면 쪽마다 전부.
-// 숫자 줄·풀이 문장의 '올린/내린 항목 n개 합'은 지금 목록에 보이는 항목의 합이고, '그 외 항목 합계'는 보이지 않는 항목(영향 0 포함)의 몫이다.
+// 숫자 줄·풀이 문장의 '올린/내린 항목 n개 합'은 지금 목록에 보이는 항목의 합이고, '그 외 항목 합계'는 보이지 않는 항목의 몫이다.
 // 그래서 개수를 바꾸거나 전체를 펼쳐도 기준점 + 올린 합 + 내린 합 + 그 외 = 내 점수가 늘 맞는다.
+// FP-318 검수: 영향이 0점인 항목은 펼쳤을 때 두 열 아래 '영향이 0점인 항목 n개' 묶음으로 따로 보여 준다(합에는 영향 없음).
+//   올린·내린 항목이 하나도 없으면(모두 0점) 제목을 안내 문장으로 바꾸고 0점 묶음을 처음부터 보여 준다.
 export default function ShapFactorsCard({ shap, alternativeScore }) {
   const [showAll, setShowAll] = useState(false)
   const byScore = (a, b) => Math.abs(b.shapScore) - Math.abs(a.shapScore) || a.rank - b.rank
   const all = shap?.factors ?? []
   const positives = all.filter((factor) => factor.shapScore > 0).sort(byScore)
   const negatives = all.filter((factor) => factor.shapScore < 0).sort(byScore)
+  const zeros = all.filter((factor) => factor.shapScore === 0).sort((a, b) => a.rank - b.rank)
+  const allZero = positives.length === 0 && negatives.length === 0
   const shownPositive = showAll ? positives : positives.slice(0, TOP_COUNT)
   const shownNegative = showAll ? negatives : negatives.slice(0, TOP_COUNT)
+  const showZeros = zeros.length > 0 && (showAll || allZero)
 
   const sum = (list) => list.reduce((total, factor) => total + factor.shapScore, 0)
   const positiveSum = sum(shownPositive)
@@ -70,7 +75,8 @@ export default function ShapFactorsCard({ shap, alternativeScore }) {
   const restSum = scoreDifference == null ? sum(all) - positiveSum - negativeSum : scoreDifference - positiveSum - negativeSum
   // 막대 폭 기준 — 전체 항목 중 가장 큰 영향(최소 30점)이라 목록을 펼쳐도 같은 항목의 막대 길이가 바뀌지 않는다
   const maxScore = Math.max(30, ...all.map((factor) => Math.abs(factor.shapScore)))
-  const hasMore = positives.length > TOP_COUNT || negatives.length > TOP_COUNT
+  // 0점 항목이 있으면(모두 0점일 때는 이미 보이므로 빼고) 쪽마다 TOP_COUNT 이하여도 펼칠 것이 있다
+  const hasMore = positives.length > TOP_COUNT || negatives.length > TOP_COUNT || (zeros.length > 0 && !allZero)
   const lead = negatives[0] ?? positives[0]
 
   return (
@@ -80,7 +86,7 @@ export default function ShapFactorsCard({ shap, alternativeScore }) {
           <div className="shap-head">
             <p className="shap-eyebrow">영역별 영향도 (SHAP)<GlossaryTip term="SHAP 영향도" /></p>
             <h2 className="shap-headline">
-              점수를 가장 크게 {negatives[0] ? '내린' : '올린'} 항목은<br />{withIeyo(lead.featureName)}
+              {lead ? <>점수를 가장 크게 {negatives[0] ? '내린' : '올린'} 항목은<br />{withIeyo(lead.featureName)}</> : '모든 항목의 영향이 0점이에요'}
             </h2>
             {scoreDifference != null && (
               <p className="hint num">
@@ -108,6 +114,9 @@ export default function ShapFactorsCard({ shap, alternativeScore }) {
             <ShapList title="점수를 올린 항목" total={positiveSum} factors={shownPositive} maxScore={maxScore} />
             <ShapList title="점수를 내린 항목" total={negativeSum} factors={shownNegative} maxScore={maxScore} />
           </div>
+          {showZeros && (
+            <ShapList title={`영향이 0점인 항목 ${zeros.length}개`} total={0} factors={zeros} maxScore={maxScore} showTotal={false} showBar={false} />
+          )}
 
           <div className="shap-foot">
             <p className="hint">
@@ -126,13 +135,14 @@ export default function ShapFactorsCard({ shap, alternativeScore }) {
 }
 
 // 한쪽 열 — 제목 + 합계 칩, 항목마다 이름(값)·점수 한 줄과 아래 막대(폭 = 영향 크기 / 가장 큰 영향)
-function ShapList({ title, total, factors, maxScore }) {
+// FP-318 검수: 0점 묶음은 합계 칩(showTotal)과 막대(showBar)를 빼고 같은 줄 모양을 쓴다.
+function ShapList({ title, total, factors, maxScore, showTotal = true, showBar = true }) {
   const tone = toneOf(total)
   return (
     <section className="shap-list" aria-label={title}>
       <div className="shap-list__head">
         <h3>{title}</h3>
-        <span className={`shap-chip ${tone} num`}>합계 {signed(total)}</span>
+        {showTotal && <span className={`shap-chip ${tone} num`}>합계 {signed(total)}</span>}
       </div>
       {factors.length === 0 ? <p className="hint">해당하는 항목이 없어요.</p> : factors.map((factor) => {
         const note = getShapNote(factor)
@@ -147,9 +157,11 @@ function ShapList({ title, total, factors, maxScore }) {
                 {value && <small className="num">{value}</small>}
               </span>
               <b className={`shap-score num ${toneOf(factor.shapScore)}`}>{signed(factor.shapScore)}</b>
-              <span className="shap-item__bar" aria-hidden="true">
-                <span className={`shap-fill ${toneOf(factor.shapScore)}`} style={{ '--w': `${(Math.abs(factor.shapScore) / maxScore) * 100}%` }} />
-              </span>
+              {showBar && (
+                <span className="shap-item__bar" aria-hidden="true">
+                  <span className={`shap-fill ${toneOf(factor.shapScore)}`} style={{ '--w': `${(Math.abs(factor.shapScore) / maxScore) * 100}%` }} />
+                </span>
+              )}
             </div>
             {note && <p className="hint shap-note">{note}</p>}
           </Fragment>

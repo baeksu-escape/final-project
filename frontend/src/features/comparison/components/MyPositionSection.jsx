@@ -77,6 +77,11 @@ export default function MyPositionSection() {
           </p>
         </div>
         <ul className="peer__list">
+          {/* FP-318 검수: 오른쪽 차이는 내 집단 평균 − 각 평균(내 집단 평균 기준)이다. 줄마다 왼쪽의 '평균보다 n점'(내 점수 기준)과 헷갈리지 않게 머리 줄로 알린다. */}
+          <li className="peer__row hint">
+            <span>비교 대상 평균</span>
+            <span>차이 (내 집단 평균 기준)</span>
+          </li>
           {rows.map(({ label, base, group }) => {
             const diff = diffOf(avg, base)
             return (
