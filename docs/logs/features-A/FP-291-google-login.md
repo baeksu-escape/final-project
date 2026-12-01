@@ -259,6 +259,70 @@ develop `72f27478`(FP-295 인증 메일)을 병합하는 중이다. 해결 뒤 �
 - 프론트: `npm run lint` 오류 0, `npm run build` 성공했다.
 - 충돌 표시는 `git grep`으로 0건이다.
 
+## 리뷰 보강 (2026-12-01) — PR 다시 올리기 전
+조장님 리뷰 관점(오류 code별 화면 문구, 경계 사례, 동시성, 남용 방지)으로 다섯 가지를 고쳤다. develop은 이미 반영돼 있어(뒤처진 커밋 0) 이번에는 병합이 없다. DB·팀원 설정 변경도 없다.
+
+| # | 무엇을 | 어떻게 |
+|---|---|---|
+| 1 | 카카오 닉네임 초안 | 가입 화면이 `filterNickname`(한글·영문·숫자, 7자)을 거친 값을 넣고, 2자 미만이면 비운다. 예: 이모지 → 빼고, 8자 이상 → 7자, 한 글자만 남으면 빈 값 |
+| 2 | 연결 409 문구 | 서버 `AuthErrors.SOCIAL_ALREADY_LINKED`·문구 상수(응답은 그대로). 프론트 `SOCIAL_ALREADY_LINKED_MESSAGE`와 `toSocialErrorMessage` 분기 |
+| 3 | 가입 중 연결 키 만료 | 연결 키 10분 → 30분. 가입·연결 화면이 "간편 로그인 연결 시간이 지났습니다. 처음부터 다시 시도해 주세요."와 [로그인 화면으로 돌아가기] 링크를 보여 준다. 화면을 옮기지 않아 입력값이 남는다 |
+| 4 | 소셜 가입 동시 연결 | `AuthService` 가입의 `insertLink` `DuplicateKeyException` → 409 `SOCIAL_ALREADY_LINKED`. 트랜잭션 안이라 가입 전체가 되돌아간다 |
+| 1-2 | 닉네임 칸 "입력함" 표시(후속) | 거른 초안이 비어 있지 않으면 닉네임 칸을 처음부터 입력함으로 두어 [가입하기] 전에도 형식 오류를 보여 준다(걸러서 빈 값이면 그대로). [중복 확인]·일반 가입은 같다. `features.md` N-01-6 구현 현황을 세 제공자 기준으로 고치고, N-02-1에 한 줄을 더했다 |
+| 5 | 시작 주소 남용 방지 | `ClientRateLimiter.Rule.SOCIAL_START`(같은 IP 1분 30회)와 `tryHit`을 추가했다. 넘으면 state·코드 없이 콜백 `?error=social_busy`(302)로 보낸다. DEV·REAL 같다 |
+
+- **바뀐 파일**
+
+  | 영역 | 파일 |
+  |---|---|
+  | 서버 | `AuthErrors`, `AuthService`, `social/SocialLoginService`(`busyRedirect`, `alreadyLinked` 위임), `social/DevSocialStore`(30분), `ClientRateLimiter`, `controller/SocialLoginController` |
+  | 시험 | `AuthServiceTest`, `SocialLoginRealModeTest`, `ClientRateLimiterTest`, `UserApiContractTest` |
+  | 프론트 | `socialLoginConfig.js`, `pages/SignupPage.jsx`, `pages/SocialLinkPage.jsx` |
+  | mock | `socialLoginMockData.js`(`kakaoNickname`, `alreadyLinked`, `MOCK_KAKAO_NICKNAME_CASES`), `socialLoginMockHandlers.js`, `authMockHandlers.js`(가입 400에 `SOCIAL_LINK_EXPIRED` code, 409 흉내) |
+  | 문서 | `api_definition.md`·`api_spec_a.md`(두 문서 같은 문장): AUTH-06 연결 키 30분·409, 시작 주소 제한, 409 행 |
+
+- **오류 code → 화면 문구**
+
+  | 화면 | code | 화면 문구 |
+  |---|---|---|
+  | 콜백(AUTH-04) | 400 `INVALID_SOCIAL_STATE` | 간편 로그인 요청이 만료되었습니다. 처음부터 다시 시도해 주세요. |
+  | 콜백 | 502 `SOCIAL_PROVIDER_FAILED` | 간편 로그인에 실패했습니다. 다시 시도해 주세요. |
+  | 콜백 | 400 `SOCIAL_PROVIDER_NOT_CONFIGURED` | 지금은 이 간편 로그인을 쓸 수 없습니다. 다른 방법으로 로그인해 주세요. |
+  | 콜백 | 400 `INVALID_SOCIAL_CODE` | 소셜 로그인을 완료하지 못했습니다. 다시 시도해 주세요.(일반 실패 문구) |
+  | 콜백·연결 | 403 `SOCIAL_ADMIN_NOT_ALLOWED` | 관리자 계정은 소셜 로그인을 쓸 수 없습니다. |
+  | 콜백·연결 | 423 `ACCOUNT_LOCKED`·`ADMIN_ACCOUNT_LOCKED`·`ACCOUNT_LOCKED_BY_ADMIN` | 로그인 화면과 같은 잠금 문구 3종 |
+  | 콜백·연결 | 429 | 서버 문구 그대로(남은 분 포함) |
+  | 연결(AUTH-05)·가입(AUTH-06) | 400 `SOCIAL_LINK_EXPIRED` | 🆕 간편 로그인 연결 시간이 지났습니다. 처음부터 다시 시도해 주세요. + 로그인 링크 |
+  | 연결·가입 | 409 `SOCIAL_ALREADY_LINKED` | 🆕 이미 다른 계정과 연결된 간편 로그인이거나, 이 계정에 같은 간편 로그인이 연결돼 있습니다. + 로그인 링크 |
+  | 연결 | 401 `LOGIN_FAILED` | 아이디 또는 비밀번호가 맞지 않습니다. |
+  | 시작 주소 콜백 `error` | `social_busy`(🆕 IP 제한 포함) | 간편 로그인에 실패했습니다. 다시 시도해 주세요. |
+
+- **시험**
+  - 단위 7개 클래스 117건이 통과했다.
+
+    | 시험 | 건수 |
+    |---|---|
+    | `AuthServiceTest` | 64 (새 1) |
+    | `SocialLoginRealModeTest` | 16 (새 2) |
+    | `ClientRateLimiterTest` | 7 (새 1) |
+    | `SocialAndMyPageServiceTest` | 19 |
+    | `KakaoOAuthClientTest` | 4 |
+    | `NaverOAuthClientTest` | 3 |
+    | `GoogleOAuthClientTest` | 4 |
+
+    - `AuthServiceTest`: `insertLink` 중복 → 409이고, 트랜잭션 rollback이 불리며 commit은 없다. 환영 알림·가입 로그는 없고, 연결 키는 남는다.
+    - `SocialLoginRealModeTest`: 연결 키가 29분 59초에는 있고 30분에 만료된다. busy 주소도 본다.
+    - `ClientRateLimiterTest`: 30회까지 true, 31회째 false, 다른 IP·1분 뒤는 다시 true다.
+  - 서버 전체(`"-Davenue.auth.email.mode=LOG"`): `SecurityConfigTest` 15, `UserApiContractTest` 18(새 1: 31번째 시작은 `social_busy`로 302, 서비스는 30번만 부름)이 통과했다.
+  - 프론트: `npm run lint` 오류 0, `npm run build` 성공.
+  - 헤드리스 mock
+    - 카카오 닉네임 초안: 기본 '카카오테스트', 이모지 → '행운카카오', 8자 초과 → '카카오톡닉네임', '🍀가!' → 빈 값이다.
+    - 연결 409: 연결 문구와 로그인 링크가 나온다.
+    - 가입 마지막 단계(5/5)에서 연결 키를 지우면 만료 안내와 로그인 링크가 나온다. 409 흉내도 같다. 두 경우 모두 이름·닉네임·이메일·아이디·비밀번호가 그대로 남는다.
+- **남은 한계**
+  - 시작 주소 제한은 서버 메모리 IP 기준이다. 서버를 다시 켜면 초기화되고, 서버가 여러 대면 대마다 따로 센다(기존 `ClientRateLimiter`와 같다). Docker Desktop은 모든 사용자가 같은 IP로 보일 수 있다(FP-295 보고와 같은 11/30 nginx 결정).
+  - 연결 키를 30분으로 늘린 만큼 가로챈 키를 쓸 수 있는 시간도 길어진다. 다만 키만으로는 로그인되지 않는다. 기존 계정 연결은 비밀번호가 필요하고, 가입은 휴대폰·이메일 인증이 필요하다.
+
 ## 검수
 > 검수 담당: 문서 담당자 · 형상 관리자 · 조장 (`README.md` 참고)
 
