@@ -19,14 +19,28 @@ const ICONS = {
 
 const signed = (v) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(Math.round(v)).toLocaleString('ko-KR')}`
 const tone = (v) => (v < 0 ? ' sc-neg' : v > 0 ? ' sc-pos' : '')
+// 요약 문장의 소득 변동 폭 이름 — CashFlowConditions의 선택지 이름과 같게 둔다(그 파일은 컴포넌트 파일이라 상수를 내보내지 않는다)
+const VARIATION_LABELS = Object.freeze({ 0: '일정하게', 100: '지난 1년만큼', 200: '2배로 출렁' })
 
 // N-21 예측 결과 요약 — 시나리오 화면에는 월별 그래프가 없어서 예측 조건 카드 안(조건과 버튼 사이)에 핵심 수치 두 칸을 크게 보여 준다.
 // 조건만 바꾸고 아직 다시 예측하지 않았으면 흐리게 둔다(이전 조건 결과).
-function ForecastSummary({ result, months, stale }) {
-  if (!result) return null
+// 맨 위 한 문장은 결과를 낸 조건(applied)으로 쓴다 — 지금 입력이 아니라 그 결과의 조건이라 숫자와 어긋나지 않는다(12/01).
+function ForecastSummary({ result, conditions, stale }) {
+  if (!result || !conditions) return null
   const tight = result.tightestMonth
+  const months = conditions.months
+  const fixed = conditions.fixedExpenseAmount
+  const surplus = result.cumulativeSurplusAmount
   return (
     <div className={stale ? 'sc-forecast is-stale' : 'sc-forecast'} aria-label="예측 결과 요약">
+      <p className="sc-forecast__sentence">
+        소득 변동 <b>{VARIATION_LABELS[conditions.incomeVariationPct] ?? `${conditions.incomeVariationPct}%`}</b>·월 고정 지출{' '}
+        <b>{fixed === null || fixed === undefined ? '—' : `${Math.round(fixed).toLocaleString('ko-KR')}원`}</b>으로 <b>{months}개월</b> 보면
+        누적 여유 자금은 <b className={`sc-forecast__em${tone(surplus)}`}>{signed(surplus)}원</b>
+        {tight ? (
+          <>이고, 가장 빠듯한 달은 <b>{Number(String(tight.baseMonth).slice(5, 7))}월</b>(<b className={`sc-forecast__em${tone(tight.netAmount)}`}>{signed(tight.netAmount)}원</b>)이에요.</>
+        ) : '이에요.'}
+      </p>
       <div className="sc-forecast__item">
         <span>앞으로 {months}개월 누적 여유 자금</span>
         <strong className={`sc-forecast__value${tone(result.cumulativeSurplusAmount)}`}>{signed(result.cumulativeSurplusAmount)}<small>원</small></strong>
@@ -90,7 +104,7 @@ export default function ScenarioPage() {
             baseFixedExpenseAmount={cf.baseline?.fixedExpenseAmount} lastBaseMonth={cf.baseline?.months?.at(-1)?.baseMonth}
             baselineComplete={cf.baselineComplete} canForecast={cf.canForecast} canReset={cf.canReset}
             onChange={cf.setCondition} onForecast={cf.forecast} onRetry={cf.retry} onReset={cf.reset}>
-            <ForecastSummary result={cf.result} months={cf.applied?.months} stale={cf.stale || cf.status === 'loading'} />
+            <ForecastSummary result={cf.result} conditions={cf.applied} stale={cf.stale || cf.status === 'loading'} />
           </CashFlowConditions>}
     </div>
   )

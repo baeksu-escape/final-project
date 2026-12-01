@@ -87,16 +87,14 @@ export default function CreditReportPage() {
         </Notice>
       ) : <ScoreComparisonCard report={report} />}
       {report.gradeStatusCode === 'SCORED' && (
-        <div className="l-cols ai-summary-row">
-          <div className="l-cols__main">
-            <ShapFactorsCard shap={report.shap} alternativeScore={report.alternative?.score} />
-          </div>
-          {/* N-31-2 FP-182 요약 그래프 아래에 AI 요약 카드를 붙이고 두 열의 아래 끝을 맞춘다 */}
-          <div className="ai-summary-side">
-            <CreditReportSummaryCard factors={report.shap?.factors} />
+        <>
+          {/* 12/01 화면 개편: 영역별 영향도는 가로 전체 한 카드, 그 아래 시뮬레이터 이동 | AI 쉬운 말로 보기(N-31-2 FP-182)를 두 칸으로 */}
+          <ShapFactorsCard shap={report.shap} alternativeScore={report.alternative?.score} />
+          <div className="credit-next">
+            <CreditReportSummaryCard />
             <AiSummaryCard requestId={report.requestId} />
           </div>
-        </div>
+        </>
       )}
     </>
   )
