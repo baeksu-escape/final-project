@@ -14,7 +14,7 @@ export const EXTRA_ACCOUNTS = Object.freeze([
   { loginId: 'ne_jiwon01', email: 'ne_jiwon01@example.com', phone: '01000000014', nickname: '지원01', createdAt: '2026-09-05T19:30:00', user: { name: '남지원', role: ROLES.USER, jobType: JOB_TYPES.EMPLOYEE } },
   // 이름 복호화에 실패한 행 확인용 — 목록에 "(복호화 불가)"로 나온다.
   { loginId: 'op_jin33', email: 'op_jin33@example.com', phone: '01000000015', nickname: '진33', createdAt: '2026-10-21T13:10:00', decryptFailed: true, user: { name: '오진', role: ROLES.USER, jobType: JOB_TYPES.EMPLOYEE } },
-  { loginId: 'spam_9921', email: 'spam_9921@example.com', phone: '01000000016', nickname: '스팸9921', createdAt: '2026-10-30T02:15:00', locked: true, user: { name: '미인증', role: ROLES.USER, jobType: null } },
+  { loginId: 'spam_9921', email: 'spam_9921@example.com', phone: '01000000016', nickname: '스팸9921', createdAt: '2026-10-30T02:15:00', locked: true, lockType: 'ADMIN', user: { name: '미인증', role: ROLES.USER, jobType: null } },
   // 탈퇴 회원 — 행은 남고 개인정보 칸은 표시값으로 덮여 있다(DDL W1).
   { loginId: 'wd_u-old01', email: 'WITHDRAWN', phone: null, nickname: '탈퇴u-old01', createdAt: '2026-06-15T10:00:00', accountStatus: 'WITHDRAWN', user: { name: 'WITHDRAWN', role: ROLES.USER, jobType: JOB_TYPES.SELF_EMPLOYED } },
 ])

@@ -100,6 +100,10 @@
 --     ACCOUNT_STATUS_CODE 열 주석의 자동 잠금 횟수도 5회 → 10회로 바로잡았다(PR #173 검수, 주석만, 기존 DB는 같은 alter 끝의 COMMENT ON COLUMN).
 --  C19 [2026-11-27 · FP-300 알림 검수] USER_NOTIFICATION (USER_ID, NOTIFICATION_ID) 인덱스 추가. 기존 DB는 add_index_user_notification_id.sql.
 --  C20 [2026-11-30 · FP-300 알림 검수] USER_NOTIFICATION.NOTIFICATION_TYPE_CODE 컬럼 주석을 허용 종류 4가지로 정리(주석만 변경, 표·열 구조 변경 없음). 기존 DB는 COMMENT ON COLUMN 한 줄(선택).
+--  C21 [2026-11-30 · A팀 우찬] APP_USER에 잠금 종류 LOCK_TYPE_CODE(AUTO_FAIL=비밀번호 10회 실패, ADMIN=관리자 잠금)와 CK_APU_LOCK_TYPE 추가(N-01-3·N-03-3·N-27-3, FP-297). 표 수(48)는 그대로다.
+--     LOCKED일 때만 값이 있고 그 밖에는 NULL. 비밀번호 재설정은 AUTO_FAIL만 푼다. ACCOUNT_STATUS_CODE 값·이름은 그대로다.
+--     기존 DB는 alter_app_user_lock_type.sql(잠긴 행 종류 채우기, 10회 실패로 잠긴 관리자는 풀기, 다시 실행 가능).
+--     PR #205 검수: LOCKED 쪽 조건에 LOCK_TYPE_CODE IS NOT NULL을 넣어 LOCKED + 종류 NULL(조건 결과 UNKNOWN이라 통과되던 구멍)을 막았다. 같은 alter가 제약을 지우고 다시 만든다.
 -- ====================================================================
 
 
@@ -174,6 +178,8 @@ CREATE TABLE APP_USER (
     ACCOUNT_STATUS_CODE    VARCHAR2(20 CHAR)    DEFAULT 'ACTIVE' NOT NULL,
     LOCK_REASON            VARCHAR2(300 CHAR),
     LOCKED_AT              TIMESTAMP,
+    -- v0.3.2 (C21) 잠금 종류(LOCKED일 때만 값)
+    LOCK_TYPE_CODE         VARCHAR2(20 CHAR),
     LOGIN_FAIL_COUNT       NUMBER(2)            DEFAULT 0 NOT NULL,
     PASSWORD_CHANGE_REQUIRED_YN CHAR(1)         DEFAULT 'N' NOT NULL,
     LAST_LOGIN_AT          TIMESTAMP,
@@ -195,6 +201,10 @@ CREATE TABLE APP_USER (
     CONSTRAINT CK_APU_ACCOUNT_STATUS CHECK (ACCOUNT_STATUS_CODE IN ('ACTIVE', 'LOCKED', 'WITHDRAWN')),
     CONSTRAINT CK_APU_WITHDRAWN_AT CHECK ((ACCOUNT_STATUS_CODE = 'WITHDRAWN' AND WITHDRAWN_AT IS NOT NULL)
                                       OR (ACCOUNT_STATUS_CODE <> 'WITHDRAWN' AND WITHDRAWN_AT IS NULL)),
+    -- v0.3.2 (C21) 잠긴 계정만 잠금 종류를 갖는다(AUTO_FAIL=비밀번호 10회 실패, ADMIN=관리자 잠금).
+    --     LOCK_TYPE_CODE IS NOT NULL이 없으면 LOCKED + NULL은 IN 결과가 UNKNOWN이라 CHECK를 통과하므로 따로 적는다.
+    CONSTRAINT CK_APU_LOCK_TYPE CHECK ((ACCOUNT_STATUS_CODE = 'LOCKED' AND LOCK_TYPE_CODE IS NOT NULL AND LOCK_TYPE_CODE IN ('AUTO_FAIL', 'ADMIN'))
+                                    OR (ACCOUNT_STATUS_CODE <> 'LOCKED' AND LOCK_TYPE_CODE IS NULL)),
     -- v0.3.2 (W1) 탈퇴 회원은 개인정보 칸이 표시값이어야 하고, 탈퇴 회원이 아니면 표시값을 쓸 수 없다.
     -- 표시값은 암호문(v1:...)·HMAC(16진수 64자)과 겹치지 않는다. 회원 번호를 붙여 UNIQUE를 지킨다.
     -- v0.3.2 (W1) 탈퇴 아이디·닉네임 접두어는 탈퇴 회원만 쓰도록 예약한다.
@@ -222,7 +232,8 @@ COMMENT ON COLUMN APP_USER.EMAIL_HMAC IS 'v0.3 (E1) 이메일 검색용 HMAC. HM
 COMMENT ON COLUMN APP_USER.BIRTH_YEAR IS '출생연도 (1930~2006, 2026년 기준 20세 이상만 가입). 연령대는 이 값으로 계산. 관리자는 NULL 가능. TODO 상한 연도는 해마다 바뀌므로 최종 검사는 Spring에서';
 COMMENT ON COLUMN APP_USER.WORKER_TYPE_CODE IS '직군 (로그인 후 선택, 선택 전 NULL. N-05-1·N-04-8)';
 COMMENT ON COLUMN APP_USER.WORK_PERIOD_MONTHS IS '재직·운영·활동 기간 (개월, 소득 입력에서 받음)';
-COMMENT ON COLUMN APP_USER.ACCOUNT_STATUS_CODE IS 'v0.3.2 (W1·C18) 계정 상태 (ACTIVE, LOCKED=비밀번호 10회 실패 또는 관리자 잠금, WITHDRAWN=탈퇴. 탈퇴해도 행은 지우지 않고 개인정보 칸을 표시값으로 덮어쓴다(CK_APU_PII_BY_STATUS), N-04-7)';
+COMMENT ON COLUMN APP_USER.ACCOUNT_STATUS_CODE IS 'v0.3.2 (W1·C18·C21) 계정 상태 (ACTIVE, LOCKED=잠김(종류는 LOCK_TYPE_CODE: 회원 비밀번호 10회 실패 또는 관리자 잠금), WITHDRAWN=탈퇴. 탈퇴해도 행은 지우지 않고 개인정보 칸을 표시값으로 덮어쓴다(CK_APU_PII_BY_STATUS), N-04-7)';
+COMMENT ON COLUMN APP_USER.LOCK_TYPE_CODE IS 'v0.3.2 (C21) 잠금 종류 (LOCKED일 때만 값, 그 밖에는 NULL. AUTO_FAIL=회원 비밀번호 10회 실패(비밀번호 재설정으로 풀림), ADMIN=관리자 잠금(관리자만 해제). 관리자 계정은 10회 실패에도 잠그지 않는다, N-01-3·N-27-3)';
 COMMENT ON COLUMN APP_USER.WITHDRAWN_AT IS 'v0.3.2 (W1) 탈퇴 시각 (WITHDRAWN일 때만 값). 탈퇴 때 개인정보 칸은 CK_APU_PII_BY_STATUS의 표시값으로 덮어쓴다';
 COMMENT ON COLUMN APP_USER.LOGIN_FAIL_COUNT IS 'v0.3.2 (C18) 연속 로그인 실패 횟수 (5회째 5분 제한, 누적 10회 잠금, 재설정으로 해제)';
 COMMENT ON COLUMN APP_USER.LAST_LOGIN_FAIL_AT IS 'v0.3.2 (C18) 마지막 로그인 실패 시각 (N-01-3). 실패할 때마다 기록하고, 실패 횟수를 0으로 돌릴 때(로그인 성공·잠금 해제·비밀번호 재설정) 함께 비운다. 5회 실패 뒤 5분 제한은 이 시각부터 잰다';
