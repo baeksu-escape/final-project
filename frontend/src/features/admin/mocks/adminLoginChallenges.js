@@ -1,5 +1,5 @@
 import { ApiError } from '../../../common/api/ApiError.js'
-import { ADMIN_ACCOUNT_LOCKED_MESSAGE, AUTH_ERROR_CODES } from '../../auth/authConstants.js'
+import { ADMIN_ACCOUNT_LOCKED_MESSAGE, AUTH_ERROR_CODES, EMAIL_DAILY_LIMIT_MESSAGE } from '../../auth/authConstants.js'
 import { MOCK_EMAIL_CODE } from '../../auth/mocks/authMockData.js'
 import { RESEND_WAIT_SECONDS } from '../adminConstants.js'
 import { maskEmail } from './adminMockMasking.js'
@@ -11,12 +11,18 @@ const challenges = new Map() // challengeToken → { account, expiresAt }
 const lastSentAt = new Map() // 아이디 → 마지막으로 보낸 시각
 let sequence = 0
 
+// FP-295 리뷰: true로 바꾸면 SMTP 서비스 전체 하루 상한에 닿은 것처럼 관리자 인증번호를 보내지 않는다(503 EMAIL_DAILY_LIMIT). 기본은 꺼짐.
+export const mockAdminMailSettings = { dailyLimitReached: false }
+
 // 관리자 비밀번호가 맞았을 때 부른다. 1분 안에 다시 부르면 429, 아니면 새 challengeToken을 만들고 이전 것은 버린다.
 export function startAdminLoginChallenge(account) {
   const now = Date.now()
   const last = lastSentAt.get(account.loginId)
   if (last && now - last < RESEND_WAIT_SECONDS * 1000) {
     throw new ApiError(429, '인증번호는 1분에 한 번만 받을 수 있습니다. 잠시 후 다시 시도해 주세요.', { code: 'CODE_RESEND_TOO_SOON' })
+  }
+  if (mockAdminMailSettings.dailyLimitReached) {
+    throw new ApiError(503, EMAIL_DAILY_LIMIT_MESSAGE, { code: AUTH_ERROR_CODES.EMAIL_DAILY_LIMIT })
   }
   lastSentAt.set(account.loginId, now)
   challenges.forEach((saved, key) => {

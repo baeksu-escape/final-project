@@ -49,9 +49,12 @@ export function isValidEmailDomain(domain) {
 }
 // FP-258 N-03-1·N-03-2 기존 이메일 기본 형식(새 규칙 전 develop 규칙, 100자 이하) — 아이디·비밀번호 찾기는 + 같은 글자가 든 기존 이메일도 찾도록 이것만 본다.
 // 서버 AccountRules.isBasicEmail과 같다.
+// FP-295 리뷰: 받는 주소는 하나 — 주소 목록·표시 이름으로 읽힐 수 있는 글자(, ; < > " ( ) [ ] \ :)와 공백(유니코드 포함)·제어 문자를 거절한다.
+const BASIC_EMAIL_CHAR = '[^@,;<>"()[\\]\\\\:\\s\\x00-\\x1F\\x7F-\\x9F]'
+const BASIC_EMAIL = new RegExp(`^${BASIC_EMAIL_CHAR}+@${BASIC_EMAIL_CHAR}+\\.${BASIC_EMAIL_CHAR}{2,}$`)
 export function isBasicEmail(value) {
   const text = String(value ?? '')
-  return text.length <= EMAIL_MAX && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(text)
+  return text.length <= EMAIL_MAX && BASIC_EMAIL.test(text)
 }
 export function isValidEmail(value) {
   const text = String(value ?? '').toLowerCase()
