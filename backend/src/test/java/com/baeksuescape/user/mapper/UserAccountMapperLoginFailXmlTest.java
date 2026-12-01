@@ -49,4 +49,41 @@ class UserAccountMapperLoginFailXmlTest {
                 .contains("LOGIN_FAIL_COUNT = #{failCount}")
                 .contains("LAST_LOGIN_FAIL_AT = #{now}");
     }
+
+    // FP-297 잠금 종류(DDL C21 CK_APU_LOCK_TYPE): 10회 실패 잠금은 AUTO_FAIL, 관리자 잠금은 ADMIN, 잠금을 푸는 SQL과 탈퇴는 종류를 비운다.
+    @Test
+    void 잠그는_SQL은_잠금_종류를_남기고_푸는_SQL과_탈퇴는_비운다() throws IOException {
+        Map<String, String> user = updates("/mapper/user/UserAccountMapper.xml");
+        Map<String, String> admin = updates("/mapper/admin/AdminAccountMapper.xml");
+        assertThat(user.get("updateLoginFailure")).contains("ELSE 'AUTO_FAIL' END");
+        assertThat(admin.get("updateLocked")).contains("LOCK_TYPE_CODE = 'ADMIN'");
+        for (String id : List.of("updatePasswordAndUnlock", "updateWithdrawn")) {
+            assertThat(user.get(id)).as(id).contains("LOCK_TYPE_CODE = NULL");
+        }
+        for (String id : List.of("updateUnlocked", "updateTemporaryPassword")) {
+            assertThat(admin.get(id)).as(id).contains("LOCK_TYPE_CODE = NULL");
+        }
+    }
+
+    // FP-297 관리자 계정은 어떤 SQL로도 잠기지 않는다 — 관리자 잠금 SQL은 ROLE_ADMIN 행을 바꾸지 않고(0행),
+    // 실패 SQL은 lock이어도 ROLE_ADMIN 행의 잠금 칸을 그대로 두며 실패 횟수·마지막 실패 시각은 늘 남긴다. 실제 DB 확인은 AdminNeverLockedSqlIT.
+    @Test
+    void 관리자_행은_잠그는_SQL에서도_잠기지_않는다() throws IOException {
+        assertThat(updates("/mapper/admin/AdminAccountMapper.xml").get("updateLocked")).contains("AND ROLE_CODE &lt;&gt; 'ROLE_ADMIN'");
+        String failure = updates("/mapper/user/UserAccountMapper.xml").get("updateLoginFailure");
+        assertThat(failure)
+                .contains("SET LOGIN_FAIL_COUNT = #{failCount}, LAST_LOGIN_FAIL_AT = #{now}")
+                .contains("ACCOUNT_STATUS_CODE = CASE WHEN ROLE_CODE = 'ROLE_ADMIN' THEN ACCOUNT_STATUS_CODE ELSE 'LOCKED' END")
+                .contains("LOCKED_AT = CASE WHEN ROLE_CODE = 'ROLE_ADMIN' THEN LOCKED_AT ELSE #{now} END")
+                .contains("LOCK_REASON = CASE WHEN ROLE_CODE = 'ROLE_ADMIN' THEN LOCK_REASON ELSE '비밀번호 10회 실패' END")
+                .contains("LOCK_TYPE_CODE = CASE WHEN ROLE_CODE = 'ROLE_ADMIN' THEN LOCK_TYPE_CODE ELSE 'AUTO_FAIL' END")
+                .doesNotContain("ACCOUNT_STATUS_CODE = 'LOCKED'");
+    }
+
+    // FP-297 비밀번호 재설정 SQL은 관리자가 잠근 행을 바꾸지 않는다(10회 실패 잠금만 푼다).
+    @Test
+    void 재설정_SQL은_10회_실패_잠금만_푼다() throws IOException {
+        assertThat(updates("/mapper/user/UserAccountMapper.xml").get("updatePasswordAndUnlock"))
+                .contains("AND (ACCOUNT_STATUS_CODE &lt;&gt; 'LOCKED' OR LOCK_TYPE_CODE = 'AUTO_FAIL')");
+    }
 }

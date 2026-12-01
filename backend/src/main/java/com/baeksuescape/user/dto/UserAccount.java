@@ -15,6 +15,9 @@ public class UserAccount {
     public static final String ACTIVE = "ACTIVE";
     public static final String LOCKED = "LOCKED";
     public static final String WITHDRAWN = "WITHDRAWN";
+    // FP-297 잠금 종류(LOCK_TYPE_CODE, DDL C21) — 비밀번호 10회 실패(재설정으로 풀림)와 관리자 잠금(관리자만 해제).
+    public static final String LOCK_AUTO_FAIL = "AUTO_FAIL";
+    public static final String LOCK_ADMIN = "ADMIN";
 
     private Long userId;
     private String loginId;
@@ -38,6 +41,8 @@ public class UserAccount {
     private LocalDateTime updatedAt;
     // FP-258 N-01-3 마지막 로그인 실패 시각(LAST_LOGIN_FAIL_AT). 5회 실패 뒤 5분 제한은 이 시각부터 잰다. 실패 횟수를 0으로 돌릴 때 함께 비운다.
     private LocalDateTime lastLoginFailAt;
+    // FP-297 잠금 종류. LOCKED일 때만 AUTO_FAIL·ADMIN, 그 밖에는 null.
+    private String lockTypeCode;
 
     public boolean isAdmin() {
         return ROLE_ADMIN.equals(roleCode);
@@ -45,6 +50,11 @@ public class UserAccount {
 
     public boolean isLocked() {
         return LOCKED.equals(accountStatusCode);
+    }
+
+    // FP-297 관리자가 잠근 계정(비밀번호 재설정으로 풀 수 없다).
+    public boolean isLockedByAdmin() {
+        return isLocked() && LOCK_ADMIN.equals(lockTypeCode);
     }
 
     public boolean isPasswordChangeRequired() {

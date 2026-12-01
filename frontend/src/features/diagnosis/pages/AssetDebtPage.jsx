@@ -176,6 +176,12 @@ export default function AssetDebtPage() {
     </div>
     {/* 맨 아래 전체 폭: 상태 배너 → 화면 안내. 배너 배경·배지 색은 종합 단계(ad-risk--*)를 따른다 — 안전 초록, 주의 주황, 위험 빨강, 계산 불가 회색 */}
     <section className={`ad-green-banner ad-risk--${overall}`} aria-label="재무 상태 안내">
+      {/* 원형 배지 — 안전만 체크, 주의·위험은 느낌표, 계산 불가는 i. "안정적"이 아닐 때 체크를 보이면 잘못 읽히므로 단계를 따른다 */}
+      <span className="ad-mark ad-mark--lg" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round">
+          {overall === 'safe' ? <path d="M6 12.5l4 4 8-9" /> : overall === 'unavailable' ? <path d="M12 7.5h.01M12 11v6" /> : <path d="M12 7v6M12 17h.01" />}
+        </svg>
+      </span>
       <div className="ad-green-banner__content">
         <span className="ad-green-banner__badge">재무 상태 가이드</span>
         <h2 className="ad-green-banner__title">{banner.title}</h2>
@@ -187,7 +193,12 @@ export default function AssetDebtPage() {
     </section>
     {/* 화면 안내(고정 문구) — 이 화면에서 할 수 있는 것을 정리한다. 사용자 데이터와 상관없다. */}
     <section className="ad-blue-banner" aria-labelledby="ad-blue-banner-title">
-      <h2 id="ad-blue-banner-title" className="ad-blue-banner__title">자산·부채 건전성에서 이런 점이 개선됐어요!</h2>
+      <h2 id="ad-blue-banner-title" className="ad-blue-banner__title">
+        <span className="ad-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round"><path d="M6 12.5l4 4 8-9" /></svg>
+        </span>
+        자산·부채 건전성에서 이런 점이 개선됐어요!
+      </h2>
       <ul className="ad-blue-banner__list">
         <li>총자산·연소득·총부채를 바꾸면 DSR과 자산 대비 부채 비율이 바로 다시 계산돼요.</li>
         <li>같은 직군·연령대 회원 평균과 비교해 내 위치를 한눈에 확인할 수 있어요.</li>

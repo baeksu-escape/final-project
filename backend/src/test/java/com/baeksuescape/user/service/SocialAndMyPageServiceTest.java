@@ -125,6 +125,12 @@ class SocialAndMyPageServiceTest {
 
         given(userMapper.selectById(7L)).willReturn(UserFixtures.account(7L, "locked", UserAccount.ROLE_USER, UserAccount.LOCKED));
         assertThat(codeOf(() -> social.exchange(new AuthRequests.SocialExchange(codeFromRedirect("kakao"))))).isEqualTo("423 ACCOUNT_LOCKED");
+
+        // FP-297 관리자가 잠근 회원은 간편 로그인도 관리자 문의 안내(423 ACCOUNT_LOCKED_BY_ADMIN)
+        UserAccount lockedByAdmin = UserFixtures.account(7L, "locked", UserAccount.ROLE_USER, UserAccount.LOCKED);
+        lockedByAdmin.setLockTypeCode(UserAccount.LOCK_ADMIN);
+        given(userMapper.selectById(7L)).willReturn(lockedByAdmin);
+        assertThat(codeOf(() -> social.exchange(new AuthRequests.SocialExchange(codeFromRedirect("kakao"))))).isEqualTo("423 ACCOUNT_LOCKED_BY_ADMIN");
     }
 
     @Test

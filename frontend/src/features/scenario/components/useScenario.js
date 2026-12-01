@@ -1,15 +1,18 @@
 import { useEffect, useRef, useState } from 'react'
 import { getScenarioBase, recalculateMemberScenario } from '../../diagnosis/api/diagnosisApi.js'
 import { adaptBaseline, adaptResponse } from '../adapters/scenarioAdapter.js'
-import { BASE_PRESET, SCENARIO_FIELDS, presetValues, scenarioInputError } from './scenarioConfig.js'
+import { BASE_PRESET, SCENARIO_FIELDS, presetScenario, presetValues, scenarioInputError } from './scenarioConfig.js'
+
+// N-17-2 입력이 멈추고 이만큼 지나면 자동으로 다시 계산한다(칩·카드는 바로 바뀌고, 금액 입력은 타이핑마다 요청하지 않게).
+const AUTO_CALC_DELAY_MS = 300
 
 // N-17-2 두 조건이 같은 값인지 항목별로 비교한다(슬라이더를 움직였다 같은 값으로 돌아오면 바뀌지 않은 것으로 본다).
 const sameValues = (a, b) => Boolean(a && b) && SCENARIO_FIELDS.every((field) => a[field.key] === b[field.key])
 
 const INITIAL = presetValues(BASE_PRESET)
 
-// N-17-1·N-17-3 기준값을 조회하고, 사용자가 계산 버튼을 누른 조건으로 서버에서 재계산한다.
-// 회원·직군 전환 시 이전 응답을 버리고, 입력을 바꿔도 기존 결과는 버튼을 누를 때까지 유지한다.
+// N-17-1·N-17-3 기준값을 조회하고, 입력이 바뀌면 잠시 뒤 그 조건으로 서버에서 자동 재계산한다.
+// 회원·직군 전환 시 이전 응답을 버리고, 새 결과가 올 때까지 기존 결과를 유지한다.
 export function useScenario(userId, workerTypeCode) {
   const [revision, setRevision] = useState(0)
   const [load, setLoad] = useState({ key: null, baseline: null, error: '' })
@@ -40,7 +43,7 @@ export function useScenario(userId, workerTypeCode) {
 
   const requested = request.key === key ? request : { key, values: INITIAL, version: 0 }
 
-  // N-17-3 최초 현재 조건과 사용자가 계산 또는 다시 시도를 눌렀을 때만 서버에 요청한다.
+  // N-17-3 최초 현재 조건, 입력이 바뀐 뒤(자동), 다시 시도를 눌렀을 때 서버에 요청한다.
   // 늦게 온 이전 응답은 버리고, 실패하면 이전 결과를 그대로 둔다.
   useEffect(() => {
     const requestId = ++seq.current
@@ -57,14 +60,18 @@ export function useScenario(userId, workerTypeCode) {
   // 상황 버튼을 누르면 그 버튼을 선택 상태로 두고, 슬라이더·직접 입력으로 바꾸면 값이 우연히 같아도 선택을 푼다.
   const change = (values, presetId) => setDraft({ key, values, presetId, lastValid: scenarioInputError(values) ? current.lastValid : values })
   const setValue = (name, value) => change({ ...current.values, [name]: value }, null)
-  const selectPreset = (preset) => change(presetValues(preset), preset.id)
+  const selectPreset = (preset) => change(presetScenario(preset, load.baseline), preset.id)
 
   const result = calculation.key === key ? calculation.result : null
   const calcError = calculation.key === key ? calculation.error : ''
   // 계산 중: 누른 횟수(requested.version)의 응답이 아직 오지 않았을 때
   const calculating = ready && !inputError && (calculation.key !== key || calculation.version !== requested.version)
-  // N-17-2 입력이 올바를 때만 현재 조건으로 계산을 요청한다.
-  const calculate = () => { if (!inputError) setRequest({ key, values: current.values, version: requested.version + 1 }) }
+  // N-17-2 자동 계산 — 입력이 올바르고 마지막 요청과 다르면 AUTO_CALC_DELAY_MS 뒤 요청한다. 그 사이 또 바뀌면 타이머를 다시 건다.
+  useEffect(() => {
+    if (!ready || inputError || sameValues(requested.values, current.values)) return undefined
+    const timer = setTimeout(() => setRequest({ key, values: current.values, version: requested.version + 1 }), AUTO_CALC_DELAY_MS)
+    return () => clearTimeout(timer)
+  }, [key, ready, inputError, current.values, requested.values, requested.version])
   // N-17-2 초기화는 입력을 기본 조건으로 되돌린다. 진행 중이거나 실패한 요청은 다시 보내 이전 응답을 무효화한다.
   const reset = () => {
     const values = INITIAL
@@ -93,12 +100,11 @@ export function useScenario(userId, workerTypeCode) {
     inputError,
     result,
     calcError,
-    // 결과가 지금 입력과 다른 조건으로 계산된 것인지(버튼을 아직 안 누름)
+    // 결과가 지금 입력과 다른 조건으로 계산된 것인지(자동 계산 대기·진행 중)
     stale: Boolean(result) && !sameValues(calculation.applied, current.values) && !resetPending,
     calculating: calculating || resetPending || retryPending,
     setValue,
     selectPreset,
-    calculate,
     reset,
     retry,
     reload: () => setRevision((value) => value + 1),

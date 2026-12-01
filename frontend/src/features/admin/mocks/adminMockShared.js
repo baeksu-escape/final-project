@@ -90,6 +90,11 @@ export function toStatus(account) {
   return account.locked ? ACCOUNT_STATUS.LOCKED : ACCOUNT_STATUS.ACTIVE
 }
 
+// FP-297 잠금 종류(AUTO_FAIL=10회 실패, ADMIN=관리자). 잠기지 않았으면 null(서버 lockTypeCode와 같음).
+export function toLockType(account) {
+  return toStatus(account) === ACCOUNT_STATUS.LOCKED ? (account.lockType ?? null) : null
+}
+
 // 가린 이름. 복호화에 실패한 계정은 계약대로 "(복호화 불가)"를 준다.
 export function toMaskedName(account) {
   return account.decryptFailed ? DECRYPT_FAILED_NAME : maskName(account.user.name)
@@ -111,6 +116,8 @@ export function toAdminRow(account) {
     lastLoginAt: extras.lastLoginAt ?? null,
     // FP-273 닉네임. 탈퇴 계정은 저장된 표시값('탈퇴'+…) 그대로.
     nickname: account.nickname ?? null,
+    // FP-297 잠금 종류
+    lockTypeCode: toLockType(account),
   }
 }
 
