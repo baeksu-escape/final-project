@@ -12,7 +12,7 @@ import {
 } from '../socialLoginConfig.js'
 import { addMockAuthLog, authenticateMockAccount, findMockAccountByUserId, lockedAccountError, maskLogLoginId } from './authMockHandlers.js'
 import { countMockFailures } from './authMockRateLimits.js'
-import { MOCK_SOCIAL_PROFILE, mockLinkKeyProviders, mockLinkKeys, mockSocialLinks, mockSocialSettings } from './socialLoginMockData.js'
+import { MOCK_SOCIAL_PROFILE, MOCK_SOCIAL_PROFILES, mockLinkKeyProviders, mockLinkKeys, mockSocialLinks, mockSocialSettings } from './socialLoginMockData.js'
 
 // 내준 일회용 코드 → 제공자 key. 교환하면 지운다.
 const issuedCodes = new Map()
@@ -35,7 +35,8 @@ function linkRequiredResponse(provider) {
   const linkKey = `mock-link-${sequence}`
   mockLinkKeys.add(linkKey)
   mockLinkKeyProviders.set(linkKey, String(provider).toUpperCase())
-  return { result: SOCIAL_EXCHANGE_RESULTS.LINK_REQUIRED, linkKey, provider, profile: { ...MOCK_SOCIAL_PROFILE } }
+  // FP-291 제공자별 프로필(카카오는 이메일 없이 닉네임만). 모르는 제공자는 예전 공통 프로필.
+  return { result: SOCIAL_EXCHANGE_RESULTS.LINK_REQUIRED, linkKey, provider, profile: { ...(MOCK_SOCIAL_PROFILES[provider] ?? MOCK_SOCIAL_PROFILE) } }
 }
 
 // N-01-6 백엔드 대신 콜백 주소를 만든다 — 취소·오류 시나리오는 error를, 나머지는 일회용 코드를 싣는다.

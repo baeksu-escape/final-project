@@ -17,6 +17,13 @@ export const MOCK_SOCIAL_PROFILE = Object.freeze({
   email: 'social-test@example.com',
 })
 
+// FP-291 b 시나리오 제공자별 가짜 프로필 — 실제 서버(REAL)와 같은 모양이다. 카카오는 실명·이메일 없이 닉네임만 온다(비즈 앱 아님).
+export const MOCK_SOCIAL_PROFILES = Object.freeze({
+  google: Object.freeze({ ...MOCK_SOCIAL_PROFILE, nickname: null }),
+  kakao: Object.freeze({ name: null, email: null, nickname: '카카오테스트' }),
+  naver: Object.freeze({ ...MOCK_SOCIAL_PROFILE, nickname: null }),
+})
+
 // 교환 결과로 내준 임시 연결 키. 연결이나 가입에 쓰이면 지운다(메모리에만 있다).
 export const mockLinkKeys = new Set()
 // FP-299 임시 연결 키 → 제공자 코드(KAKAO 등). 연결 로그에 제공자를 적으려고 둔다.

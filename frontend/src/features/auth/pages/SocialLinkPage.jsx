@@ -26,9 +26,18 @@ export default function SocialLinkPage() {
   const providerName = SOCIAL_PROVIDERS.find((provider) => provider.key === state.provider)?.name ?? '소셜'
 
   // N-01-6 새로 가입 — 이름·이메일과 임시 연결 키를 화면 이동 상태로 가입 화면에 넘긴다.
+  // FP-291 카카오처럼 실명 대신 닉네임만 주는 제공자는 닉네임(닉네임 칸 초안)을, 이메일이 없을 때 안내하려고 제공자도 넘긴다.
   const handleSignup = () => {
     navigate(AUTH_PATHS.SIGNUP, {
-      state: { socialSignup: { linkKey: state.linkKey, name: state.profile?.name, email: state.profile?.email } },
+      state: {
+        socialSignup: {
+          linkKey: state.linkKey,
+          provider: state.provider,
+          name: state.profile?.name,
+          email: state.profile?.email,
+          nickname: state.profile?.nickname,
+        },
+      },
     })
   }
 

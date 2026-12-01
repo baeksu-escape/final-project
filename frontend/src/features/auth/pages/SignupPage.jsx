@@ -6,6 +6,7 @@ import { Checkbox, DateSelect, FieldError, TextInput } from '../../../common/com
 import { checkLoginIdAvailability, checkNicknameAvailability, requestSignup } from '../api/authFeatureApi.js'
 import { AUTH_ERROR_CODES, EMAIL_PURPOSES, PHONE_PURPOSES, SIGNUP_CONSENT_ITEMS, toAgeGroup } from '../authConstants.js'
 import { AUTH_PATHS } from '../authPaths.js'
+import { socialEmailMissingMessage } from '../socialLoginConfig.js'
 import AuthLinks from '../components/AuthLinks.jsx'
 import PasswordField from '../components/PasswordField.jsx'
 import PasswordRuleList from '../components/PasswordRuleList.jsx'
@@ -90,6 +91,8 @@ export default function SignupPage() {
   const [form, setForm] = useState(() => ({
     ...EMPTY_FORM,
     name: socialSignup?.name ?? '',
+    // FP-291 카카오는 실명 대신 닉네임만 준다 — 닉네임 칸 초안으로만 넣는다(중복 확인은 그대로 거친다).
+    nickname: socialSignup?.nickname ?? '',
     ...(socialSignup?.email ? splitEmail(socialSignup.email) : {}),
   }))
   const [touched, setTouched] = useState(() => ({ name: Boolean(socialSignup?.name), email: Boolean(socialSignup?.email) }))
@@ -364,6 +367,8 @@ export default function SignupPage() {
       case 'email':
         return (
           <div {...fieldProps('email')}>
+            {/* FP-291 소셜 가입인데 제공자가 이메일을 주지 않았으면(카카오) 직접 입력·인증하라고 알린다. */}
+            {socialSignup?.linkKey && !socialSignup.email && <p className="hint">{socialEmailMissingMessage(socialSignup.provider)}</p>}
             <SplitEmailField
               local={form.emailLocal}
               domainChoice={form.emailDomainChoice}

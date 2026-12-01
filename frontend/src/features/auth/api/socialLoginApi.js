@@ -41,8 +41,9 @@ export function startSocialLogin(providerKey, navigate) {
   window.location.assign(`${API_BASE_URL}${SOCIAL_API.authorizationPath(providerKey)}?nonce=${encodeURIComponent(nonce)}`)
 }
 
-// N-01-6 일회용 코드 교환 — { code, state, nonce } → { result: 'LINKED', accessToken, user } | { result: 'LINK_REQUIRED', linkKey, provider, profile: { name, email } }
-// FP-291 state는 REAL 모드(실제 Google)에서 제공자가 콜백에 돌려준 값, nonce는 시작한 브라우저가 둔 값이다. 없는 값은 보내지 않는다(DEV·mock).
+// N-01-6 일회용 코드 교환 — { code, state, nonce } → { result: 'LINKED', accessToken, user } | { result: 'LINK_REQUIRED', linkKey, provider, profile: { name, email, nickname } }
+// FP-291 profile.nickname은 실명 대신 닉네임만 주는 제공자(카카오)의 값이고, 카카오는 email이 보통 null이다.
+// FP-291 state는 REAL 모드(실제 Google·카카오·네이버)에서 제공자가 콜백에 돌려준 값, nonce는 시작한 브라우저가 둔 값이다. 없는 값은 보내지 않는다(DEV·mock).
 export function exchangeSocialCode(code, state, nonce) {
   const body = { code }
   if (state) body.state = state

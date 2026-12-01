@@ -27,7 +27,7 @@ export default function SocialCallbackPage() {
 
     const backToLogin = (message) => navigate(AUTH_PATHS.LOGIN, { replace: true, state: { socialMessage: message } })
     const code = searchParams.get('code')
-    // FP-291 REAL 모드에서 Google이 돌려준 state(서버가 만든 1회용 값)를 교환에 함께 보낸다.
+    // FP-291 REAL 모드에서 제공자(Google·카카오·네이버)가 돌려준 state(서버가 만든 1회용 값)를 교환에 함께 보낸다.
     const state = searchParams.get('state')
     // FP-291 시작한 브라우저의 nonce — 성공·실패와 상관없이 여기서 꺼내 지운다(한 번만 사용).
     const nonce = takeSocialLoginNonce()
