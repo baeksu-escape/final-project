@@ -8,6 +8,7 @@ import {
   ADMIN_ACCOUNT_LOCKED_MESSAGE,
   AUTH_ERROR_CODES,
   EMAIL_PURPOSES,
+  EMAIL_RESEND_WAIT_SECONDS,
   EMAIL_SEND_FAILED_MESSAGE,
   FIND_ID_METHODS,
   LOCK_TYPES,
@@ -54,6 +55,7 @@ const accounts = [
   { ...LOCKED_DEMO_ACCOUNT, password: null, user: { ...LOCKED_DEMO_ACCOUNT.user } },
 ]
 const sentCodes = new Map() // '목적:이메일' → 만료 시각
+const lastEmailSends = new Map() // FP-295 이메일 → 마지막으로 보낸 시각(목적 무관, 재요청 대기용)
 const verifications = new Map() // 인증 토큰 → { purpose, email, loginId }
 const sentPhoneCodes = new Map() // '목적:휴대폰(숫자만)' → 만료 시각
 const phoneVerifications = new Map() // 휴대폰 인증 토큰 → { purpose, phone }
@@ -318,12 +320,23 @@ registerMockHandlers({
     const blocksUsedEmail = body?.purpose === EMAIL_PURPOSES.SIGNUP || body?.purpose === EMAIL_PURPOSES.CHANGE_EMAIL
     if (!(blocksUsedEmail ? isValidEmail(email) : isBasicEmail(email))) throw new ApiError(400, '이메일 형식이 올바르지 않습니다.')
     if (blocksUsedEmail && accounts.some((item) => item.email === email)) throw duplicateEmailError()
+    // FP-295 같은 이메일은 60초에 한 번(목적 무관) — 서버처럼 하루 횟수·기록을 쓰지 않고 429 CODE_SEND_COOLDOWN(문구 끝 "N초 뒤"가 남은 초).
+    //   mock은 LOG 모드처럼 서비스 전체 하루 상한(503 EMAIL_DAILY_LIMIT)은 흉내 내지 않는다.
+    const remainingMs = (lastEmailSends.get(email) ?? 0) + EMAIL_RESEND_WAIT_SECONDS * 1000 - Date.now()
+    if (remainingMs > 0) {
+      throw new ApiError(
+        429,
+        `인증코드는 ${EMAIL_RESEND_WAIT_SECONDS / 60}분에 한 번 받을 수 있습니다. ${Math.ceil(remainingMs / 1000)}초 뒤 다시 시도해 주세요.`,
+        { code: AUTH_ERROR_CODES.CODE_SEND_COOLDOWN },
+      )
+    }
     // FP-295 발송 실패 흉내 — 앞부분이 mailfail로 시작하는 이메일(예: mailfail@example.com)이면 메일 서버 오류처럼 503 EMAIL_SEND_FAILED.
     //   서버처럼 하루 발송 횟수·인증 기록·발송 로그를 남기지 않는다(그래서 하루 상한 확인보다 먼저 본다).
     if (email.startsWith('mailfail')) {
       throw new ApiError(503, EMAIL_SEND_FAILED_MESSAGE, { code: AUTH_ERROR_CODES.EMAIL_SEND_FAILED })
     }
     countMockDailySend('EMAIL', email, '이메일')
+    lastEmailSends.set(email, Date.now())
     sentCodes.set(`${body.purpose}:${email}`, Date.now() + MOCK_EMAIL_CODE_TTL_SECONDS * 1000)
     addMockAuthLog('INFO', 'auth-service', `인증코드 발송 (이메일·${PURPOSE_LOG_LABELS[body.purpose]})`)
     return { expiresInSeconds: MOCK_EMAIL_CODE_TTL_SECONDS }
