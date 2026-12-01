@@ -260,7 +260,7 @@ def main():
     items2 = (hist2 or {}).get("items") or []
     top_before = items[0].get("diagnosisId") if items else None
     top_after = items2[0].get("diagnosisId") if items2 else None
-    record("E2E-14", "시뮬레이터·예상 점수는 저장 안 함",
+    record("E2E-14", "시뮬레이터는 저장 안 함",
            status == 200 and len(items2) == len(items) and top_after == top_before,
            f"진단 내역 {len(items)}건 → {len(items2)}건, 맨 위 평가 그대로={top_after == top_before}")
     return finish()
