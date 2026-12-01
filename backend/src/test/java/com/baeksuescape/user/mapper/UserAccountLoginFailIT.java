@@ -5,15 +5,17 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.time.LocalDateTime;
 import java.util.concurrent.ThreadLocalRandom;
 
-import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.baeksuescape.admin.mapper.AdminAccountMapper;
+import com.baeksuescape.global.util.PiiCrypto;
+import com.baeksuescape.global.util.PiiHmac;
+import com.baeksuescape.user.QaItAccounts;
 import com.baeksuescape.user.dto.UserAccount;
 
 /**
@@ -32,15 +34,17 @@ class UserAccountLoginFailIT {
     private UserAccountMapper userMapper;
     @Autowired
     private AdminAccountMapper adminMapper;
-    @Autowired
-    private JdbcTemplate jdbc;
 
-    // 확인에 쓸 일반 회원 한 명(ACTIVE). 없으면 건너뛴다.
+    @Autowired
+    private PasswordEncoder passwordEncoder;
+    @Autowired
+    private PiiCrypto crypto;
+    @Autowired
+    private PiiHmac hmac;
+
+    // 확인에 쓸 일반 회원 한 명(ACTIVE). FP-297 데모·시드 계정을 건드리지 않게 이 트랜잭션 안에서 시험 계정(qa1127it)을 만든다(끝나면 되돌림).
     private long anyActiveUserId() {
-        Long userId = jdbc.queryForObject(
-                "SELECT MIN(USER_ID) FROM APP_USER WHERE ROLE_CODE = 'ROLE_USER' AND ACCOUNT_STATUS_CODE = 'ACTIVE'", Long.class);
-        Assumptions.assumeTrue(userId != null, "ACTIVE 일반 회원이 없어 건너뜀");
-        return userId;
+        return QaItAccounts.create(userMapper, passwordEncoder, crypto, hmac).getUserId();
     }
 
     @Test

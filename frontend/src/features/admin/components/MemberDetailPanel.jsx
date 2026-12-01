@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import { Button, Card, Chip, Notice } from '../../../common/components/index.js'
 import { GRADE_LABELS } from '../../../common/config/grades.js'
 import { JOB_TYPE_LABELS } from '../../../common/config/jobTypes.js'
-import { ACCOUNT_STATUS_LABELS } from '../adminConstants.js'
+import { accountStatusLabel } from '../adminConstants.js'
 import { EMPTY_TEXT, formatAmount, formatCount, formatDate, formatDateTime } from '../adminFormat.js'
 import '../admin.css'
 
@@ -82,7 +82,8 @@ export default function MemberDetailPanel({ detail, onClose }) {
                 ['이메일', profile.maskedEmail ?? EMPTY_TEXT],
                 ['휴대폰', profile.maskedPhone ?? '등록 안 됨'],
                 ['직군', JOB_TYPE_LABELS[profile.workerTypeCode] ?? EMPTY_TEXT],
-                ['상태', ACCOUNT_STATUS_LABELS[profile.status] ?? profile.status],
+                // FP-297 잠긴 회원은 잠금 종류까지("잠김(10회 실패)"·"잠김(관리자)")
+                ['상태', accountStatusLabel(profile.status, profile.lockTypeCode)],
                 ['가입일', formatDate(profile.joinedAt)],
               ]}
             />

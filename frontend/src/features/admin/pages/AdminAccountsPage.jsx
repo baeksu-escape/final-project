@@ -6,12 +6,12 @@ import { ROLES } from '../../../common/config/roles.js'
 import { fetchAdminUsers, openMemberCreditData, setUserLock } from '../api/adminApi.js'
 import {
   ACCOUNT_STATUS,
-  ACCOUNT_STATUS_LABELS,
   ADMIN_FIRST_PAGE,
   ADMIN_PAGE_SIZE,
   ROLE_FILTER_OPTIONS,
   STATUS_FILTER_OPTIONS,
   WORKER_TYPE_FILTER_OPTIONS,
+  accountStatusLabel,
   adminErrorMessage,
 } from '../adminConstants.js'
 import { EMPTY_TEXT, formatDate } from '../adminFormat.js'
@@ -192,10 +192,12 @@ export default function AdminAccountsPage() {
   }
 
   // 관리 칸 — 일반 회원은 [상세 보기], 본인은 "본인", 탈퇴 계정은 잠금 버튼 없음.
+  // FP-297 관리자 계정은 잠글 수 없어 [잠금]을 보이지 않는다(잠긴 관리자의 [잠금 해제]는 보인다).
   const renderActions = (row) => {
     const self = String(row.userId) === String(user?.userId)
     const withdrawn = row.status === ACCOUNT_STATUS.WITHDRAWN
     const locked = row.status === ACCOUNT_STATUS.LOCKED
+    const admin = row.role === ROLES.ADMIN
     return (
       <div className="admin-accounts__actions">
         {row.role === ROLES.USER && (
@@ -209,7 +211,7 @@ export default function AdminAccountsPage() {
             잠금 해제
           </Button>
         )}
-        {!self && !withdrawn && !locked && (
+        {!self && !withdrawn && !locked && !admin && (
           <Button size="sm" variant="danger" onClick={() => openLockModal(row)}>
             잠금
           </Button>
@@ -296,7 +298,7 @@ export default function AdminAccountsPage() {
                       <td>{JOB_TYPE_LABELS[row.workerTypeCode] ?? EMPTY_TEXT}</td>
                       <td>{row.latestAltScore ?? EMPTY_TEXT}</td>
                       <td className="admin-accounts__cell--center">
-                        <Chip>{ACCOUNT_STATUS_LABELS[row.status] ?? row.status}</Chip>
+                        <Chip>{accountStatusLabel(row.status, row.lockTypeCode)}</Chip>
                       </td>
                       <td>{row.reportedPostCount ?? 0}</td>
                       <td>{formatDate(row.createdAt)}</td>
