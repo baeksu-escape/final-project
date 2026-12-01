@@ -5,6 +5,7 @@ import static com.baeksuescape.community.service.CommunityCodes.POST;
 
 import java.time.LocalDateTime;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 
 import com.baeksuescape.community.dto.CommentRow;
@@ -17,9 +18,11 @@ import com.baeksuescape.community.mapper.BoardMapper;
 public class ContentStatusService {
 
     private final BoardMapper boardMapper;
+    private final ApplicationEventPublisher events;
 
-    public ContentStatusService(BoardMapper boardMapper) {
+    public ContentStatusService(BoardMapper boardMapper, ApplicationEventPublisher events) {
         this.boardMapper = boardMapper;
+        this.events = events;
     }
 
     // 글(POST) 또는 댓글(COMMENT) 하나를 같은 모양으로 찾는다. 없으면 null
@@ -41,11 +44,13 @@ public class ContentStatusService {
 
     // 상태를 fromStatus → toStatus로 바꾸고, 글이면 BOARD_POST_LOG에 한 줄 남긴다(댓글은 기록 표가 없다).
     // 그 사이 다른 처리로 상태가 이미 바뀌었으면 아무것도 하지 않고 false를 돌려준다.
+    // 글이 바뀌면 검색 색인을 맞추라고 알린다(FP-306, 커밋 뒤 LoungeSearchIndexer가 처리). 댓글은 색인과 무관하다.
     public boolean change(String targetType, long targetId, String fromStatus, String toStatus, String actionCode, String actorTypeCode,
             Long actorUserId, Long reportId, LocalDateTime now) {
         if (POST.equals(targetType)) {
             if (boardMapper.updatePostStatus(targetId, fromStatus, toStatus, now) == 0) return false;
             boardMapper.insertPostLog(targetId, actionCode, actorTypeCode, actorUserId, fromStatus, toStatus, reportId, now);
+            events.publishEvent(new LoungePostChangedEvent(targetId));
             return true;
         }
         return boardMapper.updateCommentStatus(targetId, fromStatus, toStatus, now) == 1;

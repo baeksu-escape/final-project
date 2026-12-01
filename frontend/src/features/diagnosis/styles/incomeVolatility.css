@@ -1,33 +1,118 @@
-/* N-22 소득 변동성 요약 전용 스타일. 기존 테마 토큰을 사용한다. */
-.iv-section { display: grid; gap: 16px; }
-.iv-title { margin: 0; font-size: 20px; }
-.iv-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
-.iv-kpi { min-width: 0; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
-.iv-kpi h3 { margin: 0 0 10px; color: var(--mut); font-size: 13px; font-weight: 600; }
-.iv-kpi__value { margin: 0 0 8px; font-size: 20px; font-weight: 700; overflow-wrap: anywhere; }
-.iv-kpi > span { color: var(--mut2); font-size: 12px; line-height: 1.5; }
+/* N-22 소득 변동성 요약 전용 스타일. 기존 테마 토큰만 쓴다(화이트·블랙 테마 모두 tokens.css를 따른다). */
+.iv-section { display: grid; gap: var(--sp-4); font-variant-numeric: tabular-nums; }
+.iv-title { margin: 0; font-size: var(--fs-lg); font-weight: 700; letter-spacing: -0.02em; color: var(--fg); }
+.iv-unavailable { margin: 0; color: var(--mut); font-size: var(--fs-sm); line-height: 1.6; }
+.iv-note { margin: var(--sp-2) 0 0; color: var(--mut2); font-size: var(--fs-xs); }
+
+/* 요약 카드 4장 — 위 아이콘 배지, 가운데 굵은 수치, 아래 짧은 설명 */
+.iv-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--sp-3); }
+.iv-kpi { display: grid; align-content: start; gap: var(--sp-1); min-width: 0; padding: var(--sp-5); border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); }
+.iv-kpi h3 { margin: var(--sp-2) 0 0; color: var(--mut); font-size: var(--fs-sm); font-weight: 600; }
+/* 금액은 숫자 중간에서 쪼개지 않는다(nowrap) — 자산·부채 화면 PR #201 리뷰와 같은 원칙 */
+.iv-kpi__value { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.02em; color: var(--fg); white-space: nowrap; }
+.iv-kpi > span:last-child { color: var(--mut2); font-size: var(--fs-xs); line-height: 1.5; }
 .iv-kpi--high { border-color: var(--bad); }
-.iv-kpi--high .iv-kpi__value, .iv-kpi--high > span { color: var(--bad); }
-.iv-details .card__body { display: grid; gap: 14px; }
-.iv-details__grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 0; }
-.iv-details__grid > div { min-width: 0; }
-.iv-details__grid dt { margin-bottom: 6px; color: var(--mut); font-size: 13px; }
-.iv-details__grid dd { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
-.iv-details__grid span { display: block; margin-top: 5px; color: var(--mut2); font-size: 12px; }
-.iv-deficits .card__body { display: grid; gap: 12px; }
-/* N-22-6 부족한 달 카드 배치 — 넓으면 최대 4칸, 좁아지면 3·2·1칸이며 카드가 하나여도 칸 폭을 유지한다. */
+.iv-kpi--high .iv-kpi__value, .iv-kpi--high > span:last-child { color: var(--bad); }
+.iv-kpi__icon { display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; color: var(--vio); background: var(--sel); }
+.iv-kpi__icon svg { width: 20px; height: 20px; }
+.iv-kpi__icon--trend { color: var(--mint); background: var(--ok-bg); }
+.iv-kpi__icon--star { color: var(--warn); background: var(--warn-bg); }
+
+/* 최근 12개월 소득 추이 — 색 코드 없이 토큰만 쓴다. 강조 블루는 주 색(--pri, 화이트 #3478F6·블랙 테마 값은 tokens.css), 말풍선 글자는 --pri-fg. */
+.iv-trend { --iv-blue: var(--pri); display: grid; gap: var(--sp-4); }
+.iv-trend, .iv-trend__chart text { font-variant-numeric: tabular-nums; }
+.iv-trend__head { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--sp-4); }
+.iv-trend__headline { display: grid; gap: var(--sp-2); min-width: 0; }
+.iv-trend__headline h3 { margin: 0; font-size: var(--fs-md); font-weight: 700; color: var(--fg); }
+.iv-trend__amount { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-3); margin: 0; }
+.iv-trend__amount strong { font-size: 28px; font-weight: 800; letter-spacing: -0.03em; color: var(--fg); }
+.iv-change { font-size: var(--fs-md); font-weight: 700; color: var(--mut); }
+.iv-change small { margin-left: var(--sp-2); font-size: var(--fs-sm); font-weight: 500; color: var(--mut2); }
+.iv-change--up { color: var(--mint); }
+.iv-change--down { color: var(--bad); }
+/* 막대/선 · 기간 세그먼트 버튼을 나란히 둔다(공통 .segmented 모양 그대로, 크기만 줄인다). */
+.iv-trend__filters { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: var(--sp-2); flex: 0 0 auto; }
+.iv-trend__filters .segmented__button { min-height: 30px; padding: 4px 12px; font-size: var(--fs-sm); }
+.iv-trend__chart-wrap { overflow-x: auto; }
+/* 그림 원본 폭이 960이라 최소 폭을 너무 작게 두면 글자가 함께 줄어 안 읽힌다(520px이면 약 6.5px). 좁은 화면은 가로 스크롤로 본다 */
+.iv-trend__chart { display: block; width: 100%; min-width: 720px; height: auto; }
+.iv-trend__grid { stroke: var(--line); }
+.iv-trend__axis { font-size: 12px; fill: var(--mut2); }
+.iv-trend__axis--on { fill: var(--fg); font-weight: 700; }
+/* 막대 — 평소 달은 주 색을 옅게 섞은 은은한 블루, 강조 월(마지막 달)만 진한 주 색, 부족 달은 빨강 */
+.iv-bar { fill: color-mix(in srgb, var(--iv-blue) 24%, var(--panel)); }
+.iv-bar--on { fill: var(--iv-blue); }
+.iv-bar--short { fill: var(--bad); }
+/* 소득 0원인 달 — 바닥선 위 얇은 표시(높이 3). 빈칸으로 리듬이 끊기지 않게 하되 일반 막대보다 옅게 */
+.iv-bar--zero { fill: color-mix(in srgb, var(--iv-blue) 45%, var(--panel)); }
+.iv-bar--zero.iv-bar--short { fill: var(--bad); }
+/* 선 — 초록 2.5px, 점은 바탕색 속을 비운 원, 강조 점만 블루 */
+.iv-line { fill: none; stroke: var(--mint); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.iv-dot { fill: var(--panel); stroke: var(--mint); stroke-width: 2; }
+.iv-dot--on { fill: var(--iv-blue); stroke: var(--panel); stroke-width: 2; }
+/* 평균·최고·최저 3칸 — 세로 구분선 */
+.iv-trend__stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; padding-top: var(--sp-4); border-top: 1px solid var(--line); }
+.iv-trend__stats > div { display: grid; gap: var(--sp-1); min-width: 0; padding: 0 var(--sp-4); }
+.iv-trend__stats > div + div { border-left: 1px solid var(--line); }
+.iv-trend__stats dt { color: var(--mut2); font-size: var(--fs-xs); }
+.iv-trend__stats dd { margin: 0; font-size: var(--fs-md); font-weight: 700; color: var(--fg); white-space: nowrap; }
+.iv-more { border-top: 1px solid var(--line); padding-top: var(--sp-3); }
+.iv-more summary { cursor: pointer; color: var(--mut); font-size: var(--fs-sm); }
+.iv-more[open] summary { margin-bottom: var(--sp-4); }
+.iv-details__grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-4); margin: 0 0 var(--sp-4); }
+.iv-details__grid > div { min-width: 0; padding: var(--sp-3); border-radius: var(--r-sm); background: var(--panel2); }
+.iv-details__grid dt { margin-bottom: 6px; color: var(--mut); font-size: var(--fs-sm); }
+.iv-details__grid dd { margin: 0; font-weight: 700; }
+.iv-details__grid > div > span { display: block; margin-top: 5px; color: var(--mut2); font-size: var(--fs-xs); }
+
+/* 소득 안정성 배너 — 왼쪽 상태 아이콘·문구, 오른쪽 연한 민트 상자 */
+.iv-stability { display: flex; align-items: center; gap: var(--sp-5); padding: var(--sp-5) var(--sp-6); border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); }
+.iv-stability__icon { flex: 0 0 auto; display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: var(--mint); color: var(--pri-fg); }
+.iv-stability__icon svg { width: 28px; height: 28px; }
+.iv-stability__text { display: grid; gap: 2px; flex: 1 1 auto; min-width: 0; }
+.iv-stability__text > span { font-size: var(--fs-sm); font-weight: 600; color: var(--fg2); }
+.iv-stability__text strong { font-size: 20px; font-weight: 800; letter-spacing: -0.02em; color: var(--mint); }
+.iv-stability__text p { margin: 0; color: var(--mut); font-size: var(--fs-sm); line-height: 1.6; }
+.iv-stability__box { flex: 0 0 auto; display: flex; align-items: center; gap: var(--sp-3); min-width: 220px; padding: var(--sp-4) var(--sp-5); border-radius: var(--r); background: var(--ok-bg); }
+.iv-stability__box .iv-kpi__icon { color: var(--mint); background: transparent; }
+.iv-stability__box div { display: grid; gap: 2px; }
+.iv-stability__box span { font-size: var(--fs-sm); color: var(--fg2); }
+.iv-stability__box strong { font-size: 22px; font-weight: 800; color: var(--ok-fg); }
+.iv-stability--warn .iv-stability__icon { background: var(--warn); }
+.iv-stability--warn .iv-stability__text strong { color: var(--warn-fg); }
+.iv-stability--warn .iv-stability__box { background: var(--warn-bg); }
+.iv-stability--warn .iv-stability__box .iv-kpi__icon { color: var(--warn); }
+.iv-stability--warn .iv-stability__box strong { color: var(--warn-fg); }
+
+/* N-22-6 부족한 달 — 위 작은 설명 한 줄 + 카드 목록 */
+.iv-deficits { display: grid; gap: var(--sp-2); }
+.iv-deficits__caption { margin: 0; color: var(--mut2); font-size: var(--fs-xs); }
+.iv-deficits__next { color: var(--mut2); font-size: var(--fs-xs); }
+/* 부족한 달 카드 배치 — 둘 이상이면 넓으면 최대 4칸, 좁아지면 3·2·1칸 */
 .iv-deficits__list { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(220px, calc((100% - 30px) / 4)), 1fr)); gap: 10px; margin: 0; padding-left: 0; list-style: none; }
 /* 항목 안쪽 여백은 공통 panel-sunk가 정한다(여기서 padding을 주면 우선순위가 높아 덮어쓴다). */
 .iv-deficits__list li { display: grid; gap: 4px; align-content: start; overflow-wrap: anywhere; }
-.iv-deficits__list li span { color: var(--mut); font-size: 13px; line-height: 1.5; }
-.iv-unavailable { margin: 0; color: var(--mut); font-size: 13px; line-height: 1.6; }
-@media (max-width: 900px) {
-  .iv-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .iv-details__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
+.iv-deficits__list li span { color: var(--mut); font-size: var(--fs-sm); line-height: 1.5; }
+/* 금액은 숫자 중간에서 쪼개지 않는다(글 줄바꿈은 위 overflow-wrap 그대로) */
+.iv-deficits__list li b { white-space: nowrap; }
+/* 하나뿐이면 전체 폭 가로 한 줄 — 달 이름 · 소득 · 부족액 · 다시 올 때를 나란히, 좁으면 줄바꿈 */
+.iv-deficits__list--single { grid-template-columns: 1fr; }
+.iv-deficits__list--single li { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-1) var(--sp-6); }
+.iv-deficits__list--single .iv-deficits__next { margin-left: auto; }
+
 /* N-22-1 표의 최저·부족 배지 — 공통 .chip 모양에 색만 얹는다. 글자는 흰 바탕·어두운 테마 모두 4.5:1 이상이 되도록 토큰을 어둡게(밝게) 섞는다. */
 .iv-badge--low { background: color-mix(in srgb, var(--warn) 16%, transparent); border-color: color-mix(in srgb, var(--warn) 35%, transparent); color: var(--warn-fg); }
 .iv-badge--short { background: color-mix(in srgb, var(--bad) 16%, transparent); border-color: color-mix(in srgb, var(--bad) 35%, transparent); color: color-mix(in srgb, var(--bad) 60%, var(--fg)); }
+
+@media (max-width: 900px) {
+  .iv-kpis, .iv-details__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .iv-stability { flex-wrap: wrap; }
+  .iv-stability__box { flex: 1 1 100%; }
+}
 @media (max-width: 560px) {
   .iv-kpis, .iv-details__grid { grid-template-columns: 1fr; }
+  .iv-trend__head { flex-direction: column; }
+  .iv-trend__filters { justify-content: flex-start; }
+  .iv-trend__stats { grid-template-columns: 1fr; gap: var(--sp-3); }
+  .iv-trend__stats > div + div { border-left: 0; }
 }

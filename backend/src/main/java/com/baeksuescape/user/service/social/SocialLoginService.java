@@ -17,12 +17,14 @@ import org.springframework.web.util.UriComponentsBuilder;
 
 import com.baeksuescape.global.config.AvenueProperties;
 import com.baeksuescape.global.exception.ApiException;
+import com.baeksuescape.global.log.SystemLogService;
 import com.baeksuescape.user.dto.AuthRequests;
 import com.baeksuescape.user.dto.AuthResponses;
 import com.baeksuescape.user.dto.UserAccount;
 import com.baeksuescape.user.mapper.UserAccountMapper;
 import com.baeksuescape.user.mapper.UserSocialAccountMapper;
 import com.baeksuescape.user.service.AuthErrors;
+import com.baeksuescape.user.service.AuthEventLog;
 import com.baeksuescape.user.service.AuthService;
 
 // FP-87 N-01-6 간편 로그인(AUTH-04·05) — avenue.auth.social.mode=DEV에서 실제 제공자 대신 개발용 가짜 제공자로 프론트 흐름을 끝까지 돌린다.
@@ -51,22 +53,26 @@ public class SocialLoginService {
     private final UserSocialAccountMapper socialMapper;
     private final UserAccountMapper userMapper;
     private final AuthService authService;
+    // FP-299 N-28-1 간편 로그인 연결 로그
+    private final AuthEventLog authLog;
     private final Map<SocialProvider, SocialOAuthClient> clients = new EnumMap<>(SocialProvider.class);
 
+    // DEV 모드만 쓰는 곳(제공자 구현 없음)·FP-299 시험용.
     public SocialLoginService(AvenueProperties properties, DevSocialStore store, UserSocialAccountMapper socialMapper,
-            UserAccountMapper userMapper, AuthService authService) {
-        this(properties, store, socialMapper, userMapper, authService, List.of());
+            UserAccountMapper userMapper, AuthService authService, AuthEventLog authLog) {
+        this(properties, store, socialMapper, userMapper, authService, authLog, List.of());
     }
 
-    // FP-291 REAL 모드 제공자 구현(@Component SocialOAuthClient)을 모두 받아 제공자별로 둔다.
+    // FP-291 REAL 모드 제공자 구현(@Component SocialOAuthClient)을 모두 받아 제공자별로 둔다. FP-299 연결 로그도 함께 받는다.
     @Autowired
     public SocialLoginService(AvenueProperties properties, DevSocialStore store, UserSocialAccountMapper socialMapper,
-            UserAccountMapper userMapper, AuthService authService, List<SocialOAuthClient> oauthClients) {
+            UserAccountMapper userMapper, AuthService authService, AuthEventLog authLog, List<SocialOAuthClient> oauthClients) {
         this.properties = properties;
         this.store = store;
         this.socialMapper = socialMapper;
         this.userMapper = userMapper;
         this.authService = authService;
+        this.authLog = authLog;
         oauthClients.forEach(client -> clients.put(client.provider(), client));
     }
 
@@ -154,6 +160,9 @@ public class SocialLoginService {
             throw alreadyLinked();
         }
         store.removeLinkKey(request.linkKey());
+        // FP-299 N-28-1 연결은 한 문장 저장(트랜잭션 없음)으로 이미 끝났으므로 바로 남긴다. 제공자 코드와 가린 아이디만 넣는다.
+        authLog.record(SystemLogService.Type.AUTH, AuthEventLog.AUTH_SOURCE,
+                "간편 로그인 연결 (" + pending.providerCode() + ", " + SystemLogService.maskLoginId(account.getLoginId()) + ")", account.getUserId());
         AuthResponses.Login login = authService.confirmLogin(account);
         return new AuthResponses.Login(login.accessToken(), login.user(), isDevMode());
     }

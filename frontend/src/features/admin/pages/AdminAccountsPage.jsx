@@ -198,8 +198,11 @@ export default function AdminAccountsPage() {
     const withdrawn = row.status === ACCOUNT_STATUS.WITHDRAWN
     const locked = row.status === ACCOUNT_STATUS.LOCKED
     const admin = row.role === ROLES.ADMIN
+    // FP-299 보일 버튼·글자가 하나도 없으면(잠기지 않은 다른 관리자) 다른 빈 칸처럼 "—"를 보인다.
+    const empty = row.role !== ROLES.USER && !self && (withdrawn || (!locked && admin))
     return (
       <div className="admin-accounts__actions">
+        {empty && <span>{EMPTY_TEXT}</span>}
         {row.role === ROLES.USER && (
           <Button size="sm" onClick={() => openReasonForm(row.userId)}>
             상세 보기

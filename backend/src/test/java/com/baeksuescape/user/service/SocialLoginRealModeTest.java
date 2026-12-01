@@ -86,6 +86,7 @@ class SocialLoginRealModeTest {
     private final MovableClock storeClock = new MovableClock(CLOCK.instant());
     private final DevSocialStore store = new DevSocialStore(storeClock);
     private AuthService auth;
+    private AuthEventLog authLog;
     private MockRestServiceServer google;
     private SocialLoginService social;
 
@@ -122,10 +123,12 @@ class SocialLoginRealModeTest {
         properties.getAuth().getSocial().setMode(AvenueProperties.SocialMode.REAL);
         properties.getAuth().getSocial().getGoogle().setClientId(CLIENT_ID);
         properties.getAuth().getSocial().getGoogle().setClientSecret(CLIENT_SECRET);
+        // FP-299 develop 병합: AuthService·SocialLoginService가 인증 로그(AuthEventLog)를 함께 받는다.
+        SystemLogService systemLog = new SystemLogService(mock(SystemLogMapper.class), TransactionOperations.withoutTransaction(), CLOCK);
+        authLog = new AuthEventLog(systemLog, TransactionOperations.withoutTransaction());
         auth = new AuthService(userMapper, consentMapper, socialMapper, emailVerification, null, store, new UserViewFactory(userMapper, CRYPTO),
-                tokenProvider, ENCODER, CRYPTO, HMAC, CLOCK, null,
-                new SystemLogService(mock(SystemLogMapper.class), TransactionOperations.withoutTransaction(), CLOCK),
-                new LoginAttemptService(userMapper, ENCODER, CLOCK), mock(NotificationService.class));
+                tokenProvider, ENCODER, CRYPTO, HMAC, CLOCK, null, systemLog,
+                new LoginAttemptService(userMapper, ENCODER, CLOCK), mock(NotificationService.class), authLog);
         newGoogle();
     }
 
@@ -133,7 +136,8 @@ class SocialLoginRealModeTest {
     private void newGoogle() {
         RestClient.Builder builder = RestClient.builder();
         google = MockRestServiceServer.bindTo(builder).build();
-        social = new SocialLoginService(properties, store, socialMapper, userMapper, auth, List.of(GoogleOAuthTestSupport.client(builder.build())));
+        social = new SocialLoginService(properties, store, socialMapper, userMapper, auth, authLog,
+                List.of(GoogleOAuthTestSupport.client(builder.build())));
     }
 
     private static String codeOf(Runnable action) {

@@ -25,6 +25,13 @@ public interface BoardMapper {
     // 글 한 개(상태와 상관없이). 없으면 null
     PostRow selectPost(@Param("postId") long postId);
 
+    // FP-306 검색 결과(Elasticsearch가 준 글 번호들)의 목록 행 — selectPosts와 같은 열, 순서는 정하지 않는다(부르는 쪽이 ES 순서로 맞춘다).
+    // 상태와 상관없이 읽으므로 보이는 글인지는 부르는 쪽이 다시 본다.
+    List<PostRow> selectPostsByIds(@Param("postIds") List<Long> postIds);
+
+    // FP-306 검색 색인을 다시 만들 때 넣을 보이는 글 전부(번호·작성자 번호·제목·본문·카테고리·상태·작성 시각)
+    List<PostRow> selectVisiblePostsForSearch();
+
     // 글 저장. 저장하면 row.postId에 새 번호가 채워진다.
     int insertPost(PostRow row);
 

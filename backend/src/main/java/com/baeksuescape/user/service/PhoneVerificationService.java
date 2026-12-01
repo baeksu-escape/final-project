@@ -13,6 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.baeksuescape.global.config.AvenueProperties;
 import com.baeksuescape.global.exception.ApiException;
 import com.baeksuescape.global.exception.ErrorResponse.FieldErrorItem;
+import com.baeksuescape.global.log.SystemLogService;
 import com.baeksuescape.global.util.PiiHmac;
 import com.baeksuescape.user.dto.AuthRequests;
 import com.baeksuescape.user.dto.AuthResponses;
@@ -42,11 +43,15 @@ public class PhoneVerificationService {
     private final AvenueProperties properties;
     private final Clock clock;
     private final CodeSendGuard sendGuard;
+    // FP-299 N-28-1 발송 로그(잠금·트랜잭션이 끝난 뒤 남긴다).
+    private final AuthEventLog authLog;
     private final SecureRandom random = new SecureRandom();
 
     public PhoneVerificationService(VerificationCodeMapper codeMapper, VerificationTokenService tokenService, PhoneCodeSender sender,
-            PasswordEncoder passwordEncoder, PiiHmac hmac, AvenueProperties properties, Clock clock, CodeSendGuard sendGuard) {
+            PasswordEncoder passwordEncoder, PiiHmac hmac, AvenueProperties properties, Clock clock, CodeSendGuard sendGuard,
+            AuthEventLog authLog) {
         this.sendGuard = sendGuard;
+        this.authLog = authLog;
         this.codeMapper = codeMapper;
         this.tokenService = tokenService;
         this.sender = sender;
@@ -58,13 +63,14 @@ public class PhoneVerificationService {
 
     // 인증번호 발송 — { phone, purpose } → { expiresInSeconds }. 번호 형식이 틀리면 400(phone 칸 오류).
     // FP-258 같은 번호의 발송은 sendGuard 잠금 안에서 한 트랜잭션으로 한다(이메일 발송과 같은 방식).
+    // FP-299 N-28-1 보냈으면 잠금·트랜잭션이 끝난 뒤 INFO "인증코드 발송 (휴대폰·가입)"을 남긴다(번호·코드는 넣지 않는다).
     public AuthResponses.PhoneSent send(AuthRequests.PhoneSend request) {
         PhonePurpose purpose = purposeOf(request.purpose());
         String phone = AccountRules.normalizePhone(request.phone());
         if (!AccountRules.isValidPhone(phone)) throw invalidPhone();
 
         String target = hmac.phone(phone);
-        return sendGuard.run(CHANNEL_PHONE, target, () -> {
+        AuthResponses.PhoneSent sent = sendGuard.run(CHANNEL_PHONE, target, () -> {
             LocalDateTime now = LocalDateTime.now(clock);
             // FP-258 같은 번호로 오늘(0시부터) 보낸 횟수가 상한이면 429(가입·아이디 찾기 목적을 함께 센다).
             if (codeMapper.countSentSince(CHANNEL_PHONE, target, now.toLocalDate().atStartOfDay()) >= AuthErrors.DAILY_CODE_SEND_LIMIT) {
@@ -82,6 +88,9 @@ public class PhoneVerificationService {
             sender.send(phone, code, purpose.name());
             return new AuthResponses.PhoneSent(CODE_TTL_SECONDS);
         });
+        String label = purpose == PhonePurpose.FIND_ID ? "아이디 찾기" : "가입";
+        authLog.record(SystemLogService.Type.INFO, AuthService.LOG_SOURCE, "인증코드 발송 (휴대폰·" + label + ")", null);
+        return sent;
     }
 
     // 인증번호 확인 — 같은 목적·번호의 최근 발송 1건만 본다. 틀리면 시도 횟수를 올리고, 5회가 되면 그 번호는 쓸 수 없다.

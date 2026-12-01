@@ -3,7 +3,15 @@ import { registerMockHandlers } from '../../../common/mocks/mockHandlers.js'
 import { AUTH_ERROR_CODES, EMAIL_PURPOSES, SAME_NICKNAME_MESSAGE, SAME_PASSWORD_MESSAGE } from '../authConstants.js'
 import { isValidEmail, isValidPassword, normalizeEmail, validateNickname } from '../validation.js'
 import { withdrawAllAltDataOfUser } from '../../dataInput/mocks/altDataMockStore.js'
-import { consumeVerification, isMockEmailInUse, listMockAccounts, requireAccountByToken, withdrawMockAccount } from './authMockHandlers.js'
+import {
+  addMockAuthLog,
+  consumeVerification,
+  isMockEmailInUse,
+  listMockAccounts,
+  maskLogLoginId,
+  requireAccountByToken,
+  withdrawMockAccount,
+} from './authMockHandlers.js'
 import { MY_PAGE_DEMO_PROFILES } from './myPageMockData.js'
 import { deleteMockSocialLinksOfUser } from './socialLoginMockData.js'
 
@@ -81,6 +89,8 @@ registerMockHandlers({
     }
     consumeVerification(body.emailVerificationToken, { purpose: EMAIL_PURPOSES.CHANGE_EMAIL, email })
     account.email = email
+    // FP-299 N-28-1 서버 MyPageService와 같은 로그(이메일은 넣지 않는다)
+    addMockAuthLog('INFO', 'member-service', `이메일 변경 (${maskLogLoginId(account.loginId)})`)
     return {}
   },
 
@@ -110,6 +120,8 @@ registerMockHandlers({
       throw new ApiError(400, SAME_PASSWORD_MESSAGE, { code: AUTH_ERROR_CODES.SAME_PASSWORD })
     }
     account.password = body.newPassword
+    // FP-299 N-28-1 서버 MyPageService와 같은 로그
+    addMockAuthLog('AUTH', 'member-service', `비밀번호 변경 (${maskLogLoginId(account.loginId)})`)
     return {}
   },
 

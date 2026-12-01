@@ -16,6 +16,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.baeksuescape.community.dto.PendingReport;
+
 /** N-34-3 신고자 조회와 신고 행 갱신을 Oracle에서 확인한다. -Ddb.it=true일 때만 실행하고 입력 행은 롤백한다. */
 @SpringBootTest
 @Transactional
@@ -47,49 +49,53 @@ class ReportMapperIT {
     }
 
 
-    // N-34-3 신고자 번호가 NULL인 행은 알림 수신자에서 빠지고, 일괄 닫기는 미처리 행만 닫아 닫은 건수를 돌려준다.
+    // N-34-3 신고자 번호가 없어도 처리 대상에는 들어가고, 한 건씩 닫을 때 미처리인 행만 바뀐다.
     @Test
-    void closeOpenReports_신고자가_없는_행은_수신자에서_빼고_미처리만_닫는다() {
-        int openBefore = mapper.countOpenByTarget("POST", postId);
+    void selectPendingReports_신고자가_없어도_포함하고_닫기는_미처리만_된다() {
         jdbc.update("INSERT INTO CONTENT_REPORT (TARGET_TYPE_CODE, POST_ID, REASON_CODE) VALUES ('POST', ?, 'SPAM')", postId);
         insertOpen(userIds.get(0), "IN_REVIEW");
         insertHandled(userIds.get(1));
         sqlSession.clearCache();
 
-        assertThat(mapper.selectOpenReporterUserIds("POST", postId)).contains(userIds.get(0)).doesNotContainNull();
+        List<PendingReport> pending = mapper.selectPendingReports("POST", postId);
+        assertThat(pending).extracting(PendingReport::reporterUserId).contains(userIds.get(0)).containsNull();
+
         LocalDateTime now = LocalDateTime.now();
-        assertThat(mapper.closeOpenReports("POST", postId, "REJECTED", "REJECT", userIds.get(0), null, now))
-                .isEqualTo(openBefore + 2);
-        assertThat(mapper.closeOpenReports("POST", postId, "DONE", "DELETE", userIds.get(0), null, now)).isZero();
-        assertThat(mapper.selectOpenReporterUserIds("POST", postId)).doesNotContain(userIds.get(0));
+        long first = pending.get(0).reportId();
+        assertThat(mapper.closeOpenReport(first, "REJECTED", "REJECT", userIds.get(0), null, now)).isEqualTo(1);
+        assertThat(mapper.closeOpenReport(first, "DONE", "DELETE", userIds.get(0), null, now)).isZero();
+        assertThat(mapper.selectPendingReports("POST", postId)).extracting(PendingReport::reportId).doesNotContain(first);
     }
 
-    // D-23 FP-301 처리 완료된 신고의 신고자는 수신자 목록에서 빠지고, 같은 대상의 미처리 신고자만 남는다.
+    // D-23 FP-301 처리 완료된 신고는 처리 대상 목록에서 빠지고, 같은 대상의 미처리 신고만 남는다.
     @Test
-    void selectOpenReporterUserIds_처리_완료_신고자는_제외한다() {
+    void selectPendingReports_처리_완료_신고는_제외한다() {
         insertHandled(userIds.get(1));
         insertOpen(userIds.get(2), "RECEIVED");
         sqlSession.clearCache();
 
-        List<Long> reporters = mapper.selectOpenReporterUserIds("POST", postId);
-        assertThat(reporters).contains(userIds.get(2)).doesNotContain(userIds.get(1));
+        List<PendingReport> pending = mapper.selectPendingReports("POST", postId);
+        assertThat(pending).extracting(PendingReport::reporterUserId).contains(userIds.get(2)).doesNotContain(userIds.get(1));
     }
 
-    // D-23 FP-301 일괄 닫기는 같은 대상의 미처리 신고만 닫고 닫은 건수를 돌려주며, 다시 닫으면 0건이다.
+    // D-23 FP-301 한 건씩 닫기는 그 신고만 바꾸고, 다른 대상의 미처리 신고는 그대로 둔다.
     @Test
-    void closeOpenReports_닫은_건수는_미처리_건수와_같고_다른_대상은_그대로다() {
+    void closeOpenReport_닫은_신고만_바뀌고_다른_대상은_그대로다() {
         insertOpen(userIds.get(0), "RECEIVED");
         insertOpen(userIds.get(1), "IN_REVIEW");
         insertHandled(userIds.get(2));
         long otherPostId = insertOpenOnOtherPost(userIds.get(0));
         sqlSession.clearCache();
-        int open = mapper.countOpenByTarget("POST", postId);
         int otherOpenBefore = mapper.countOpenByTarget("POST", otherPostId);
 
         LocalDateTime now = LocalDateTime.now();
-        assertThat(mapper.closeOpenReports("POST", postId, "REJECTED", "REJECT", userIds.get(0), null, now)).isEqualTo(open);
-        assertThat(mapper.selectOpenReporterUserIds("POST", postId)).isEmpty();
-        assertThat(mapper.closeOpenReports("POST", postId, "REJECTED", "REJECT", userIds.get(0), null, now)).isZero();
+        List<PendingReport> pending = mapper.selectPendingReports("POST", postId);
+        assertThat(pending).hasSize(2);
+        for (PendingReport row : pending) {
+            assertThat(mapper.closeOpenReport(row.reportId(), "REJECTED", "REJECT", userIds.get(0), null, now)).isEqualTo(1);
+        }
+        assertThat(mapper.selectPendingReports("POST", postId)).isEmpty();
+        assertThat(mapper.closeOpenReport(pending.get(0).reportId(), "REJECTED", "REJECT", userIds.get(0), null, now)).isZero();
         assertThat(mapper.countOpenByTarget("POST", otherPostId)).isEqualTo(otherOpenBefore);
     }
 
