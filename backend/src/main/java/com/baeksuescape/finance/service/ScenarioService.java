@@ -216,7 +216,6 @@ public class ScenarioService {
      */
     record Baseline(long income, long expense, long payment, List<VariableLoanRow> variableLoans, Long totalAsset) {
 
-
         /** 변동금리 대출 잔액 합계 (기준값 응답의 variableLoanBalanceAmount) */
         long variableBalance() {
             return variableLoans.stream().mapToLong(VariableLoanRow::getBalanceAmount).sum();
