@@ -1,6 +1,6 @@
 {
-  "ddl_sha256": "d367da0e16d9729258d02571f2d447200d4e9ea4cbeb8bfd2b16efd035fa8fe2",
-  "table_count": 48,
+  "ddl_sha256": "aa551a30a9db0be16bfdc5fde544bc933ebbd942c0f67260c2db2da03ddb5300",
+  "table_count": 50,
   "rows": {
     "DIM_WORKER_TYPE": 3,
     "DIM_ROLE": 2,
@@ -49,7 +49,9 @@
     "CHATBOT_PRESET_QUESTION": 0,
     "CHATBOT_QUESTION_LOG": 0,
     "ACCESS_AUDIT_LOG": 0,
-    "SYSTEM_LOG": 0
+    "SYSTEM_LOG": 0,
+    "CHAT_ROOM": 0,
+    "CHAT_MESSAGE": 0
   },
   "omitted_missing_ddl": [],
   "base_month": "2026-08",

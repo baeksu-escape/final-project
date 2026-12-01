@@ -46,6 +46,7 @@
 | 데이터가 있는 기존 DB에 마지막 로그인 실패 시각 열(`APP_USER.LAST_LOGIN_FAIL_AT`, DDL C18)만 추가 🆕 11/27 | [alter_app_user_last_login_fail_at.sql](alter_app_user_last_login_fail_at.sql) | 회원 행은 그대로 두고 열만 더한다(이미 있는 행은 NULL). `LOGIN_FAIL_COUNT`·`ACCOUNT_STATUS_CODE`(🆕 PR #173, 자동 잠금 10회) 열 주석도 지금 동작으로 고친다. **이 열이 없으면 새 코드의 로그인이 ORA-00904 오류를 낸다**(열만 먼저 추가해도 이전 코드는 동작한다). 이미 있으면 건너뛰어 다시 실행해도 된다. 공용 DB는 PR 작성자가 병합 직후 실행 |
 | 데이터가 있는 기존 DB에 회원별 알림 번호 커서 조회 인덱스(`USER_NOTIFICATION(USER_ID, NOTIFICATION_ID)`, DDL C19) 추가 🆕 11/27 | [add_index_user_notification_id.sql](add_index_user_notification_id.sql) | 기존 알림 데이터는 그대로 두고 인덱스만 추가한다. 이미 있으면 건너뛰어 다시 실행해도 된다. 새 DDL DB에는 포함되어 있다 |
 | 데이터가 있는 기존 DB에 잠금 종류 열(`APP_USER.LOCK_TYPE_CODE`, AUTO_FAIL=10회 실패·ADMIN=관리자, 제약 `CK_APU_LOCK_TYPE`, DDL C21)만 추가 🆕 11/30 | [alter_app_user_lock_type.sql](alter_app_user_lock_type.sql) | 회원 행은 지우지 않는다. 이미 잠긴 행은 사유가 `비밀번호 10회 실패`·`비밀번호 5회 연속 실패`(11/26 이전 코드)면 AUTO_FAIL, 아니면 ADMIN으로 채우고, 10회 실패로 잠긴 관리자는 풀어 둔다(행 수를 출력). 제약은 있으면 지우고 새 조건(LOCKED면 종류 NOT NULL)으로 다시 만든다(PR #205 검수, 이전 판을 실행한 DB도 다시 실행). **이 열이 없으면 새 코드의 로그인이 ORA-00904 오류를 낸다.** 다시 실행해도 된다. 공용 DB는 PR 작성자가 병합 직후 실행 |
+| 데이터가 있는 기존 DB에 1:1 문의 채팅 표 `CHAT_ROOM`·`CHAT_MESSAGE`(DDL C22, N-07, FP-287)만 추가 🆕 11/27 | [create_chat_tables.sql](create_chat_tables.sql) | `APP_USER`가 있는 DB에서 한 번만 실행한다. 빈 표 2개와 인덱스를 만들며 기존 데이터는 바꾸지 않는다. 표가 이미 있으면 오류로 멈춘다. 실행하기 전에는 문의 화면이 열리지 않는다. 새로 DDL을 실행하는 DB에는 이미 들어 있다 |
 | 서비스 모델을 Mock(`DEV-DUMMY`)에서 실제 모델(`LGBM-BASE-0.1`)로 전환 | [activate_model_lgbm_base_0_1.sql](activate_model_lgbm_base_0_1.sql) | **실행 전 FastAPI `/v1/health`가 `"modelLoaded": true`인지 확인**(모델 파일 없이 바꾸면 모든 점수가 503). FS-V1 기준 데이터(위 행)가 없으면 멈추고 아무것도 바꾸지 않는다. 다시 실행해도 된다. 공용 DB는 전환 PR 작성자가 실행하고 채널에 남김. 절차: `fastapi_server/README.md` 「공용 DB를 실제 모델로 전환하는 절차」 |
 | 실제 모델 LGBM-BASE-0.1의 학습 데이터·모델 파일 기록(N-25 모형 성능 비교 근거) | [register_model_lgbm_base_0_1.sql](register_model_lgbm_base_0_1.sql) | `DATASET_VERSION` 1행(학습 표 해시·12,000행·252열) + `MODEL_ARTIFACT` 2행(모델 파일 해시·검증 AUC). 기록만 하고 ACTIVE는 바꾸지 않는다. 다시 실행해도 된다. 적용 후 `99_check.sql`의 두 표 기대값 0과 다르게 나오는 것은 정상 |
 | 위 모델 파일 두 행의 `METRICS_JSON`에 두 모델 AUC를 같은 라벨로 맞춘 값(`same_label_comparison`) 추가(N-25, 정의서 C20) | [update_model_metrics_same_label_lgbm_base_0_1.sql](update_model_metrics_same_label_lgbm_base_0_1.sql) | 위 기록 SQL을 먼저 실행해야 한다(없으면 멈춤). `AUC_VALID`·해시는 바꾸지 않고 `METRICS_JSON`만 바꾼다. 다시 실행해도 된다. 같은 라벨 값은 라벨마다 두 모델을 새로 학습한 실험값이다 |
@@ -77,7 +78,7 @@
 
 ## 일반적인 최초 준비 순서
 
-1. 대상 Oracle 개발 스키마와 DDL 버전을 확인한다. 기준은 현재 `avenue_ddl.sql`의 Oracle 21c·48개 테이블이다(상권 5개 표 제거·빈 알림 표·평가 표본 표 추가 후). 이미 사용 중인 DB라면 위 표의 ALTER·보정 경로를 먼저 검토한다.
+1. 대상 Oracle 개발 스키마와 DDL 버전을 확인한다. 기준은 현재 `avenue_ddl.sql`의 Oracle 21c·50개 테이블이다(상권 5개 표 제거·빈 알림 표·평가 표본 표·채팅 표 2개 추가 후). 이미 사용 중인 DB라면 위 표의 ALTER·보정 경로를 먼저 검토한다.
 2. 빈 스키마에서 원본 `avenue_ddl.sql`을 실행한다. 테이블과 DDL에 내장된 기준 데이터가 생성된다. 최신 구조가 이미 있다면 생략한다.
 3. 같은 스키마에서 `dummy_db/run_seed_only.sql`을 실행한다. SQL Developer의 스크립트 실행(F5) 또는 SQL*Plus에서 해당 파일을 실행하며, 함께 제공된 시드 파일의 상대 위치를 유지한다.
 4. 마지막에 실행되는 `99_check.sql`의 기대·실제 테이블 수와 행 수를 직접 확인한다. 이는 결과 출력이며 모든 불일치를 자동 오류로 바꾸는 검사는 아니다. 생성 당시 기준은 `seed_report.json`에서 확인한다.
@@ -93,7 +94,7 @@ C조 담당자의 결정과 사용자 승인에 따라 상권 분석은 DB·API 
 
 기준 DDL에서 `DIM_ADM_DONG`, `DIM_SERVICE_CATEGORY`, `FACT_DONG_SALES`, `FACT_DONG_STORE`, `FACT_DONG_LIVING_POP`과 전용 FK·인덱스를 제거했다. C8 지도 코드 열은 추가하지 않는다. `FACT_HFS_STAT`, `FACT_HFS_WORKER_STAT`, `FACT_INDUSTRY_AGE_INCOME`, `FACT_POLICY_RATE`는 다른 기능용이므로 유지한다.
 
-기존 DB의 상권 표는 DDL 파일을 수정해도 자동으로 사라지지 않는다. 전용 삭제 SQL은 수동 적용용이며 `run_all.sql`·`run_seed_only.sql`에 자동 연결하지 않는다. 최신 초기화 묶음은 48개 표를 대상으로 하므로, 옛 상권 표를 제거하려면 전용 SQL을 별도로 실행해야 한다. 실제 Oracle 삭제 확인은 별도다.
+기존 DB의 상권 표는 DDL 파일을 수정해도 자동으로 사라지지 않는다. 전용 삭제 SQL은 수동 적용용이며 `run_all.sql`·`run_seed_only.sql`에 자동 연결하지 않는다. 최신 초기화 묶음은 50개 표를 대상으로 하므로, 옛 상권 표를 제거하려면 전용 SQL을 별도로 실행해야 한다. 실제 Oracle 삭제 확인은 별도다.
 
 ## 생성 코드와 설계 근거를 남기는 이유
 
