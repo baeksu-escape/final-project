@@ -23,9 +23,13 @@ avenue.auth.email.fixed-code=
 # SMTP일 때 보내는 사람 주소. 메일 서버 설정은 spring.mail.*를 환경변수(SPRING_MAIL_HOST, SPRING_MAIL_PORT, SPRING_MAIL_USERNAME, SPRING_MAIL_PASSWORD)로 넣는다.
 # FP-295 비워 두면 보내는 계정(spring.mail.username = 환경변수 SPRING_MAIL_USERNAME)을 쓴다. 둘 다 없으면 SMTP 모드 서버가 시작할 때 멈춘다.
 avenue.auth.email.from=
-# FP-295 보낸 사람 표시 이름. 비우면 Avenue, 이름 없이 주소만 보내려면  (공백 한 칸)을 넣는다. from에 "이름 <주소>"가 있으면 그 이름을 쓴다.
+# FP-295 보낸 사람 표시 이름. 비우면 Avenue, 이름 없이 주소만 보내려면 \u0020(공백 한 칸)을 넣는다. from에 "이름 <주소>"가 있으면 그 이름을 쓴다.
 # 표시 이름만 바뀌고, 받는 사람이 보낸 사람을 누르면 실제 주소가 보인다. 개인 주소를 숨기려면 전용 계정으로 SPRING_MAIL_USERNAME·PASSWORD를 바꾼다.
 avenue.auth.email.from-name=
+# FP-295 (선택, 기본값 있음) 같은 이메일로 인증코드를 다시 받기까지 기다릴 초(목적 무관, 0이면 기다리지 않음). 모든 모드에 적용된다.
+avenue.auth.email.resend-wait-seconds=60
+# FP-295 (선택, 기본값 있음) SMTP 모드에서 서비스 전체가 하루(한국 시간 0시부터)에 보낼 인증 메일 수 상한. Gmail 계정 정지를 막는다. LOG·FIXED 모드는 보지 않는다.
+avenue.auth.email.daily-global-limit=300
 # FP-295 SMTP 연결 설정(Gmail 기준: 587 포트 + STARTTLS + 로그인). 서버·포트·계정·앱 비밀번호는 여기 쓰지 않고 위 환경변수 4개로만 넣는다.
 # LOG·FIXED 모드에서는 메일 서버 설정(SPRING_MAIL_HOST)이 없어 이 줄들은 쓰이지 않는다. 시간 제한은 밀리초(연결·읽기·쓰기 5초).
 spring.mail.properties.mail.smtp.auth=true
