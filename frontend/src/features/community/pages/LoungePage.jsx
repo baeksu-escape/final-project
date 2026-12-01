@@ -123,7 +123,12 @@ export default function LoungePage() {
         detailSeen.current = { postId, detailVersion, refresh: notificationRefresh }
         setDetail({ postId, post, error: '' })
       })
-      .catch((err) => alive && setDetail({ postId, post: null, error: err.message }))
+      .catch((err) => {
+        if (!alive) return
+        // 실패한 글의 기록을 지워, 뒤로 가기로 이전 글에 돌아와도 다시 읽게 한다.
+        detailSeen.current = { postId: null, detailVersion: null, refresh: undefined }
+        setDetail({ postId, post: null, error: err.message })
+      })
     return () => {
       alive = false
     }
