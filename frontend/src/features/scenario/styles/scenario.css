@@ -70,7 +70,9 @@
 .sc-chips { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; margin-top: var(--sp-1); }
 .sc-chip { min-height: 34px; padding: 4px 2px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--panel); color: var(--fg2); font: inherit; font-size: 13px;
   font-variant-numeric: tabular-nums; white-space: nowrap; cursor: pointer; }
-.sc-chip:hover { border-color: var(--line2); color: var(--fg); }
+.sc-chip:hover:not(:disabled) { border-color: var(--line2); color: var(--fg); }
+/* 범위를 넘는 칩 — 흐리게, 누를 수 없음 */
+.sc-chip:disabled { background: var(--panel2); color: var(--mut2); cursor: not-allowed; }
 .sc-chip[aria-pressed="true"] { border-color: var(--pri); background: color-mix(in srgb, var(--pri) 8%, var(--panel)); color: var(--pri); font-weight: 700; }
 .sc-chip:focus-visible { outline: 2px solid var(--pri); outline-offset: 1px; }
 /* 배지 — 감소(빨강 옅은 면)·증가(초록 옅은 면) */

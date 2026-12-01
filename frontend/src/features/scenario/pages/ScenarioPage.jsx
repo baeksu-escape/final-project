@@ -4,7 +4,7 @@ import CashFlowConditions from '../../diagnosis/components/CashFlowConditions.js
 import { useCashFlowForecast } from '../../diagnosis/components/useCashFlowForecast.js'
 import ScenarioControls from '../components/ScenarioControls.jsx'
 import ScenarioResult from '../components/ScenarioResult.jsx'
-import { EASY_PRESETS, presetAvailable } from '../components/scenarioConfig.js'
+import { EASY_PRESETS, presetUnavailableReason } from '../components/scenarioConfig.js'
 import { useScenario } from '../components/useScenario.js'
 import '../../diagnosis/styles/cashFlow.css'
 import '../styles/scenario.css'
@@ -60,10 +60,11 @@ export default function ScenarioPage() {
         <h2 id="sc-presets-title">자주 해보는 상황</h2>
         <div className="sc-presets__list">
           {EASY_PRESETS.map((preset) => {
-            const available = presetAvailable(preset, sc.baseline)
+            // 기준 금액이 없거나 바꾼 값이 입력 범위를 넘으면 막고, 이유를 마우스를 올렸을 때·스크린리더로 알린다
+            const reason = presetUnavailableReason(preset, sc.baseline)
             return (
-              <button key={preset.id} type="button" className="sc-preset" aria-pressed={sc.presetId === preset.id} disabled={!available}
-                title={available ? undefined : '저장된 금액이 없어 고를 수 없어요'} onClick={() => sc.selectPreset(preset)}>
+              <button key={preset.id} type="button" className="sc-preset" aria-pressed={sc.presetId === preset.id} disabled={Boolean(reason)}
+                title={reason || undefined} aria-description={reason || undefined} onClick={() => sc.selectPreset(preset)}>
                 <span className="sc-preset__icon" aria-hidden="true">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{ICONS[preset.icon]}</svg>
                 </span>

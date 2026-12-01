@@ -1,5 +1,5 @@
 import { Button, Card, MoneyInput } from '../../../common/components/index.js'
-import { EXPENSE_CHIPS, INCOME_CHIPS, RATE_CHIPS, SCENARIO_FIELDS, amountFromPct, amountRange, baseAmountOf, pctFromAmount } from './scenarioConfig.js'
+import { EXPENSE_CHIPS, INCOME_CHIPS, RATE_CHIPS, SCENARIO_FIELDS, amountFromPct, amountRange, baseAmountOf, inRange, pctFromAmount } from './scenarioConfig.js'
 
 const won = (value) => `${Math.round(value).toLocaleString('ko-KR')}원`
 // 칩 글자 — 부호를 붙이고 0은 "그대로". 금리는 소수 첫째 자리, 지출은 만 원 단위
@@ -18,12 +18,13 @@ function diffText(base, amount) {
   return `지금 ${won(base)}보다 ${won(Math.abs(diff))} ${diff < 0 ? '적어요' : '많아요'}`
 }
 
-// 빠른 선택 칩 한 줄
-function Chips({ label, items, isOn, text, onPick }) {
+// 빠른 선택 칩 한 줄. allowed(item)가 false면(입력 범위를 넘는 값) 막고 이유를 마우스를 올렸을 때 보여 준다(PR #211 리뷰).
+function Chips({ label, items, isOn, text, onPick, allowed = () => true }) {
   return (
     <div className="sc-chips" role="group" aria-label={label}>
       {items.map((item) => (
-        <button key={item} type="button" className="sc-chip" aria-pressed={isOn(item)} onClick={() => onPick(item)}>{signed(item, text)}</button>
+        <button key={item} type="button" className="sc-chip" aria-pressed={isOn(item)} disabled={!allowed(item)}
+          title={allowed(item) ? undefined : '지금 금액으로는 바꿀 수 있는 범위를 넘어요'} onClick={() => onPick(item)}>{signed(item, text)}</button>
       ))}
     </div>
   )
@@ -66,11 +67,13 @@ export default function ScenarioControls({ values, inputError, calcError, variab
 
       <AmountField field={incomeField} baseline={baseline} value={values.incomePct} onChange={onChange}
         side={(pct) => Number.isFinite(pct) && Math.round(pct) !== 0 && <span className={pct < 0 ? 'sc-badge sc-badge--down' : 'sc-badge sc-badge--up'}>{pct > 0 ? '+' : '−'}{Math.abs(Math.round(pct))}%</span>}
-        chips={(base, pct, pick) => <Chips label="월 소득 빠른 선택" items={INCOME_CHIPS} text={(v) => `${v}%`} isOn={(v) => sameAmount(base, pct, amountFromPct(base, v))} onPick={(v) => pick(v)} />} />
+        chips={(base, pct, pick) => <Chips label="월 소득 빠른 선택" items={INCOME_CHIPS} text={(v) => `${v}%`} isOn={(v) => sameAmount(base, pct, amountFromPct(base, v))}
+          allowed={(v) => inRange(incomeField, v)} onPick={(v) => pick(v)} />} />
 
       <AmountField field={expenseField} baseline={baseline} value={values.expensePct} onChange={onChange}
         side={() => <span className="sc-field__side">할부·정기결제 포함</span>}
-        chips={(base, pct, pick) => <Chips label="월 지출 빠른 선택" items={EXPENSE_CHIPS} text={(v) => `${v / 10_000}만`} isOn={(v) => sameAmount(base, pct, base + v)} onPick={(v) => pick(pctFromAmount(base, base + v))} />} />
+        chips={(base, pct, pick) => <Chips label="월 지출 빠른 선택" items={EXPENSE_CHIPS} text={(v) => `${v / 10_000}만`} isOn={(v) => sameAmount(base, pct, base + v)}
+          allowed={(v) => inRange(expenseField, pctFromAmount(base, base + v))} onPick={(v) => pick(pctFromAmount(base, base + v))} />} />
 
       {/* 입력 오류·계산 실패만 이 자리에 보인다 */}
       {(inputError || calcError) && (
