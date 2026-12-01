@@ -69,16 +69,15 @@ public class ScenarioService {
     private final ScenarioMapper scenarioMapper;
 
     /** N-17-1 시나리오 기준값. 저장된 소득이 없으면 404 NOT_FOUND(현금흐름 전망과 같음). */
-    // N-17-1 기준 상환액은 함께 반환하는 대출 목록의 합으로 구해 목록·합계 기준월을 맞춘다.
+    // N-17-1 기준 상환액은 기준월 대출 목록의 합으로 구해 상환액과 계산 기준월을 맞춘다.
     public ScenarioBaseResponse base(long userId) {
         Baseline b = loadBaseline(userId);
-        List<ScenarioLoanItem> loanItems = b.loanItems();
         long monthlyPaymentAmount = b.payment();
         PolicyRateRow rate = scenarioMapper.selectLatestPolicyRate();
         ScenarioBaseResponse.PolicyRate policyRate = rate == null ? null
                 : new ScenarioBaseResponse.PolicyRate(rate.getBaseDate(), rate.getRatePct());
         return new ScenarioBaseResponse(b.income(), b.expense(), monthlyPaymentAmount, b.variableBalance(), b.totalAsset(),
-                policyRate, ASSUMPTIONS, loanItems);
+                policyRate, ASSUMPTIONS);
     }
 
     /** N-17-2~4 조건을 반영한 상환 여력. 조건은 DB를 읽기 전에 검사한다(범위 밖이면 400). */
@@ -92,7 +91,7 @@ public class ScenarioService {
                 "expensePct", "지출 변화는 -50~+100% 사이로 입력해 주세요.");
 
         Baseline b = loadBaseline(userId);
-        return calculate(b, ratePctPoint, incomePct, expensePct, b.loanItems());
+        return calculate(b, ratePctPoint, incomePct, expensePct);
     }
 
     /**
@@ -100,12 +99,6 @@ public class ScenarioService {
      * 공통 재계산 틀은 null을 0으로 보므로, 누락을 구분해야 하는 총자산은 틀에 넣지 않는다.
      */
     static ScenarioRecalculateResponse calculate(Baseline b, BigDecimal ratePctPoint, BigDecimal incomePct, BigDecimal expensePct) {
-        return calculate(b, ratePctPoint, incomePct, expensePct, List.of());
-    }
-
-    /** N-17-5 현재 계산 응답에 같은 기준값 조회에서 얻은 대출 상세를 포함한다. */
-    private static ScenarioRecalculateResponse calculate(Baseline b, BigDecimal ratePctPoint, BigDecimal incomePct,
-                                                          BigDecimal expensePct, List<ScenarioLoanItem> loanItems) {
         Map<String, BigDecimal> current = new LinkedHashMap<>();
         current.put(INCOME, BigDecimal.valueOf(b.income()));
         current.put(EXPENSE, BigDecimal.valueOf(b.expense()));
@@ -133,7 +126,7 @@ public class ScenarioService {
 
         return new ScenarioRecalculateResponse(now, after, interestChange, surplusDiff,
                 survivableMonths(after.monthlySurplusAmount(), b.totalAsset()), verdict(after.monthlySurplusAmount(), surplusDiff),
-                ASSUMPTIONS, loanItems);
+                ASSUMPTIONS);
     }
 
     /** 월 여유 자금 = 소득 − 지출 − 상환액, 상환 부담률은 N-16-1·N-20-4와 같은 함수(연 원리금 ÷ 연소득)로 구한다. */
@@ -187,7 +180,7 @@ public class ScenarioService {
                 incomeVolatilityMapper.selectLatestTotalExpense(userId),
                 sumLoanPayments(loanItems),
                 variableLoans,
-                scenarioMapper.selectLatestTotalAsset(userId), loanItems);
+                scenarioMapper.selectLatestTotalAsset(userId));
     }
 
     private static long sumLoanPayments(List<ScenarioLoanItem> loanItems) {
@@ -221,12 +214,7 @@ public class ScenarioService {
      * 시나리오 기준값 (원). payment는 기준월 전체 대출의 월 원리금 합계이고, variableLoans는 그중 변동금리 대출 행이다.
      * 총자산만 미입력이면 null
      */
-    record Baseline(long income, long expense, long payment, List<VariableLoanRow> variableLoans, Long totalAsset,
-                    List<ScenarioLoanItem> loanItems) {
-        Baseline(long income, long expense, long payment, List<VariableLoanRow> variableLoans, Long totalAsset) {
-            this(income, expense, payment, variableLoans, totalAsset, List.of());
-        }
-
+    record Baseline(long income, long expense, long payment, List<VariableLoanRow> variableLoans, Long totalAsset) {
 
         /** 변동금리 대출 잔액 합계 (기준값 응답의 variableLoanBalanceAmount) */
         long variableBalance() {

@@ -1,26 +1,48 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../../../common/auth/useAuth.js'
-import { Button, Card, MoneyInput, Notice, NumberInput, Slider, Toast } from '../../../common/components/index.js'
+import { Button, Card, Notice, Toast } from '../../../common/components/index.js'
 import { PATHS } from '../../../common/config/navigation.js'
 import { getLoanProducts, matchesLoanScore } from '../../loans/api/loanCatalog.js'
 import LoanProductCard from '../../loans/components/LoanProductCard.jsx'
-import { MONEY_FIELDS, SLIDER_FIELDS, HIDDEN_INVALID_MESSAGES, getInputErrors, sameInputs, selectRecommendations } from '../adapters/simulationAdapter.js'
+import { HIDDEN_INVALID_MESSAGES, getInputErrors, sameInputs, selectRecommendations } from '../adapters/simulationAdapter.js'
 import { useSimulation } from '../api/useSimulation.js'
 import DeductionList from '../components/DeductionList.jsx'
+import SentenceBuilder from '../components/SentenceBuilder.jsx'
 import SimulationResult from '../components/SimulationResult.jsx'
+import { DEFAULT_LINE_IDS, SENTENCE_LINES, lineIdOf } from '../components/sentenceLines.js'
+import GlossaryTip from '../../ai/components/GlossaryTip.jsx'
 import '../styles/simulation.css'
 
-// N-18 신용케어 시뮬레이터 — 바꾼 조건을 버튼으로 계산해 예상 점수와 참고 상품을 보여 준다.
+// N-18-4 값을 바꾸고 이만큼 멈추면 자동으로 계산한다(금액을 칠 때마다 요청하지 않게). 계산 함수·검사는 useSimulation 그대로다.
+const AUTO_CALC_DELAY_MS = 500
+
+// N-18 신용케어 시뮬레이터 — 문장 속 조건 값을 바꾸면 예상 점수와 금리·한도·부도 확률, 참고 상품이 바로 다시 계산된다.
 export default function SimulationPage() {
   const { user } = useAuth()
   const sim = useSimulation(user?.userId)
   const products = useLoanProducts()
-  const [focusKeys, setFocusKeys] = useState([])
+  // 처음 문장 줄 + [조건 더하기]로 붙인 줄, 지금 조절 칸이 열린 줄, 예시 값으로 강조할 줄
+  const [addedIds, setAddedIds] = useState([])
+  const [openId, setOpenId] = useState(null)
+  const [focusIds, setFocusIds] = useState([])
   const [toast, setToast] = useState('')
   const focusTimer = useRef(null)
+  // 최신 calculate를 타이머가 부르도록 렌더가 끝난 뒤 넣어 둔다(렌더 중에는 ref를 바꾸지 않는다)
+  const calculateRef = useRef(sim.calculate)
+  useEffect(() => { calculateRef.current = sim.calculate })
 
   useEffect(() => () => clearTimeout(focusTimer.current), [])
+
+  // N-18-4 자동 계산 — 계산할 수 있는 새 조건(검사 통과·마지막 계산과 다름)이고 대기(idle) 상태일 때만 잠시 뒤 기존 calculate를 부른다.
+  // 실패(error)하면 applied가 그대로라 canCalculate가 다시 true가 되므로, status로 막지 않으면 같은 실패 요청이 끝없이 반복된다(PR 리뷰).
+  // 실패 뒤에는 [다시 계산]을 누르거나 값을 바꾸면(change가 status를 idle로) 다시 계산한다.
+  const valuesKey = JSON.stringify(sim.values ?? null)
+  useEffect(() => {
+    if (!sim.canCalculate || sim.status !== 'idle') return undefined
+    const timer = setTimeout(() => calculateRef.current(), AUTO_CALC_DELAY_MS)
+    return () => clearTimeout(timer)
+  }, [valuesKey, sim.canCalculate, sim.status])
 
   if (sim.loading) return <p role="status">시뮬레이터 값을 불러오는 중입니다.</p>
   if (sim.error) return <Notice type="warn">{sim.error} <Button onClick={sim.reload}>다시 시도</Button></Notice>
@@ -31,73 +53,74 @@ export default function SimulationPage() {
   // N-18-7 추천과 카드의 충족 표시는 같은 점수(계산 전에는 현재 점수, 계산 후에는 예상 점수)를 쓴다.
   const shownScore = sim.result?.changed.score ?? sim.currentScore
   const recommendations = selectRecommendations(products.items, shownScore, user?.jobType, matchesLoanScore)
-  // N-18 문제가 있는 항목만 해당 칸 옆에 오류를 보여 준다(슬라이더에는 넘기지 않는다).
+  // N-18 문제가 있는 항목만 해당 줄 아래에 오류를 보여 준다.
   const inputErrors = getInputErrors(values, sim.baseline)
-  const usageRatio = Number.isInteger(values.cardLimitAmount) && values.cardLimitAmount > 0 && Number.isInteger(values.cardMonthlyUsage)
-    ? `${Math.round(values.cardMonthlyUsage / values.cardLimitAmount * 100)}%` : '—'
+  const unchanged = sameInputs(values, sim.baseline)
+  // 지금 입력이 계산된 결과가 있는지(바꾼 값이 없으면 지금 점수 그대로라 계산된 것으로 본다)
+  const computed = Boolean(sim.result) && sameInputs(values, sim.applied)
+  const pending = !unchanged && !computed && (sim.status === 'calculating' || (sim.canCalculate && sim.status === 'idle'))
+  // 문장 끝 점수 — 바꾼 값이 없으면 지금 점수, 계산됐으면 예상 점수, 계산 중이면 이전 숫자를 흐리게,
+  // 계산되지 않은 조건(실패·입력 확인·빈 값)은 이전 점수를 결과처럼 보이지 않게 "—"(PR 리뷰)
+  const outcome = {
+    score: unchanged ? sim.currentScore : computed ? sim.result.changed.score : pending ? (sim.result?.changed.score ?? sim.currentScore) : null,
+    delta: computed && !unchanged ? sim.result.delta : null,
+    pending,
+  }
 
-  // N-18-9 예시 값을 칸에 넣고 첫 칸으로 이동한다. 계산은 버튼을 눌러 요청한다.
+  // 보여 줄 줄 — 처음 줄 + 붙인 줄 + 내 현재 값과 다른 값이 있는 줄(되돌리기 전까지 사라지지 않게), 정의 순서대로
+  const changedIds = SENTENCE_LINES.filter((line) => line.keys.some((key) => values[key] !== sim.baseline?.[key])).map((line) => line.id)
+  const shownIds = new Set([...DEFAULT_LINE_IDS, ...addedIds, ...changedIds])
+  const lines = SENTENCE_LINES.filter((line) => shownIds.has(line.id))
+  // 맨 위 "지금 내 점수" 아래 안내 — 지금 조건 기준(아직 계산 전)일 때만 보인다. 계산 뒤 감점 요인은 바꿔 본 조건 기준이라
+  // "지금 내 점수"와 맞지 않는다(PR 리뷰). 시뮬레이터에서 바꿀 수 없는 요인이면 "바꿔 보세요"라고 하지 않는다.
+  const top = sim.result ? null : sim.deductions?.[0]
+
+  // N-18-9 예시 값을 넣고 그 줄을 문장에 붙여 강조한다. 계산은 자동으로 이어진다.
   const handleFill = (example) => {
     sim.fillValues(example)
-    const keys = Object.keys(example)
-    setFocusKeys(keys)
+    const ids = [...new Set(Object.keys(example).map(lineIdOf).filter(Boolean))]
+    setAddedIds((current) => [...new Set([...current, ...ids])])
+    setFocusIds(ids)
+    setOpenId(ids[0] ?? null)
     setToast(sameInputs({ ...values, ...example }, sim.applied ?? sim.baseline)
       ? '이미 계산한 조건입니다. 결과를 확인해 보세요.'
-      : '예시 값을 넣었습니다. [예상 점수 계산하기]를 눌러 확인해 보세요.')
+      : '예시 값을 넣었습니다. 위 문장의 점수가 다시 계산돼요.')
     clearTimeout(focusTimer.current)
     focusTimer.current = setTimeout(() => {
-      const input = document.querySelector(`#sim-field-${keys[0]} input`)
-      input?.scrollIntoView({ block: 'center', behavior: 'smooth' })
-      input?.focus({ preventScroll: true })
+      document.querySelector(`#sim-field-${Object.keys(example)[0]}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
     }, 30)
   }
-  const handleReset = () => { setFocusKeys([]); sim.reset() }
-  const fieldClass = (key) => (focusKeys.includes(key) ? 'sim-field sim-field--focus' : 'sim-field')
+  const handleReset = () => { setFocusIds([]); setAddedIds([]); setOpenId(null); sim.reset() }
+  const handleAdd = (id) => { setAddedIds((current) => [...current, id]); setOpenId(id) }
 
   return (
     <div className="sim-page">
-      <header className="sim-heading">
-        <h1>신용케어 시뮬레이터</h1>
-        <p>조건을 바꾸고 [예상 점수 계산하기]를 누르면 점수와 알아볼 수 있는 대출이 어떻게 바뀌는지 보여 줍니다.<br />금리·한도는 더미 데이터입니다. 여기서 계산한 점수는 저장되지 않으며 내 실제 점수에는 영향을 주지 않습니다.</p>
-      </header>
-      {sim.currentScore === null && <Notice type="warn">저장된 대안 점수가 없어 예상 점수를 계산할 수 없습니다.</Notice>}
+      <nav className="sim-topbar" aria-label="시뮬레이터 이동">
+        <Link to={PATHS.MY_CREDIT} className="sim-topbar__back">‹ 내 신용</Link>
+        <Link to={PATHS.REPORT} className="sim-topbar__link">영역별 영향도 ›</Link>
+      </nav>
+
+      <section className="sim-hero" aria-labelledby="sim-title">
+        <p className="sim-hero__eyebrow" id="sim-title">신용케어 시뮬레이터</p>
+        <p className="sim-hint">점수·금리·한도는 더미 데이터예요. 여기서 계산한 점수는 저장되지 않고 내 실제 점수에도 영향을 주지 않아요.</p>
+        {sim.currentScore === null ? <Notice type="warn">저장된 대안 점수가 없어 예상 점수를 계산할 수 없습니다.</Notice> : (
+          <div className="sim-hero__now">
+            {/* N-30-2 '대안 신용 점수' 툴팁 — 결과 카드 제목에 있던 ?를 이 줄로 옮겼다 */}
+            <p>지금 내 점수<GlossaryTip term="대안 신용 점수" />는 <b className="num">{sim.currentScore}</b>점이에요.</p>
+            {top && <p className="sim-hint">{top.editable ? '먼저 점수를 가장 많이 깎은 요인부터 바꿔 보세요' : '점수를 가장 많이 깎은 요인'} · {top.label} <span className="sim-neg num">{top.shapScore}점</span></p>}
+          </div>
+        )}
+        <SentenceBuilder lines={lines} values={values} baseline={sim.baseline} inputErrors={inputErrors} openId={openId} focusIds={focusIds}
+          onToggle={(id) => setOpenId((current) => (current === id ? null : id))} onChange={sim.setValue} onAdd={handleAdd} onReset={handleReset} outcome={outcome} />
+        {sim.calcError && !(sim.status === 'invalid' && HIDDEN_INVALID_MESSAGES.includes(sim.calcError)) && (
+          <Notice type="warn">{sim.calcError}{sim.status === 'error' && <> <Button size="sm" onClick={sim.retry}>다시 계산</Button></>}</Notice>
+        )}
+      </section>
+
+      {/* N-18-9 바꾼 값이 없으면 이전 계산 결과를 넘기지 않는다 — 처음 값으로 직접 되돌렸을 때 이전 조건의 결과가 카드에 남지 않게 */}
+      <SimulationResult currentScore={sim.currentScore} currentGradeCode={sim.currentGradeCode} initialMetrics={sim.initialMetrics} result={unchanged ? null : sim.result} stale={!unchanged && !computed} />
 
       <DeductionList deductions={sim.deductions} onFill={handleFill} />
-
-      <div className="sim-layout">
-        <Card title="조건 바꾸기" className="sim-inputs">
-          <div className="sim-row"><span className="sim-hint">지금 값은 저장된 내 현재 값입니다.</span><Button size="sm" onClick={handleReset}>내 현재 값으로 되돌리기</Button></div>
-          <div className="sim-slider-grid">
-            {SLIDER_FIELDS.map((field) => (
-              <div key={field.key} id={`sim-field-${field.key}`} className={fieldClass(field.key)}>
-                {/* N-18-2 값이 비어 있으면 슬라이더 위치만 최솟값에 두고 직접 입력할 수 있다. */}
-                <Slider label={field.label} min={field.min} max={field.max} unit={field.unit}
-                  value={sliderValue(values[field.key], field)} onChange={(v) => sim.setValue(field.key, v)}
-                  formatValue={() => sliderText(values[field.key], field, values[field.key] == null)} />
-                {/* N-18-2 저장된 현재 값이 슬라이더 최대보다 크면 그 값까지 직접 입력을 허용한다. */}
-                <NumberInput label={`${field.label} 직접 입력`} min={field.min} max={Math.max(field.max, sim.baseline?.[field.key] ?? field.max)} step={1} unit={field.unit}
-                  value={values[field.key] ?? null} onChange={(v) => sim.setValue(field.key, v)} error={inputErrors[field.key]} />
-                <span className="sim-hint">{field.min}{field.unit} ~ {field.max}{field.unit} · 내 현재 값 {sim.baseline?.[field.key] ?? '없음'}{sim.baseline?.[field.key] == null ? '' : field.unit}{sim.baseline?.[field.key] > field.max ? ` (슬라이더 범위 밖 · 현재 값 ${sim.baseline[field.key]}${field.unit})` : ''}</span>
-              </div>
-            ))}
-          </div>
-          <div className="sim-money-grid">
-            {MONEY_FIELDS.map((field) => (
-              <div key={field.key} id={`sim-field-${field.key}`} className={fieldClass(field.key)}>
-                <MoneyInput label={field.label} value={values[field.key]} onChange={(v) => sim.setValue(field.key, v)}
-                  error={inputErrors[field.key]} placeholder="미입력" />
-              </div>
-            ))}
-          </div>
-          <p className="sim-hint">카드 사용 비율 {usageRatio}</p>
-          <div className="sim-row">
-            <Button variant="primary" onClick={sim.calculate} disabled={!sim.canCalculate}>예상 점수 계산하기</Button>
-            <span className={sim.status === 'invalid' || sim.status === 'error' || (sim.status === 'idle' && sim.canCalculate) ? 'sim-warn sim-status' : 'sim-hint sim-status'} role="status">{statusText(sim.status, Boolean(sim.result), sim.canCalculate)}</span>
-          </div>
-          {sim.calcError && !(sim.status === 'invalid' && HIDDEN_INVALID_MESSAGES.includes(sim.calcError)) && <Notice type="warn">{sim.calcError}{sim.status === 'error' && <> <Button size="sm" onClick={sim.retry}>다시 계산</Button></>}</Notice>}
-        </Card>
-        <SimulationResult currentScore={sim.currentScore} currentGradeCode={sim.currentGradeCode} initialMetrics={sim.initialMetrics} result={sim.result} stale={stale} />
-      </div>
 
       <Card title="이 점수로 알아볼 수 있는 대출 상품" className="sim-products">
         <div className="sim-row"><span className="sim-hint">더미 상품 · 실제 상품 아님. 같은 점수대의 참고 정보이며 대출 승인을 뜻하지 않습니다.</span><Link to={PATHS.LOANS}>상품 페이지 가기 ›</Link></div>
@@ -109,27 +132,6 @@ export default function SimulationPage() {
       <Toast message={toast} onClose={() => setToast('')} />
     </div>
   )
-}
-
-// 슬라이더 위치: 범위 안 정수는 그대로, 범위 밖은 끝값, 비어 있거나 올바르지 않으면 0(최소값)에 둔다. 화면 위치일 뿐 현재 값은 바꾸지 않는다.
-function sliderValue(value, field) {
-  return Number.isInteger(value) ? Math.min(field.max, Math.max(field.min, value)) : field.min
-}
-
-// 슬라이더 옆 값 표시: 저장값 없음, 비었거나 올바르지 않음, 범위 밖 현재 값을 구분해 0으로 보이지 않게 한다.
-function sliderText(value, field, missing) {
-  if (missing) return '값 없음'
-  if (!Number.isInteger(value) || value < field.min) return '—'
-  return value > field.max ? `현재 값 ${value}${field.unit}` : `${value}${field.unit}`
-}
-
-// N-18-4 버튼 계산 상태 안내 문구.
-function statusText(status, hasResult, canCalculate) {
-  if (status === 'calculating') return '예상 점수를 계산하는 중입니다.'
-  if (status === 'invalid') return '입력값을 확인해 주세요. 올바른 값이 될 때까지 계산을 요청하지 않습니다.'
-  if (status === 'error') return '계산하지 못했습니다.'
-  if (canCalculate) return '조건이 바뀌었습니다. 계산하기를 눌러 주세요.'
-  return hasResult ? '지금 조건으로 계산한 결과입니다.' : '조건을 바꾸고 계산하기를 눌러 주세요.'
 }
 
 // N-18-7 대출 상품 화면과 같은 카탈로그(getLoanProducts)를 읽는다. 상품을 따로 정의하지 않는다.

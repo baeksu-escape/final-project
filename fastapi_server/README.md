@@ -112,7 +112,7 @@ python -m unittest discover tests -v
 
 - 점수 변환식은 확정이다(명세서 O-3, 11/16): 700점 = 우량:불량 20:1, 40점마다 오즈 2배, 범위 0~1000. SHAP 점수도 같은 배율.
 - 시뮬레이션 결과는 저장하지 않는다(O-9). 회복 점수는 그 항목을 시뮬레이터 범위 안 가장 좋은 값으로 바꿨을 때의 점수 차이다(O-14).
-- 현금흐름 화면의 예상 대안 점수(N-21-8, DIAG-09)는 Spring이 바꾼 입력으로 ML-03을 부르고 저장하지 않는다(O-6). FastAPI 쪽 추가 작업은 없다.
+- 현금흐름 화면의 예상 대안 점수(N-21-8, DIAG-09)는 12/01 화면 표시 변경으로 사용하지 않아 API를 제거했다(O-6). FastAPI 쪽 추가 작업은 없다.
 - Mock 가중치는 화면 시험용 임의 값이다. 학습 결과가 아니고 점수 의미도 없다.
 - **모델을 바꿀 때(예: 0.1 → 0.2):** ① DB에 등록 SQL(`register_model_lgbm_base_0_2.sql`) — CANDIDATE로만 넣으므로 서비스는 그대로다. 미리 해 둬도 된다 ② 서버 PC `artifacts/`의 5개 파일을 새 묶음으로 바꾸고 FastAPI를 다시 켠다 → `/v1/health`의 `modelVersion`이 새 버전인지 확인 ③ **②가 끝나면 바로** 전환 SQL(`activate_model_lgbm_base_0_2.sql`). 되돌리기는 파일을 이전 묶음으로 바꾸고 바로 `rollback_model_lgbm_base_0_2_to_0_1.sql`. 그 DB를 쓰는 모든 PC가 같은 묶음이어야 한다(다르면 409). 코드는 바꾸지 않는다.
   - **0.2 → 0.3(FP-285)** 은 등급 구간도 바뀐다: ① `add_cutoff_cut_0_4.sql` → `register_model_lgbm_base_0_3.sql` → `load_model_eval_sample_lgbm_base_0_3.sql` → `update_model_metrics_same_label_lgbm_base_0_3.sql`(서비스 영향 없음) ② 파일을 0.3 묶음으로 교체·health 확인 ③ 바로 `activate_model_lgbm_base_0_3.sql` → `activate_cutoff_cut_0_4.sql` → 시드 평가 적재. 되돌리기는 파일을 0.2 묶음으로 바꾸고 `rollback_model_lgbm_base_0_3_to_0_2.sql` → `rollback_cutoff_cut_0_4_to_0_3.sql`.

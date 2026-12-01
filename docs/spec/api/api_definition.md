@@ -112,15 +112,13 @@
 
 | HTTP | code | 언제 |
 |---|---|---|
-| 400 | `INVALID_INPUT` | 예측 기간이 3·6·12가 아님(`forecastMonths`), 빈 POST 본문(`monthlyIncomes`), 금액 음수(그 필드), DSR 연소득 0(`annualIncome`), 점수 0~1000 밖(`score`), 시뮬레이터 입력 오류(`changes.<키>`, ML-04 422 포함), DIAG-09 조건 오류(조건 이름, ML-03 4xx 포함) |
-| 401 | `UNAUTHORIZED` | DIAG-07-1·08-1·09, SIM-01·02 토큰 없음·만료 |
-| 403 | `FORBIDDEN` | DIAG-07-1·08-1·09, SIM-01·02를 관리자 계정으로 부름(`/api/members/me/**`는 `ROLE_USER` 전용) 🆕 11/20 |
+| 400 | `INVALID_INPUT` | 예측 기간이 3·6·12가 아님(`forecastMonths`), 빈 POST 본문(`monthlyIncomes`), 금액 음수(그 필드), DSR 연소득 0(`annualIncome`), 점수 0~1000 밖(`score`), 시뮬레이터 입력 오류(`changes.<키>`, ML-04 422 포함) |
+| 401 | `UNAUTHORIZED` | DIAG-07-1·08-1, SIM-01·02 토큰 없음·만료 |
+| 403 | `FORBIDDEN` | DIAG-07-1·08-1, SIM-01·02를 관리자 계정으로 부름(`/api/members/me/**`는 `ROLE_USER` 전용) 🆕 11/20 |
 | 404 | `NOT_FOUND` | 저장된 소득 없음(DIAG-07-1·08-1), 점수대·등급 자료 없음(SIM-04) |
-| 404 | `ASSESSMENT_NOT_FOUND` | SIM-01·02, DIAG-09: 점수가 나온(SCORED) 평가가 하나도 없음 — 리포트(RPT-02)와 같은 코드 |
+| 404 | `ASSESSMENT_NOT_FOUND` | SIM-01·02: 점수가 나온(SCORED) 평가가 하나도 없음 — 리포트(RPT-02)와 같은 코드 |
 | 409 | `VERSION_MISMATCH` | SIM-02: ML-04가 출발 평가의 모델 버전을 계산할 수 없음 → "점수를 다시 산출한 뒤 이용" 안내 |
-| 409 | `INPUT_INCOMPLETE` | DIAG-09: 입력 기준월·출생연도 없음, 소득이 직군에 필요한 개월 수보다 적거나 같은 달이 겹침(점수 산출과 같은 문구) 🆕 11/20 |
-| 409 | `ALT_DATA_EMPTY` | DIAG-09: 통신비 또는 공과금 기관 기록이 0건이라 ML-03을 부르지 않음 → "통신비·공과금 기록이 없어 예상 점수를 계산할 수 없어요." (점수 산출 RPT-01의 `NOT_SCORABLE` `ALT_DATA_EMPTY`와 같은 기준, FP-239 리뷰 후속) 🆕 11/23 |
-| 503 | `MODEL_NOT_READY` | SIM-02·DIAG-09: 실제 모델 파일 없음, 연결 실패, 타임아웃, 그 밖의 5xx. 저장하지 않으므로 `MODEL_ERROR` 기록 없음 |
+| 503 | `MODEL_NOT_READY` | SIM-02: 실제 모델 파일 없음, 연결 실패, 타임아웃, 그 밖의 5xx. 저장하지 않으므로 `MODEL_ERROR` 기록 없음 |
 | 409 | `NOT_SCORED` | RPT-04: 점수가 산출되지 않은(SCORED가 아닌) 평가는 요약하지 않음 🆕 11/26 |
 | 429 | `DAILY_LIMIT_EXCEEDED` | HELP-03: 오늘 성공한 자유 질문이 하루 횟수(`CHATBOT_DAILY_LIMIT`, 기본 10)에 이름 — 신고(COMM)와 같은 코드 🆕 11/26 |
 | 502 | `AI_FAILED` | HELP-03·RPT-04: OpenAI 연결 실패·시간 초과(D-18)·4xx·5xx·빈 답. 자유 질문은 실패로 기록하고 횟수는 줄지 않음, 요약은 저장하지 않음 🆕 11/26 |
@@ -213,19 +211,19 @@
 | DIAG-02 | `GET /api/finance/peer-benchmark/all` | N-15-3 나와 평균 비교 막대 | — | USER | 동주 | ⛔ 만들지 않음 — 화면은 DIAG-01 `sameWorkerType`을 쓴다 🆕 11/20 |
 | DIAG-03 | `POST /api/diagnosis/financial-health/calculate` | N-16-1 건전성 지표 계산, N-16-2 위험 단계 판정, N-16-3 값 바꿔 보기 (요청 본문 `{ totalAsset, annualIncome, totalDebt, annualDebtService }`로 계산, DB 안 읽음) | — | USER | 광희 (FP-166) | ✅ |
 | DIAG-03-1 | `GET /api/members/me/financial-health` 🆕 11/20 | N-16-1·2·4 저장값 조회: 총자산·연소득·총부채·연 원리금·보유 대출 목록 (로그인 회원 본인, 미입력은 null). 비율·위험 단계는 이 값으로 DIAG-03을 부른다 | `USER_INCOME_MONTH`, `USER_ASSET_SNAPSHOT`, `USER_LOAN`, `DIM_LOAN_TYPE` | USER | 광희 (FP-239) | ✅ |
-| DIAG-04 | `GET /api/members/me/scenario-base`, `POST /api/members/me/scenario-recalculate` 🆕 11/20 | N-17-1 기준월 대출 `loanItems[]`(잔액 `balanceAmount` 포함), N-17-2~5 재계산 응답에도 현재 대출 `loanItems[]` 추가(11/26). 상환 여력을 다시 계산한다(점수 안 구함, 저장 안 함). 옛 경로 `POST /api/diagnosis/scenario/recalculate`(프론트 mock만 있던 것)를 대신한다 | `USER_INCOME_MONTH`, `USER_EXPENSE_ITEM`, `USER_LOAN`, `USER_ASSET_SNAPSHOT`, `FACT_POLICY_RATE` | USER | 광희 (FP-167) | ✅ (PR #118) |
+| DIAG-04 | `GET /api/members/me/scenario-base`, `POST /api/members/me/scenario-recalculate` 🆕 11/20 | N-17-1 기준·N-17-2~5 재계산 응답의 `loanItems[]`는 12/01 FP-314에서 제거(화면 미사용). 상환 여력을 다시 계산한다(점수 안 구함, 저장 안 함). 옛 경로 `POST /api/diagnosis/scenario/recalculate`(프론트 mock만 있던 것)를 대신한다 | `USER_INCOME_MONTH`, `USER_EXPENSE_ITEM`, `USER_LOAN`, `USER_ASSET_SNAPSHOT`, `FACT_POLICY_RATE` | USER | 광희 (FP-167) | ✅ (PR #118) |
 | DIAG-05 | `GET /api/finance/policy-rates` | N-17-2 시나리오 입력 (기준금리) | `FACT_POLICY_RATE` | USER | 동주 | ⛔ 만들지 않음 — 기준금리는 `GET /api/members/me/scenario-base`의 `policyRate`(광희 FP-167, 원천 `FACT_POLICY_RATE` 동주 FP-153)로 받는다 🆕 11/20 |
 | DIAG-06 | `POST /api/diagnosis/dsr/calculate` | N-20-4 DSR 계산·위험 단계 (요청 본문 `{ annualIncome, annualDebtService }`) | — | USER | 광희 (FP-166) | ✅ |
 | DIAG-07 | `POST /api/diagnosis/income-volatility` | N-22-3 변동성 지표 계산(월 소득 표준편차 `standardDeviation` 포함), N-22-4 성수기·비수기 소득 격차 계산, N-22-5 소득 부족 달 확인 (요청 본문으로 계산, DB 안 읽음) | — | USER | 광희 (FP-203) | ✅ |
 | DIAG-07-1 | `GET /api/members/me/income-volatility` 🆕 11/20 | N-22-1 저장 데이터 조회 + N-22-3·4·5 (로그인 회원 본인, **화면이 쓰는 쪽**) | `USER_INCOME_MONTH`, `USER_EXPENSE_ITEM` | USER | 광희 (FP-203) | ✅ |
 | DIAG-08 | `POST /api/diagnosis/cash-flow/forecast` | N-21-5 현금흐름 전망 계산, N-21-6 최근 12개월 적자 개월 수 계산, N-21-7 성수기·비수기 소득 격차 계산 (화면 이름: 가장 많이 번 달과 적게 번 달의 차이 🆕 11/26), N-21-9 과거 월 실적 `months[]`(요청의 `past12MonthsHistory`를 같은 모양으로 돌려줌) (요청 본문으로 계산, DB 안 읽음) | — | USER | 광희 (FP-203) | ✅ |
 | DIAG-08-1 | `GET /api/members/me/cash-flow-forecast` 🆕 11/20 | N-21-1 저장 데이터 조회 + N-21-2 전망 조건(쿼리, `incomeVariationPct`·`fixedExpenseAmount`·`paymentStatus` 추가) + N-21-5·6·7 + N-21-9 과거 월 실적 `months[]`(최대 12개) + 🆕 11/26 기준값 항목별 내역 `baseOtherExpenseItems[]`(기타 지출)·`baseLoanItems[]`(대출별 월 원리금) (로그인 회원 본인, **화면이 쓰는 쪽**) | `USER_INCOME_MONTH`, `USER_EXPENSE_ITEM`, `USER_LOAN` | USER | 광희 (FP-203) | ✅ |
-| DIAG-09 | `POST /api/members/me/cash-flow-expected-score` 🆕 11/20 | N-21-8 예상 대안 점수 재계산 (FastAPI ML-03을 ACTIVE 모델로 1번 호출, 저장 안 함 — O-6 확정). 응답 `expectedScore`·`scoreDiff`·`modelVersion`·`baseModelVersion`. 🆕 11/20 밀림 반영: `paymentStatus=DELAYED`면 최근 1년 30일 이상 연체(`DQ1200001`)를 +1로 가정, 응답 `assumedDelinquencyCount`(넣은 건수) 추가, `paymentStatusApplied`는 DELAYED일 때 `true`. 🆕 11/23 통신비·공과금 기관 기록이 없으면 409 `ALT_DATA_EMPTY` | 읽기만 (`ASSESSMENT` 최근 SCORED, 입력 표) | USER | 광희 (FP-170, 밀림 FP-239) | ✅ (PR #93) |
+| DIAG-09 | ~~`POST /api/members/me/cash-flow-expected-score`~~ | 🆕 12/01 화면 표시 변경으로 사용하지 않아 제거함: 백엔드 엔드포인트·서비스·응답 클래스를 지웠다(FP-314). 예전 명세는 `api_spec_c.md` DIAG-09 절(기록용) 참고 | — | USER | 광희 (FP-170) | ❌ 제거함 |
 | ~~DIAG-10~~ | ~~`GET /api/commercial/dongs/{admDongCode}`~~ | N-24-2 소상공인 상권 분석, N-24-3 상권 분석 차트, N-24-5 행정동 상세 창 | — (상권 표 5개는 DDL에서 제거, 11/14) | USER | C조 | ⛔ **API 만들지 않음** — 화면이 정적 JSON(`frontend/public/data/market/`)을 읽는다(N-24 결정) |
 | ~~DIAG-11~~ | ~~`GET /api/commercial/heatmap`~~ | N-24-4 상권 공간 시각화 (지도 히트맵) | 위와 같음 | USER | C조 | ⛔ 위와 같음 |
 
 - C팀(광희) API의 요청·응답 상세와 오류 문구는 [api_spec_c.md](api_spec_c.md)에 있다.
-- DIAG-08-1 화면 조건이 범위 밖이면 400 `INVALID_INPUT`(`fieldErrors[0].field` = 쿼리 이름). `paymentStatus`는 DIAG-08-1에서는 값만 검사하고 계산에 쓰지 않는다. 🆕 11/20 DIAG-09는 '밀림'(`DELAYED`)이면 최근 1년 30일 이상 연체 +1로 예상 점수를 구한다(경환 제안, 범영 동의, FP-239). 화면 문구는 "최근 1년 30일 이상 연체 1회 추가로 가정".
+- DIAG-08-1 화면 조건이 범위 밖이면 400 `INVALID_INPUT`(`fieldErrors[0].field` = 쿼리 이름). `paymentStatus`는 DIAG-08-1에서는 값만 검사하고 계산에 쓰지 않는다. 🆕 11/20 예상 점수 API(DIAG-09)에서 쓰던 '밀림' 연체 +1 규칙(FP-239)은 DIAG-09를 화면 표시 변경으로 사용하지 않아 12/01 제거하면서 함께 쓰지 않는다(기록용).
 - `/api/income`이 프론트 코드에 1번 나온다. 어느 기능의 경로인지 확인이 필요하다.
 - DIAG-07-1·08-1·09와 SIM-01·02는 공통 규칙(1장)대로 `/api/members/me/**`에 있다(광희 PR #103, 우찬 합의). 로그인 확인은 보안 설정이 하며 토큰이 없으면 401, 관리자 계정은 403이다. 옛 경로(`/api/diagnosis/income-volatility` GET 등)는 지웠고, 요청 본문만 쓰는 POST(DIAG-03·06·07·08)는 `/api/diagnosis/**`에 그대로 있다. 🆕 11/20
 - DIAG-07-1·08-1 저장 데이터 규칙: 기준월 = `USER_INCOME_MONTH`의 가장 늦은 `BASE_MONTH`(DDL 11/10 결정). 지출·대출도 같은 달 값을 쓴다(그 달에 행이 없으면 0). 급여소득자는 월급 1행을 12개월로 펼친다.
@@ -344,7 +342,7 @@
 |---|---|---|---|---|
 | ML-01 | `GET /v1/health` | 서버·모델 준비 상태 (`modelLoaded`, `supportedModelVersions`) | 운영 점검 | ✅ **구현됨 (Mock FP-140 + 실제 모델 FP-141)** |
 | ML-02 | `GET /v1/model-info` | 모델·피처셋·등급 구간 버전, 피처 목록 | Spring 시작 시 | ✅ **구현됨 (Mock FP-140 + 실제 모델 FP-141)** |
-| ML-03 | `POST /v1/assessments/score` | N-12-2 점수·등급·확률·SHAP·피처값 계산 | RPT-01, DIAG-09(저장 안 함) | ✅ **구현됨 (Mock FP-140 + 실제 모델 FP-141)** |
+| ML-03 | `POST /v1/assessments/score` | N-12-2 점수·등급·확률·SHAP·피처값 계산 | RPT-01 (DIAG-09는 화면 표시 변경으로 사용하지 않아 12/01 제거함) | ✅ **구현됨 (Mock FP-140 + 실제 모델 FP-141)** |
 | ML-04 | `POST /v1/assessments/simulate` | N-18-5 모델 점수 재계산, N-18-6 부도 확률 변화 계산, N-18-8 감점 요인 상위 3개 안내 | SIM-02 | ✅ **구현됨 (Mock FP-140 + 실제 모델 FP-141)** |
 
 - FastAPI는 DB를 읽거나 쓰지 않는다. 저장은 Spring이 한다. 상세는 B팀 명세서 4장에 있다.

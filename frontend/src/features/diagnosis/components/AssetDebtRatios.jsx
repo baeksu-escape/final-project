@@ -3,7 +3,7 @@ import { ASSET_DEBT_RISK_THRESHOLDS } from '../utils/financeCalculations.js'
 import GlossaryTip from '../../ai/components/GlossaryTip.jsx'
 
 const LABELS = { safe: '안전', caution: '주의', danger: '위험', unavailable: '계산 불가' }
-// term: 게이지 제목 옆 ? 툴팁에 보여 줄 사전 용어(N-30-2 FP-157)
+// term: 게이지 제목 옆 ? 툴팁에 보여 줄 사전 용어(N-30-2 FP-157). max는 소개 화면(GroupHubPage HUB_METRICS)과 같게 둔다.
 const METRICS = [
   { key: 'dsr', label: '상환 부담률 (DSR)', term: '상환 부담률', max: 80, description: '연소득 중 1년간 빚을 갚는 데 쓰는 금액의 비율입니다.' },
   { key: 'debtToAsset', label: '자산 대비 부채', term: '자산 대비 부채 비율', max: 120, description: '가진 자산에 비해 부채가 얼마나 되는지 봅니다.' },
@@ -93,7 +93,8 @@ export default function AssetDebtRatios({ result, statusKey }) {
 }
 
 // 구간(안전·주의·위험)을 옅은 색 띠로 나누고, 내 값까지 상태 색이 차오른다. 경계에는 흰 눈금과 기준 숫자를 둔다.
-function MetricGauge({ metric, value, risk, exceedsMax }) {
+// 재무 진단 소개 화면(GroupHubPage) 미리보기도 같은 게이지를 쓴다 — metric은 { key, label, max }, 색은 감싼 요소의 ad-gauge ad-risk--* 가 정한다.
+export function MetricGauge({ metric, value, risk, exceedsMax }) {
   const { caution, danger } = ASSET_DEBT_RISK_THRESHOLDS[metric.key]
   const max = metric.max
   const segments = [

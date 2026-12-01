@@ -1,39 +1,126 @@
-/* N-18 신용케어 시뮬레이터 전용 스타일. 기존 테마 토큰을 재사용한다. */
-.sim-page { display: grid; gap: 20px; }
-.sim-heading h1 { margin: 0 0 8px; }
-.sim-heading p, .sim-hint { color: var(--mut); }
-.sim-hint { font-size: 13px; }
-.sim-warn { color: var(--warn); font-size: 13px; }
+/* N-18 신용케어 시뮬레이터 전용 스타일 — 문장형 조건(파랑 값 칩) → 이 점수가 되면 달라지는 것(흰 카드) → 감점 요인 → 대출 상품.
+   기존 테마 토큰만 쓴다(주 색 --pri, 좋아짐 --mint, 나빠짐 --bad). 숫자는 모두 tabular-nums. */
+.sim-page { display: grid; gap: var(--sp-5); font-variant-numeric: tabular-nums; }
+.sim-hint { margin: 0; color: var(--mut); font-size: 13px; line-height: 1.55; }
+.sim-warn { margin: 0; color: var(--warn); font-size: 13px; }
 .sim-neg { color: var(--bad); }
 .sim-pos { color: var(--mint); }
 .sim-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
-.sim-row--baseline { justify-content: flex-start; align-items: baseline; }
-.sim-big { font: 700 44px/1.05 var(--f-d); font-variant-numeric: tabular-nums; margin: 0; }
-.sim-mid { font: 700 26px/1.1 var(--f-d); font-variant-numeric: tabular-nums; }
-.sim-deduction-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; list-style: none; padding: 0; margin: 0; }
-.sim-deduction { display: grid; gap: 6px; padding: 14px; background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; }
-.sim-layout { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 18px; align-items: start; }
-.sim-result { position: sticky; top: 12px; }
-.sim-slider-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 12px; }
-.sim-money-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); gap: 12px; margin-top: 12px; }
-/* 입력 오류(.field-error)가 생겨도 칸이 밀리지 않도록 오류 한 줄(12.5px) 자리를 항상 비워 두고 그 자리에 겹쳐 그린다. */
-.sim-field { display: grid; gap: 4px; border-radius: 8px; position: relative; padding-bottom: 20px; }
-.sim-field .field-error { position: absolute; bottom: 0; left: 0; }
-/* 조건에 따라 생기는 한 줄 문구 자리를 미리 확보한다. 상태 줄은 두 줄 높이를 항상 차지하고, 이전 조건 안내는 숨겨도 자리를 둔다. */
-.sim-status { display: block; min-height: 2lh; }
-/* 상태 줄이 입력 확인·계산 실패일 때(sim-warn 동반)만 칸 옆 오류(.field-error)와 같은 붉은 계열로 보인다. */
-.sim-status.sim-warn { color: var(--bad); }
 .sim-reserve { visibility: hidden; }
-.sim-field--focus { outline: 2px solid var(--vio); outline-offset: 6px; }
-.sim-impacts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.sim-impacts > div { display: grid; gap: 2px; padding: 12px; background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; }
-.sim-table { width: 100%; border-collapse: collapse; font-size: 13px; }
-.sim-table th, .sim-table td { padding: 8px; border-bottom: 1px solid var(--line); text-align: right; }
-.sim-table th[scope="row"], .sim-table thead th:first-child { text-align: left; font-weight: 500; }
+
+/* 맨 위 이동 줄 — 왼쪽 ‹ 내 신용, 오른쪽 영역별 영향도 › */
+.sim-topbar { display: flex; justify-content: space-between; align-items: center; gap: var(--sp-3); font-size: 14px; }
+.sim-topbar a { color: var(--fg2); text-decoration: none; font-weight: 600; }
+.sim-topbar a:hover { color: var(--pri); }
+
+/* 문장 카드 — 흰 면 위에 이름(파랑 작게) → 지금 점수 → 문장 */
+.sim-hero { display: grid; gap: var(--sp-3); padding: 32px clamp(20px, 4vw, 40px); border-radius: var(--r-lg); background: var(--panel); }
+.sim-hero__eyebrow { margin: 0; color: var(--pri); font-size: 14px; font-weight: 800; }
+.sim-hero__now { display: grid; gap: 4px; margin-top: var(--sp-3); }
+.sim-hero__now > p:first-child { margin: 0; color: var(--fg); font-size: 20px; font-weight: 700; }
+.sim-hero__now b { color: var(--pri); }
+
+/* 문장 줄 — 큰 글씨, 값은 파랑 칩. 값을 바꾼 칩은 진한 파랑 면 */
+.sim-sentence { display: grid; gap: var(--sp-2); margin-top: var(--sp-3); }
+.sim-line { border-radius: var(--r); transition: background .2s; }
+.sim-line.is-focus { background: color-mix(in srgb, var(--pri) 6%, var(--panel)); }
+.sim-line__text { margin: 0; color: var(--fg); font-size: clamp(22px, 2.6vw, 32px); font-weight: 800; line-height: 1.6; letter-spacing: -0.03em; word-break: keep-all; }
+.sim-chip-value { display: inline-flex; align-items: center; margin: 0 2px; padding: 0 12px; border: 2px solid color-mix(in srgb, var(--pri) 35%, transparent); border-radius: 10px;
+  background: color-mix(in srgb, var(--pri) 8%, var(--panel)); color: var(--pri); font: inherit; line-height: 1.35; font-variant-numeric: tabular-nums; cursor: pointer;
+  transition: border-color .15s, background .15s; }
+.sim-chip-value:hover, .sim-chip-value.is-open { border-color: var(--pri); }
+.sim-chip-value.is-changed { border-color: var(--pri); background: var(--pri); color: var(--pri-fg); }
+.sim-chip-value.is-error { border-color: var(--bad); background: color-mix(in srgb, var(--bad) 8%, var(--panel)); color: var(--bad); }
+.sim-chip-value:focus-visible { outline: 3px solid color-mix(in srgb, var(--pri) 40%, transparent); outline-offset: 2px; }
+.sim-line__error { margin: 4px 0 0; color: var(--bad); font-size: 13px; }
+
+/* 마지막 줄 — 점수는 [753]점이 돼요 + 변화 배지 */
+.sim-line__result { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--sp-2); }
+.sim-score { color: var(--pri); font-size: 1.6em; line-height: 1; font-variant-numeric: tabular-nums; transition: opacity .2s; }
+.sim-score.is-pending { opacity: .45; }
+.sim-delta { align-self: center; padding: 3px 12px; border-radius: 999px; font-size: 15px; font-weight: 800; letter-spacing: 0; font-variant-numeric: tabular-nums; }
+.sim-delta.is-up { background: var(--ok-bg); color: var(--mint); }
+.sim-delta.is-down { background: color-mix(in srgb, var(--bad) 10%, var(--panel)); color: var(--bad); }
+.sim-line__state { align-self: center; font-size: 13px; font-weight: 500; letter-spacing: 0; }
+
+/* 조절 칸 — 값 칩 바로 아래 회색 면: 이름·현재 값 → [−] 값 [+] + 빠른 선택(또는 금액 칸) */
+.sim-edit { display: grid; gap: var(--sp-3); margin: var(--sp-2) 0 var(--sp-3); padding: var(--sp-4); border-radius: var(--r); background: var(--panel2); }
+.sim-edit__count { display: grid; gap: var(--sp-2); }
+.sim-edit__head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px var(--sp-3); }
+.sim-edit__label { color: var(--fg); font-size: 14px; font-weight: 700; }
+.sim-edit__row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); }
+.sim-stepper { display: inline-grid; grid-template-columns: 36px minmax(72px, auto) 36px; align-items: center; gap: 6px; padding: 4px; border-radius: 999px; background: var(--panel); }
+.sim-stepper button { width: 36px; height: 36px; border: 0; border-radius: 50%; background: var(--panel2); color: var(--fg); font-family: inherit; font-size: 18px; font-weight: 700; cursor: pointer; }
+.sim-stepper button:hover:not(:disabled) { color: var(--pri); }
+.sim-stepper button:disabled { opacity: .4; cursor: not-allowed; }
+.sim-stepper b { color: var(--fg); font-size: 17px; text-align: center; font-variant-numeric: tabular-nums; }
+.sim-stepper small { margin-left: 2px; color: var(--mut); font-size: 12px; font-weight: 600; }
+.sim-presets { display: flex; flex-wrap: wrap; gap: 6px; }
+.sim-presets button { min-width: 64px; min-height: 36px; padding: 4px 12px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--panel); color: var(--fg2);
+  font: inherit; font-size: 13.5px; font-variant-numeric: tabular-nums; cursor: pointer; }
+.sim-presets button:hover { border-color: var(--line2); color: var(--fg); }
+.sim-presets button[aria-pressed="true"] { border-color: var(--pri); background: color-mix(in srgb, var(--pri) 8%, var(--panel)); color: var(--pri); font-weight: 700; }
+.sim-edit__money { display: grid; gap: 4px; max-width: 360px; }
+.sim-edit .field-error { margin: 0; }
+
+/* 조건 더하기 줄 — 왼쪽 이름, 가운데 + 칩, 오른쪽 되돌리기 */
+.sim-add { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); margin-top: var(--sp-4); padding-top: var(--sp-4); border-top: 1px solid var(--line); }
+.sim-add__label { color: var(--mut); font-size: 13px; font-weight: 600; }
+.sim-add__chips { display: flex; flex: 1 1 auto; flex-wrap: wrap; gap: 6px; }
+.sim-add__chip { padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); color: var(--fg2); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.sim-add__chip:hover { border-color: var(--pri); color: var(--pri); }
+.sim-reset { display: inline-flex; align-items: center; gap: 4px; padding: 6px 8px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--fg2); font: inherit; font-size: 13px; cursor: pointer; }
+.sim-reset svg { width: 15px; height: 15px; }
+.sim-reset:hover { background: var(--panel2); color: var(--fg); }
+
+/* 이 점수가 되면 달라지는 것 — 흰 카드. 제목 줄 오른쪽 등급, 0~1000 점수 막대, 숫자 3칸 */
+.sim-outlook { position: relative; }
+.sim-outlook__grade { position: absolute; top: 28px; right: 28px; margin: 0; color: var(--mut); font-size: 13px; }
+.sim-outlook__grade b { color: var(--fg); }
+.sim-scale { position: relative; padding: 34px 0 4px; }
+.sim-scale__track { position: relative; height: 8px; border-radius: 999px; background: var(--panel2); }
+.sim-scale__fill { position: absolute; inset: 0 auto 0 0; width: var(--next); border-radius: inherit; background: color-mix(in srgb, var(--pri) 45%, var(--panel)); transition: width .6s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.sim-scale__fill.is-down { background: color-mix(in srgb, var(--bad) 45%, var(--panel)); }
+.sim-scale__tick { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--panel); }
+.sim-scale__tick--b1 { left: var(--b1); }
+.sim-scale__tick--b2 { left: var(--b2); }
+.sim-scale__dot { position: absolute; top: 50%; width: 16px; height: 16px; border: 3px solid var(--panel); border-radius: 50%; transform: translate(-50%, -50%); box-shadow: 0 0 0 1px var(--line); }
+.sim-scale__dot--now { left: var(--now); background: var(--mut2); }
+.sim-scale__dot--next { left: var(--next); background: var(--pri); transition: left .6s cubic-bezier(0.2, 0.8, 0.2, 1); }
+/* 이름표는 점 위 가운데. 양 끝(0·1000 근처)에서 잘리지 않게 left를 6%~94%로 묶는다 */
+.sim-scale__tag { position: absolute; top: 4px; transform: translateX(-50%); color: var(--fg); font-size: 13px; white-space: nowrap; }
+.sim-scale__tag--now { left: clamp(6%, var(--now), 94%); }
+.sim-scale__tag--next { left: clamp(10%, var(--next), 90%); color: var(--pri); font-weight: 700; }
+.sim-scale__from { color: var(--mut); font-weight: 500; }
+.sim-scale__tag--next.is-down { color: var(--bad); }
+.sim-scale__axis { display: flex; justify-content: space-between; margin-top: 8px; color: var(--mut2); font-size: 12px; }
+.sim-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-3); margin: var(--sp-4) 0 0; }
+.sim-metrics > div { display: grid; align-content: start; gap: 4px; min-width: 0; padding: var(--sp-4) var(--sp-5); border-radius: var(--r); background: var(--panel2); }
+.sim-metrics dt { color: var(--mut); font-size: 13px; font-weight: 600; }
+.sim-metrics dd { margin: 0; color: var(--fg); font-size: clamp(22px, 2.4vw, 30px); font-weight: 800; letter-spacing: -0.03em; white-space: nowrap; }
+.sim-metrics__sub { color: var(--mut); font-size: 12.5px; }
+/* N-18-5 금융 이력 영향 · 대안 데이터 영향 — 2칸, 이름 왼쪽·점수 오른쪽 */
+.sim-impacts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-3); margin: var(--sp-3) 0 0; }
+.sim-impacts > div { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-2); padding: var(--sp-3) var(--sp-5); border-radius: var(--r); background: var(--panel2); }
+.sim-impacts dt { color: var(--mut); font-size: 13px; font-weight: 600; }
+.sim-impacts dd { margin: 0; color: var(--fg); font-size: 17px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sim-impacts dd.sim-pos { color: var(--mint); }
+.sim-impacts dd.sim-neg { color: var(--bad); }
+
+/* 감점 요인 카드 — 회색 면 3칸 */
+.sim-deduction-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; list-style: none; padding: 0; margin: 0; }
+.sim-deduction { display: grid; gap: 6px; padding: 14px; background: var(--panel2); border-radius: var(--r); }
+.sim-more { align-self: flex-start; color: var(--pri); font-weight: 700; text-decoration: none; }
+.sim-more:hover { text-decoration: underline; }
+
 .sim-product-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+
 @media (max-width: 960px) {
-  .sim-layout, .sim-deduction-grid { grid-template-columns: 1fr; }
-  .sim-result { position: static; }
+  .sim-deduction-grid, .sim-metrics, .sim-impacts { grid-template-columns: 1fr; }
   .sim-product-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sim-outlook__grade { position: static; }
 }
-@media (max-width: 640px) { .sim-product-grid { grid-template-columns: 1fr; } }
+@media (max-width: 640px) {
+  .sim-product-grid { grid-template-columns: 1fr; }
+  .sim-hero { padding: 24px 18px; }
+}
