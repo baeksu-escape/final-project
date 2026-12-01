@@ -93,7 +93,27 @@ public final class AuthRequests {
     }
 
     // AUTH-04 간편 로그인 코드 교환
-    public record SocialExchange(String code) {
+    // FP-291 state: REAL 모드에서 시작 주소가 만든 값(제공자가 콜백에 그대로 돌려줌). DEV 모드에서는 보지 않는다.
+    // FP-291 nonce: 간편 로그인을 시작한 브라우저가 sessionStorage에 둔 일회용 값(로그인 CSRF 막기). REAL에서 state와 묶인 값과 같아야 한다.
+    public record SocialExchange(String code, String state, String nonce) {
+
+        public SocialExchange(String code) {
+            this(code, null, null);
+        }
+
+        public SocialExchange(String code, String state) {
+            this(code, state, null);
+        }
+
+        // FP-291 code·state·nonce가 로그(요청 본문 DEBUG 로그 등)에 찍히지 않게 한다.
+        @Override
+        public String toString() {
+            return "SocialExchange[code=" + hidden(code) + ", state=" + hidden(state) + ", nonce=" + hidden(nonce) + "]";
+        }
+
+        private static String hidden(String value) {
+            return value == null ? "null" : "***";
+        }
     }
 
     // AUTH-05 간편 로그인 기존 계정 연결
