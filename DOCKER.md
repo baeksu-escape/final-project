@@ -1,6 +1,6 @@
 # Avenue Docker 실행 안내
 
-> 최근 변경 🆕 12/01 — 이 문서를 새로 만들었다(FP-318). 구성·처음 설정·명령·문제 해결·시연 전 확인을 한곳에 모았다.
+> 최근 변경 🆕 12/01 — 이 문서를 새로 만들었다(FP-318). 같은 날 간편 로그인 실제 연동(FP-291)의 Docker 설정을 6장에 더했다. 구성·처음 설정·명령·문제 해결·시연 전 확인을 한곳에 모았다.
 > 짧은 요약은 [README.md](README.md) 「Docker로 켜기」, 검색 서버 자세한 내용은 [elasticsearch/README.md](elasticsearch/README.md).
 
 `docker compose` 한 번으로 화면·backend·FastAPI(+ 선택: 검색 서버)를 켠다. STS·가상환경·Vite로 켜는 방법도 그대로 쓸 수 있고, 포트가 달라 같이 켜 둬도 된다.
@@ -126,7 +126,9 @@ Docker Desktop을 로그인할 때 켜려면 Settings → General → "Start Doc
 ## 6. 주의
 
 - 컨테이너도 `application.properties`가 가리키는 DB에 기록한다. **공용 DB를 가리키면 로그인·점수 산출 기록이 공용 DB에 남으니**, 개인 시험은 로컬 DB로 한다.
-- 간편 로그인은 개발용 모드(실제 카카오·네이버 연동 없이 일회용 코드)라 따로 등록할 것이 없다. 끝나면 `http://localhost:18888/oauth/callback`으로 돌아온다.
+- 간편 로그인 — `application.properties`의 모드를 따른다. 🆕 12/01 FP-291
+  - **개발용(DEV, 기본)**: 가짜 제공자라 따로 등록할 것이 없다. 끝나면 `http://localhost:18888/oauth/callback`으로 돌아온다.
+  - **실제 연동(REAL, Google·카카오·네이버)**: 컨테이너의 콜백 주소가 `http://localhost:18888/oauth/callback`(STS·Vite와 다름)이라, 각 제공자 콘솔의 리디렉션 URI에 이 주소도 등록해야 한다. 클라이언트 ID·시크릿(`AVENUE_SOCIAL_GOOGLE_CLIENT_ID` 등)은 `.env`에 적으면 backend로 넘어간다. 값이 없으면 그 제공자 버튼만 "쓸 수 없음"으로 돌아온다. 자세한 것은 `backend/src/main/resources/application.properties.example`.
 - 시뮬레이터·신용 리포트 계산 결과는 저장되지 않는다(시연 계산). 모델 파일·DB만 같으면 STS로 켠 것과 같은 숫자가 나온다.
 
 ## 7. 시연 전 확인 (12/07)
