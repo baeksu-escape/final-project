@@ -67,8 +67,10 @@ class IncomeVolatilityMapperIT {
     void selectExpenseAndLoan() {
         assertEquals(1118187L, mapper.selectLatestFixedExpense(2L));
         assertEquals(1118187L, mapper.selectLatestTotalExpense(2L));
+        assertTrue(mapper.selectLatestLoanMonthlyPayment(2L) >= 0L);
 
         assertEquals(0L, mapper.selectLatestFixedExpense(-1L));
+        assertEquals(0L, mapper.selectLatestLoanMonthlyPayment(-1L));
         assertTrue(mapper.selectRecentIncomeMonths(-1L).isEmpty());
     }
 }

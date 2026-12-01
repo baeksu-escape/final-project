@@ -23,6 +23,9 @@ public interface IncomeVolatilityMapper {
     /** 최신 기준월의 월 지출 합계(모든 지출 그룹). 지출이 없으면 0 */
     long selectLatestTotalExpense(@Param("userId") long userId);
 
+    /** 최신 기준월의 월 원리금 합계. 대출이 없으면 0 */
+    long selectLatestLoanMonthlyPayment(@Param("userId") long userId);
+
     /** N-21-3 소득 기준월의 기타 지출(FIXED 제외) 항목. 금액 큰 순, 같으면 저장 순. 없으면 빈 리스트 */
     List<CashFlowForecastResponse.BaseOtherExpenseItem> selectLatestOtherExpenseItems(@Param("userId") long userId);
 

@@ -38,6 +38,14 @@
            AND BASE_MONTH = (SELECT MAX(BASE_MONTH) FROM USER_INCOME_MONTH WHERE USER_ID = #{userId})
     </select>
 
+    <!-- 소득 기준월의 대출 월 원리금 합계. 대출이 없으면 0 -->
+    <select id="selectLatestLoanMonthlyPayment" resultType="long">
+        SELECT NVL(SUM(MONTHLY_PAYMENT_AMT), 0)
+          FROM USER_LOAN
+         WHERE USER_ID = #{userId}
+           AND BASE_MONTH = (SELECT MAX(BASE_MONTH) FROM USER_INCOME_MONTH WHERE USER_ID = #{userId})
+    </select>
+
     <!-- N-21-3 소득 기준월의 기타 지출(FIXED 제외) 항목. 금액 큰 순, 같으면 EXPENSE_ID 순. 0원 항목도 거르지 않는다 -->
     <select id="selectLatestOtherExpenseItems" resultType="com.baeksuescape.finance.dto.cashflow.CashFlowForecastResponse$BaseOtherExpenseItem">
         SELECT EXPENSE_GROUP_CODE AS expenseGroupCode, EXPENSE_CATEGORY AS expenseCategory,

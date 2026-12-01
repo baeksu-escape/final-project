@@ -64,6 +64,27 @@ class ScenarioMapperIT {
     }
 
     @Test
+    @DisplayName("변동금리(VARIABLE) 대출만 잔액·연 금리·월 원리금과 함께 읽고 고정·금리 방식 모름은 뺀다. 기준월 대출이 없으면 빈 목록")
+    void selectLatestVariableLoans() {
+        assertTrue(mapper.selectLatestVariableLoans(userId).isEmpty());
+
+        loan(30_000_000L, "4.5", "VARIABLE", 300_000L);
+        loan(5_000_000L, "6.25", "VARIABLE", 80_000L);
+        loan(20_000_000L, "5", "FIXED", 100_000L);
+        loan(10_000_000L, "5", "UNKNOWN", 100_000L);
+        clearMyBatisCache();
+
+        List<VariableLoanRow> rows = mapper.selectLatestVariableLoans(userId);
+        assertEquals(2, rows.size());
+        assertEquals(35_000_000L, rows.stream().mapToLong(VariableLoanRow::getBalanceAmount).sum());
+        assertEquals(380_000L, rows.stream().mapToLong(VariableLoanRow::getMonthlyPaymentAmount).sum());
+        VariableLoanRow first = rows.get(0);
+        assertEquals(30_000_000L, first.getBalanceAmount());
+        assertEquals(0, new BigDecimal("4.5").compareTo(first.getAnnualRatePct()));
+        assertEquals(300_000L, first.getMonthlyPaymentAmount());
+    }
+
+    @Test
     @DisplayName("기준월 전체 대출 목록은 LOAN_ID 순으로 잔액·상환액·금리 정보를 매핑하고 UNKNOWN 방식을 유지한다")
     // N-17-1 기준 대출 상세 조회의 정렬·합계·필드 매핑을 롤백 트랜잭션 안에서 확인한다.
     void selectLatestLoanItems() {
