@@ -25,6 +25,7 @@ import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import com.baeksuescape.global.exception.ApiException;
+import com.baeksuescape.global.log.SystemLogService;
 import com.baeksuescape.global.util.PiiHmac;
 import com.baeksuescape.user.dto.AuthRequests;
 import com.baeksuescape.user.service.email.EmailCodeSender;
@@ -48,6 +49,9 @@ class CodeSendDailyLimitConcurrencyIT {
     private EmailCodeSender emailSender;
     @MockBean
     private PhoneCodeSender phoneSender;
+    // FP-299 발송 성공 로그(INFO)가 SYSTEM_LOG(수정·삭제 금지)에 행을 남기지 않게 가짜로 바꾼다.
+    @MockBean
+    private SystemLogService systemLog;
     @Autowired
     private EmailVerificationService emailVerification;
     @Autowired

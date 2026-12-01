@@ -580,7 +580,7 @@ C팀 SIM-02 `POST /api/members/me/credit-care-recalculate`가 부른다(11/19 �
 
 ## 10. 1:1 문의 채팅 API (N-07, FP-287) 🆕 11/27
 
-- 상태: ✅ 서버 구현. DB는 DDL C21(`CHAT_ROOM`, `CHAT_MESSAGE`), 기존 DB는 `docs/spec/sql/create_chat_tables.sql`.
+- 상태: ✅ 서버 구현. DB는 DDL C22(`CHAT_ROOM`, `CHAT_MESSAGE`), 기존 DB는 `docs/spec/sql/create_chat_tables.sql`.
 - 회원 API는 `ROLE_USER`(`/api/members/me/**`), 관리자 API는 `ROLE_ADMIN`(`/api/admin/**`, 비밀번호 변경이 필요하면 403 `PASSWORD_CHANGE_REQUIRED`).
 
 | ID | 메서드 · 경로 | 요청 | 응답 | 기능 |

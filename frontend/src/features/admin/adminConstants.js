@@ -15,6 +15,7 @@ export const ADMIN_ERROR_CODES = Object.freeze({
   INVALID_PASSWORD: 'INVALID_PASSWORD', // 400: 현재 비밀번호가 틀림(PUT /api/admin/me/password)
   SAME_PASSWORD: 'SAME_PASSWORD', // 400: 지금 쓰는 비밀번호와 같다(fieldErrors newPassword).
   ACCESS_REASON_REQUIRED: 'ACCESS_REASON_REQUIRED', // 400: 열람 사유 없음(ADM-08)
+  CANNOT_LOCK_ADMIN: 'CANNOT_LOCK_ADMIN', // FP-297 409: 관리자 계정은 잠글 수 없다(해제는 된다, ADM-06)
 })
 
 // FP-80 작업 7 백엔드 오류 code → 화면 문구. 화면 상황에 맞춘 안내가 필요한 code만 적고, 없는 code는 서버 message를 그대로 쓴다.
@@ -29,6 +30,8 @@ export const ADMIN_ERROR_MESSAGES = Object.freeze({
   ACCESS_REASON_REQUIRED: '열람 사유를 입력해야 볼 수 있습니다.',
   CANNOT_CHANGE_SELF: '본인 계정은 바꿀 수 없습니다.',
   ACCOUNT_WITHDRAWN: '탈퇴한 계정은 바꿀 수 없습니다.',
+  // FP-297 서버 AdminAccountService.lock과 같은 문구
+  CANNOT_LOCK_ADMIN: '관리자 계정은 잠글 수 없습니다.',
   ADMIN_EMAIL_UNAVAILABLE: '업무 이메일을 확인할 수 없어 인증번호를 보낼 수 없습니다. 다른 관리자에게 문의해 주세요.',
   ACCOUNT_LOCKED: '잠긴 계정입니다. 관리자에게 문의해 주세요.',
   STEP_UP_REQUIRED: '재확인 시간이 지났습니다. 다시 시도해 주세요.',
@@ -70,6 +73,19 @@ export const ACCOUNT_STATUS_LABELS = Object.freeze({
   [ACCOUNT_STATUS.LOCKED]: '잠김',
   [ACCOUNT_STATUS.WITHDRAWN]: '탈퇴',
 })
+
+// FP-297 잠금 종류(응답 lockTypeCode, DDL APP_USER.LOCK_TYPE_CODE) → 잠긴 계정의 상태 글자.
+export const LOCK_TYPE_LABELS = Object.freeze({
+  AUTO_FAIL: '잠김(10회 실패)',
+  ADMIN: '잠김(관리자)',
+})
+
+// FP-297 목록·상세의 상태 글자 — 잠긴 계정은 잠금 종류까지("잠김(10회 실패)"·"잠김(관리자)"), 그 밖은 ACCOUNT_STATUS_LABELS.
+// 사용 예: accountStatusLabel(row.status, row.lockTypeCode)
+export function accountStatusLabel(status, lockTypeCode) {
+  if (status === ACCOUNT_STATUS.LOCKED && LOCK_TYPE_LABELS[lockTypeCode]) return LOCK_TYPE_LABELS[lockTypeCode]
+  return ACCOUNT_STATUS_LABELS[status] ?? status
+}
 
 // N-27-1 목록 필터. value가 ''이면 조건 없이(전체) 부른다.
 export const ROLE_FILTER_OPTIONS = Object.freeze([

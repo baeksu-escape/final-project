@@ -8,11 +8,11 @@ import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import com.baeksuescape.global.config.AvenueProperties;
 import com.baeksuescape.global.exception.ApiException;
 import com.baeksuescape.global.exception.ErrorResponse.FieldErrorItem;
+import com.baeksuescape.global.log.SystemLogService;
 import com.baeksuescape.global.util.PiiCrypto;
 import com.baeksuescape.global.util.PiiHmac;
 import com.baeksuescape.user.dto.AuthRequests;
@@ -48,12 +48,15 @@ public class EmailVerificationService {
     private final AvenueProperties properties;
     private final Clock clock;
     private final CodeSendGuard sendGuard;
+    // FP-299 N-28-1 발송·비밀번호 찾기 확인 로그(트랜잭션이 끝난 뒤 남긴다).
+    private final AuthEventLog authLog;
     private final SecureRandom random = new SecureRandom();
 
     public EmailVerificationService(VerificationCodeMapper codeMapper, UserAccountMapper userMapper, VerificationTokenService tokenService,
             EmailCodeSender sender, PasswordEncoder passwordEncoder, PiiHmac hmac, PiiCrypto crypto, AvenueProperties properties, Clock clock,
-            CodeSendGuard sendGuard) {
+            CodeSendGuard sendGuard, AuthEventLog authLog) {
         this.sendGuard = sendGuard;
+        this.authLog = authLog;
         this.crypto = crypto;
         this.codeMapper = codeMapper;
         this.userMapper = userMapper;
@@ -67,13 +70,14 @@ public class EmailVerificationService {
 
     // AUTH-07 인증코드 발송. 가입·이메일 변경 목적이면 이미 가입된 이메일을 막는다. 재설정 목적은 계정이 있는지 알려 주지 않고 항상 보낸다.
     // FP-258 같은 이메일의 발송은 sendGuard 잠금 안에서 한 트랜잭션으로 한다(동시 요청이 하루 상한을 넘지 않게, 잠금은 커밋 뒤에 푼다).
+    // FP-299 N-28-1 보냈으면 잠금·트랜잭션이 끝난 뒤 INFO "인증코드 발송 (이메일·가입)"을 남긴다(이메일·코드는 넣지 않는다). 거절(400·409·429)은 남기지 않는다.
     public AuthResponses.EmailSent send(AuthRequests.EmailSend request) {
         EmailPurpose purpose = purposeOf(request.purpose());
         String email = AccountRules.normalizeEmail(request.email());
         boolean validFormat = purpose.usesNewEmailRule() ? AccountRules.isValidEmail(email) : AccountRules.isBasicEmail(email);
         if (!validFormat) throw invalidEmail();
         String target = hmac.email(email);
-        return sendGuard.run(CHANNEL_EMAIL, target, () -> {
+        AuthResponses.EmailSent sent = sendGuard.run(CHANNEL_EMAIL, target, () -> {
             if (purpose.blocksUsedEmail() && userMapper.countByEmailHmac(target) > 0) throw AuthErrors.duplicateEmail();
 
             LocalDateTime now = LocalDateTime.now(clock);
@@ -93,16 +97,35 @@ public class EmailVerificationService {
             sender.send(email, code, purpose.name());
             return new AuthResponses.EmailSent(CODE_TTL_SECONDS);
         });
+        authLog.record(SystemLogService.Type.INFO, AuthService.LOG_SOURCE, "인증코드 발송 (이메일·" + purposeLabel(purpose) + ")", null);
+        return sent;
+    }
+
+    // FP-299 로그에 쓰는 인증 목적 이름.
+    static String purposeLabel(EmailPurpose purpose) {
+        return switch (purpose) {
+            case SIGNUP -> "가입";
+            case FIND_ID -> "아이디 찾기";
+            case RESET_PASSWORD -> "비밀번호 찾기";
+            case CHANGE_EMAIL -> "이메일 변경";
+        };
     }
 
     // AUTH-08 인증코드 확인. 같은 목적·대상의 최근 코드만 본다. 틀리면 시도 횟수를 올리고 5회가 되면 그 코드는 쓸 수 없다.
     // 재설정 목적이면 코드가 맞은 뒤 아이디·이메일·이름(FP-258)이 같은 일반 회원이 있는지 보고, 없으면 404(프론트 mock과 같은 순서).
+    // FP-297 찾은 회원이 관리자가 잠근 계정이면 423 ACCOUNT_LOCKED_BY_ADMIN.
     // 아이디 찾기(FIND_ID) 목적은 계정을 보지 않는다 — 찾기 요청(AUTH-09)이 토큰을 쓸 때 이름과 함께 확인한다.
-    @Transactional(noRollbackFor = ApiException.class)
+    // FP-299 N-28-1 재설정 목적에서 코드를 맞힌 뒤 정보가 맞지 않으면 WARN "비밀번호 찾기 정보 불일치 (ab***)"(입력한 아이디를 가린 값),
+    //   관리자가 잠근 계정이면 WARN "비밀번호 찾기 거절 — 관리자 잠금 계정 (ab***)"를 트랜잭션이 끝난 뒤 남긴다.
+    //   ApiException이어도 커밋한다(틀린 코드의 시도 횟수를 저장, 예전 @Transactional(noRollbackFor = ApiException.class)과 같음).
     public AuthResponses.EmailVerified verify(AuthRequests.EmailVerify request) {
+        return authLog.runCommittingApiErrors(draft -> verifyInTransaction(request, draft));
+    }
+
+    private AuthResponses.EmailVerified verifyInTransaction(AuthRequests.EmailVerify request, AuthEventLog.Draft draft) {
         EmailPurpose purpose = purposeOf(request.purpose());
-        // FP-258 재설정 목적은 이름 형식을 코드보다 먼저 본다(틀리면 400 name 칸, 시도 횟수는 그대로).
-        if (purpose == EmailPurpose.RESET_PASSWORD) AuthErrors.requireValidName(request.name());
+        // FP-258 재설정 목적은 이름을 코드보다 먼저 본다(틀리면 400 name 칸, 시도 횟수는 그대로). FP-297 빈 값·최대 길이만 보고 가입 형식은 보지 않는다.
+        if (purpose == EmailPurpose.RESET_PASSWORD) AuthErrors.requireFindName(request.name());
         String email = AccountRules.normalizeEmail(request.email());
         String target = hmac.email(email);
         LocalDateTime now = LocalDateTime.now(clock);
@@ -119,7 +142,17 @@ public class EmailVerificationService {
         if (purpose == EmailPurpose.RESET_PASSWORD) {
             UserAccount account = request.loginId() == null ? null
                     : userMapper.selectUserByLoginIdAndEmailHmac(AccountRules.normalizeLoginId(request.loginId()), target);
-            if (account == null || !AccountRules.nameMatches(request.name(), crypto.decrypt(account.getNameEnc()))) throw AuthErrors.accountNotFound();
+            if (account == null || !AccountRules.nameMatches(request.name(), crypto.decrypt(account.getNameEnc()))) {
+                draft.set(SystemLogService.Type.WARN, AuthService.LOG_SOURCE,
+                        "비밀번호 찾기 정보 불일치 (" + SystemLogService.maskLoginId(AccountRules.normalizeLoginId(request.loginId())) + ")", null);
+                throw AuthErrors.accountNotFound();
+            }
+            // FP-297 관리자가 잠근 회원은 재설정으로 풀 수 없어 여기서 막는다(코드는 사용 처리하지 않는다).
+            if (account.isLockedByAdmin()) {
+                draft.set(SystemLogService.Type.WARN, AuthService.LOG_SOURCE,
+                        "비밀번호 찾기 거절 — 관리자 잠금 계정 (" + SystemLogService.maskLoginId(account.getLoginId()) + ")", account.getUserId());
+                throw AuthErrors.accountLockedByAdmin();
+            }
             userId = account.getUserId();
         }
         codeMapper.markVerified(row.getVerificationId(), userId, now, now.plus(VerificationTokenService.LIFETIME));

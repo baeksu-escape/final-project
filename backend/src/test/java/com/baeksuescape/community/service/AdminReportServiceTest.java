@@ -13,17 +13,20 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -35,6 +38,7 @@ import org.mockito.quality.Strictness;
 
 import com.baeksuescape.admin.service.AppSettingService;
 import com.baeksuescape.community.dto.CommentRow;
+import com.baeksuescape.community.dto.PendingReport;
 import com.baeksuescape.community.dto.ReportDtos;
 import com.baeksuescape.community.dto.ReportRow;
 import com.baeksuescape.community.mapper.BoardMapper;
@@ -62,10 +66,20 @@ class AdminReportServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new AdminReportService(reportMapper, new ContentStatusService(boardMapper), settings, CLOCK, notificationService);
+        service = new AdminReportService(reportMapper, new ContentStatusService(boardMapper, event -> { }), settings, CLOCK, notificationService);
         given(settings.intValue("REPORT_AUTO_HIDE_COUNT", 5)).willReturn(5);
         given(reportMapper.countOpenByTarget(anyString(), anyLong())).willReturn(1);
-        given(reportMapper.closeOpenReports(anyString(), anyLong(), anyString(), anyString(), anyLong(), any(), eq(NOW))).willReturn(1);
+        given(reportMapper.selectPendingReports(anyString(), anyLong())).willReturn(pendingOf((Long) null));
+        given(reportMapper.closeOpenReport(anyLong(), anyString(), anyString(), anyLong(), any(), eq(NOW))).willReturn(1);
+    }
+
+    // 미처리 신고 묶음을 만든다. 신고 번호는 1부터 붙이고, null이면 신고자 번호가 없는 행이다.
+    private static List<PendingReport> pendingOf(Long... reporterUserIds) {
+        List<PendingReport> rows = new ArrayList<>();
+        for (int i = 0; i < reporterUserIds.length; i++) {
+            rows.add(new PendingReport(i + 1L, reporterUserIds[i]));
+        }
+        return rows;
     }
 
     private static ReportRow report(long reportId, String type, long targetId, String reason, String status, String targetStatus,
@@ -145,16 +159,15 @@ class AdminReportServiceTest {
     @Test
     void 반려하면_숨김을_풀고_미처리_신고를_모두_반려로_닫는다() {
         given(reportMapper.selectReport(12L)).willReturn(report(12, "POST", 1, "SPAM", "RECEIVED", "HIDDEN_BY_REPORT", NOW));
-        given(reportMapper.selectOpenReporterUserIds("POST", 1L)).willReturn(List.of(9L, 10L));
+        given(reportMapper.selectPendingReports("POST", 1L)).willReturn(pendingOf(9L, 10L));
         given(boardMapper.selectPost(1L)).willReturn(post(1, OTHER, "HIDDEN_BY_REPORT"));
         given(boardMapper.updatePostStatus(1L, "HIDDEN_BY_REPORT", "VISIBLE", NOW)).willReturn(1);
-        given(reportMapper.closeOpenReports("POST", 1L, "REJECTED", "REJECT", ADMIN, "문제없음", NOW)).willReturn(2);
 
         ReportDtos.ReportProcessed result = service.process(ADMIN, 12L, new ReportDtos.ReportProcess("REJECT", " 문제없음 "));
 
         assertThat(result.targetStatus()).isEqualTo("VISIBLE");
         assertThat(result.handledCount()).isEqualTo(2);
-        verify(reportMapper).closeOpenReports("POST", 1L, "REJECTED", "REJECT", ADMIN, "문제없음", NOW);
+        verify(reportMapper, times(2)).closeOpenReport(anyLong(), eq("REJECTED"), eq("REJECT"), eq(ADMIN), eq("문제없음"), eq(NOW));
         verify(boardMapper).insertPostLog(1L, "RESTORE", "ADMIN", ADMIN, "HIDDEN_BY_REPORT", "VISIBLE", 12L, NOW);
         verify(notificationService).notifyQuietly(9L, "REPORT_RESULT", "신고 처리 결과가 있어요",
                 "신고하신 글은 운영 정책 위반이 아니라고 판단했어요.", "/lounge?post=1");
@@ -167,7 +180,7 @@ class AdminReportServiceTest {
     @Test
     void 반려할_때_작성자가_신고자이면_신고자_결과_알림만_받는다() {
         given(reportMapper.selectReport(12L)).willReturn(report(12, "POST", 1, "SPAM", "RECEIVED", "HIDDEN_BY_REPORT", NOW));
-        given(reportMapper.selectOpenReporterUserIds("POST", 1L)).willReturn(List.of(OTHER));
+        given(reportMapper.selectPendingReports("POST", 1L)).willReturn(pendingOf(OTHER));
         given(boardMapper.selectPost(1L)).willReturn(post(1, OTHER, "HIDDEN_BY_REPORT"));
         given(boardMapper.updatePostStatus(1L, "HIDDEN_BY_REPORT", "VISIBLE", NOW)).willReturn(1);
 
@@ -183,9 +196,8 @@ class AdminReportServiceTest {
     void 삭제하면_글을_지우고_처리_완료로_닫는다() {
         given(reportMapper.selectReport(12L)).willReturn(report(12, "POST", 1, "SPAM", "RECEIVED", "HIDDEN_BY_REPORT", NOW));
         given(boardMapper.selectPost(1L)).willReturn(post(1, OTHER, "HIDDEN_BY_REPORT"));
-        given(reportMapper.selectOpenReporterUserIds("POST", 1L)).willReturn(List.of(9L, OTHER));
+        given(reportMapper.selectPendingReports("POST", 1L)).willReturn(pendingOf(9L, OTHER));
         given(boardMapper.updatePostStatus(1L, "HIDDEN_BY_REPORT", "DELETED", NOW)).willReturn(1);
-        given(reportMapper.closeOpenReports("POST", 1L, "DONE", "DELETE", ADMIN, null, NOW)).willReturn(2);
 
         ReportDtos.ReportProcessed result = service.process(ADMIN, 12L, new ReportDtos.ReportProcess("DELETE", null));
 
@@ -198,7 +210,7 @@ class AdminReportServiceTest {
                 "운영 정책에 따라 글이 삭제 처리됐어요.", "/lounge");
         verify(notificationService, never()).notifyQuietly(eq(OTHER), eq("REPORT_RESULT"), eq("신고 처리 결과가 있어요"),
                 anyString(), anyString());
-        verify(reportMapper).closeOpenReports("POST", 1L, "DONE", "DELETE", ADMIN, null, NOW);
+        verify(reportMapper, times(2)).closeOpenReport(anyLong(), eq("DONE"), eq("DELETE"), eq(ADMIN), eq(null), eq(NOW));
     }
 
     // FP-224: 숨김 유지가 빠져서, 아직 보이는 댓글을 관리자가 내리려면 삭제한다. 댓글은 기록 표가 없어 상태만 바뀐다.
@@ -206,13 +218,13 @@ class AdminReportServiceTest {
     void 아직_보이는_댓글도_삭제하면_지우고_처리_완료로_닫는다() {
         given(reportMapper.selectReport(5L)).willReturn(report(5, "COMMENT", 9, "ABUSE", "RECEIVED", "VISIBLE", NOW));
         given(boardMapper.selectComment(9L)).willReturn(comment(9L, 1L, OTHER, "VISIBLE"));
-        given(reportMapper.selectOpenReporterUserIds("COMMENT", 9L)).willReturn(List.of(9L));
+        given(reportMapper.selectPendingReports("COMMENT", 9L)).willReturn(pendingOf(9L));
         given(boardMapper.updateCommentStatus(9L, "VISIBLE", "DELETED", NOW)).willReturn(1);
 
         ReportDtos.ReportProcessed result = service.process(ADMIN, 5L, new ReportDtos.ReportProcess("DELETE", null));
 
         assertThat(result.targetStatus()).isEqualTo("DELETED");
-        verify(reportMapper).closeOpenReports("COMMENT", 9L, "DONE", "DELETE", ADMIN, null, NOW);
+        verify(reportMapper).closeOpenReport(anyLong(), eq("DONE"), eq("DELETE"), eq(ADMIN), eq(null), eq(NOW));
     }
 
     @Test
@@ -223,7 +235,7 @@ class AdminReportServiceTest {
 
         assertError(() -> service.process(ADMIN, 12L, new ReportDtos.ReportProcess("REJECT", null)), 409, "ALREADY_HANDLED");
         verify(boardMapper, never()).updatePostStatus(anyLong(), anyString(), anyString(), any());
-        verify(reportMapper, never()).closeOpenReports(anyString(), anyLong(), anyString(), anyString(), anyLong(), any(), any());
+        verify(reportMapper, never()).closeOpenReport(anyLong(), anyString(), anyString(), anyLong(), any(), any());
     }
 
     // N-34-3 두 관리자가 같은 대상을 동시에 반려해도 일괄 닫기는 한 요청에서만 건수를 세고, 결과 알림은 그 요청만 보낸다.
@@ -233,20 +245,24 @@ class AdminReportServiceTest {
         given(reportMapper.selectReport(13L)).willReturn(report(13, "POST", 1, "ABUSE", "RECEIVED", "VISIBLE", NOW));
         given(boardMapper.selectPost(1L)).willReturn(post(1, OTHER, "VISIBLE"));
         CyclicBarrier bothRead = new CyclicBarrier(2);
-        given(reportMapper.selectOpenReporterUserIds("POST", 1L)).willAnswer(invocation -> {
+        given(reportMapper.selectPendingReports("POST", 1L)).willAnswer(invocation -> {
             bothRead.await(5, TimeUnit.SECONDS);
-            return List.of(9L, 10L);
+            return pendingOf(9L, 10L);
         });
-        AtomicBoolean closed = new AtomicBoolean();
-        given(reportMapper.closeOpenReports(eq("POST"), eq(1L), eq("REJECTED"), eq("REJECT"), anyLong(), eq(null), eq(NOW)))
-                .willAnswer(invocation -> closed.compareAndSet(false, true) ? 2 : 0);
+        // 신고 한 건은 먼저 닫은 요청만 닫을 수 있다(DB의 미처리 조건과 같은 효과).
+        Set<Long> closedIds = ConcurrentHashMap.newKeySet();
+        given(reportMapper.closeOpenReport(anyLong(), anyString(), anyString(), anyLong(), any(), eq(NOW)))
+                .willAnswer(invocation -> {
+                    Long reportId = invocation.getArgument(0);
+                    return closedIds.add(reportId) ? 1 : 0;
+                });
 
         ExecutorService admins = Executors.newFixedThreadPool(2);
         try {
             var first = admins.submit(() -> rejectReport(ADMIN, 12L));
             var second = admins.submit(() -> rejectReport(ADMIN + 1, 13L));
             assertThat(List.of(first.get(10, TimeUnit.SECONDS), second.get(10, TimeUnit.SECONDS)))
-                    .containsExactlyInAnyOrder("2", "0");
+                    .containsExactlyInAnyOrder("2", "ALREADY_HANDLED");
         } finally {
             admins.shutdownNow();
         }
@@ -254,17 +270,15 @@ class AdminReportServiceTest {
         verify(notificationService).notifyQuietly(eq(10L), eq("REPORT_RESULT"), anyString(), anyString(), anyString());
     }
 
-    // N-34-3 닫은 건수가 0이면(경합에서 진 요청) 결과 알림을 보내지 않는다.
+    // N-34-3 조회 뒤 다른 요청이 먼저 닫아 한 건이라도 0이면 처리 전체가 실패하고, 상태 변경과 결과 알림이 남지 않는다.
     @Test
-    void 닫은_건수가_0이면_결과_알림을_보내지_않는다() {
+    void 경합에서_진_요청은_409로_실패하고_알림을_보내지_않는다() {
         given(reportMapper.selectReport(12L)).willReturn(report(12, "POST", 1, "SPAM", "RECEIVED", "VISIBLE", NOW));
         given(boardMapper.selectPost(1L)).willReturn(post(1, OTHER, "VISIBLE"));
-        given(reportMapper.selectOpenReporterUserIds("POST", 1L)).willReturn(List.of(9L));
-        given(reportMapper.closeOpenReports(anyString(), anyLong(), anyString(), anyString(), anyLong(), any(), eq(NOW))).willReturn(0);
+        given(reportMapper.selectPendingReports("POST", 1L)).willReturn(pendingOf(9L));
+        given(reportMapper.closeOpenReport(anyLong(), anyString(), anyString(), anyLong(), any(), eq(NOW))).willReturn(0);
 
-        ReportDtos.ReportProcessed result = service.process(ADMIN, 12L, new ReportDtos.ReportProcess("REJECT", null));
-
-        assertThat(result.handledCount()).isZero();
+        assertError(() -> service.process(ADMIN, 12L, new ReportDtos.ReportProcess("REJECT", null)), 409, "ALREADY_HANDLED");
         verify(notificationService, never()).notifyQuietly(anyLong(), anyString(), anyString(), anyString(), anyString());
     }
 
@@ -273,13 +287,12 @@ class AdminReportServiceTest {
     void 신고자가_없는_신고도_닫고_수신자에서만_제외한다() {
         given(reportMapper.selectReport(12L)).willReturn(report(12, "POST", 1, "SPAM", "RECEIVED", "VISIBLE", NOW));
         given(boardMapper.selectPost(1L)).willReturn(post(1, OTHER, "VISIBLE"));
-        given(reportMapper.selectOpenReporterUserIds("POST", 1L)).willReturn(List.of(9L));
-        given(reportMapper.closeOpenReports("POST", 1L, "REJECTED", "REJECT", ADMIN, null, NOW)).willReturn(2);
+        given(reportMapper.selectPendingReports("POST", 1L)).willReturn(pendingOf(9L, null));
 
         ReportDtos.ReportProcessed result = service.process(ADMIN, 12L, new ReportDtos.ReportProcess("REJECT", null));
 
         assertThat(result.handledCount()).isEqualTo(2);
-        verify(reportMapper).closeOpenReports("POST", 1L, "REJECTED", "REJECT", ADMIN, null, NOW);
+        verify(reportMapper, times(2)).closeOpenReport(anyLong(), eq("REJECTED"), eq("REJECT"), eq(ADMIN), eq(null), eq(NOW));
         verify(notificationService).notifyQuietly(eq(9L), eq("REPORT_RESULT"), anyString(), anyString(), anyString());
         verifyNoMoreInteractions(notificationService);
     }
@@ -289,7 +302,7 @@ class AdminReportServiceTest {
     void 부모_글이_숨겨졌거나_삭제된_댓글_신고_처리_결과_링크는_목록이다() {
         given(reportMapper.selectReport(5L)).willReturn(report(5, "COMMENT", 9, "ABUSE", "RECEIVED", "VISIBLE", NOW));
         given(boardMapper.selectComment(9L)).willReturn(comment(9L, 1L, OTHER, "VISIBLE"));
-        given(reportMapper.selectOpenReporterUserIds("COMMENT", 9L)).willReturn(List.of(9L));
+        given(reportMapper.selectPendingReports("COMMENT", 9L)).willReturn(pendingOf(9L));
         given(boardMapper.selectPost(1L)).willReturn(post(1, OTHER, "HIDDEN_BY_REPORT"));
 
         service.process(ADMIN, 5L, new ReportDtos.ReportProcess("REJECT", null));
@@ -303,7 +316,7 @@ class AdminReportServiceTest {
     void 부모_글이_삭제된_댓글_신고_처리_결과_링크는_목록이다() {
         given(reportMapper.selectReport(5L)).willReturn(report(5, "COMMENT", 9, "ABUSE", "RECEIVED", "VISIBLE", NOW));
         given(boardMapper.selectComment(9L)).willReturn(comment(9L, 1L, OTHER, "VISIBLE"));
-        given(reportMapper.selectOpenReporterUserIds("COMMENT", 9L)).willReturn(List.of(9L));
+        given(reportMapper.selectPendingReports("COMMENT", 9L)).willReturn(pendingOf(9L));
         given(boardMapper.selectPost(1L)).willReturn(post(1, OTHER, "DELETED"));
 
         service.process(ADMIN, 5L, new ReportDtos.ReportProcess("REJECT", null));
@@ -317,7 +330,7 @@ class AdminReportServiceTest {
     void 부모_글이_보이면_댓글_신고_처리_결과_링크는_글이다() {
         given(reportMapper.selectReport(5L)).willReturn(report(5, "COMMENT", 9, "ABUSE", "RECEIVED", "HIDDEN_BY_REPORT", NOW));
         given(boardMapper.selectComment(9L)).willReturn(comment(9L, 1L, OTHER, "HIDDEN_BY_REPORT"));
-        given(reportMapper.selectOpenReporterUserIds("COMMENT", 9L)).willReturn(List.of(9L));
+        given(reportMapper.selectPendingReports("COMMENT", 9L)).willReturn(pendingOf(9L));
         given(boardMapper.selectPost(1L)).willReturn(post(1, OTHER, "VISIBLE"));
         given(boardMapper.updateCommentStatus(9L, "HIDDEN_BY_REPORT", "VISIBLE", NOW)).willReturn(1);
 
@@ -332,7 +345,7 @@ class AdminReportServiceTest {
     void 댓글이_삭제돼도_부모_글이_보이면_링크는_부모_글이다() {
         given(reportMapper.selectReport(5L)).willReturn(report(5, "COMMENT", 9, "ABUSE", "RECEIVED", "VISIBLE", NOW));
         given(boardMapper.selectComment(9L)).willReturn(comment(9L, 1L, OTHER, "VISIBLE"));
-        given(reportMapper.selectOpenReporterUserIds("COMMENT", 9L)).willReturn(List.of(9L));
+        given(reportMapper.selectPendingReports("COMMENT", 9L)).willReturn(pendingOf(9L));
         given(boardMapper.selectPost(1L)).willReturn(post(1, OTHER, "VISIBLE"));
         given(boardMapper.updateCommentStatus(9L, "VISIBLE", "DELETED", NOW)).willReturn(1);
 
@@ -346,7 +359,7 @@ class AdminReportServiceTest {
     void 부모_글이_없으면_댓글_삭제_결과_링크는_목록이다() {
         given(reportMapper.selectReport(5L)).willReturn(report(5, "COMMENT", 9, "ABUSE", "RECEIVED", "VISIBLE", NOW));
         given(boardMapper.selectComment(9L)).willReturn(comment(9L, 1L, OTHER, "VISIBLE"));
-        given(reportMapper.selectOpenReporterUserIds("COMMENT", 9L)).willReturn(List.of(9L));
+        given(reportMapper.selectPendingReports("COMMENT", 9L)).willReturn(pendingOf(9L));
         given(boardMapper.selectPost(1L)).willReturn(null);
         given(boardMapper.updateCommentStatus(9L, "VISIBLE", "DELETED", NOW)).willReturn(1);
 
@@ -360,7 +373,7 @@ class AdminReportServiceTest {
     void 댓글_삭제_부모_글_숨김이면_링크는_목록이다() {
         given(reportMapper.selectReport(5L)).willReturn(report(5, "COMMENT", 9, "ABUSE", "RECEIVED", "VISIBLE", NOW));
         given(boardMapper.selectComment(9L)).willReturn(comment(9L, 1L, OTHER, "VISIBLE"));
-        given(reportMapper.selectOpenReporterUserIds("COMMENT", 9L)).willReturn(List.of(9L));
+        given(reportMapper.selectPendingReports("COMMENT", 9L)).willReturn(pendingOf(9L));
         given(boardMapper.selectPost(1L)).willReturn(post(1, OTHER, "HIDDEN_BY_REPORT"));
         given(boardMapper.updateCommentStatus(9L, "VISIBLE", "DELETED", NOW)).willReturn(1);
 

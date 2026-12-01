@@ -25,6 +25,7 @@
 서버별 실행·테스트 방법은 각 README([backend](backend/README.md) · [fastapi_server](fastapi_server/README.md) · [frontend](frontend/README.md))를 본다. 여기에는 여러 서버나 팀 전체가 같이 알아야 하는 것만 적는다.
 
 **실행 순서:** DB 준비([docs/spec/sql/README.md](docs/spec/sql/README.md), 개인 개발은 로컬 DB·통합 테스트 때만 공용 DB) → backend(8080) → fastapi_server(8000, 가상환경) → frontend(5173). 세 서버를 한 번에 켜려면 아래 「Docker로 켜기」 🆕 11/30
+- 선택: 라운지 검색을 Elasticsearch로 볼 때만 backend보다 먼저 [elasticsearch](elasticsearch/README.md)(9200)를 띄운다(2차 FP-304). 띄우지 않으면 기존 검색 그대로다.
 
 | 설정 | 쓰는 곳 | 값 | 공유 |
 |---|---|---|---|
@@ -33,6 +34,7 @@
 | `AVENUE_DEV_AES_KEY`, `AVENUE_DEV_HMAC_KEY` | backend, 시드 생성기 | 개인정보 암호화 키. 설명은 [backend/README.md](backend/README.md), [dummy_db/README.md](docs/spec/sql/dummy_db/README.md) | **팀 공통** (env 파일로 별도 전달, 새로 만들지 않는다) |
 | `AVENUE_JWT_SECRET` | backend | Base64, 32바이트 이상 — 아래 명령으로 만든다 | 각자 생성 |
 | FastAPI 주소 `avenue.prediction.base-url` | backend → fastapi_server | 비우면 `http://localhost:8000`. 실행은 [fastapi_server/README.md](fastapi_server/README.md) | — |
+| `avenue.search.enabled`, `avenue.search.url` | backend → elasticsearch | 기본 `false`(라운지 검색은 Oracle). `true`로 바꾸면 Elasticsearch(기본 `http://localhost:9200`)로 검색한다. 띄우는 법은 [elasticsearch/README.md](elasticsearch/README.md) | 각자 (검색 담당·시연 PC만 켬) |
 | `VITE_USE_MOCK`, `VITE_API_BASE_URL` | frontend | [frontend/README.md](frontend/README.md) | 각자 |
 
 **JWT 키 만들기** (PowerShell, 폴더 상관없음) — 나온 문자열을 STS 실행 설정 Environment 탭에 `AVENUE_JWT_SECRET`으로 넣는다(Common 탭은 Local file 유지). 한 번 만든 값을 계속 쓴다.
@@ -55,12 +57,13 @@ $b = New-Object byte[] 48; [Security.Cryptography.RandomNumberGenerator]::Create
 
 **켜기·끄기** (저장소 맨 위에서)
 ```
-docker compose up -d --build     # 처음, 또는 코드를 받은 뒤(처음은 라이브러리를 받느라 10분 이상)
+docker compose up -d --build     # 처음, 또는 코드를 받은 뒤(처음은 라이브러리를 받느라 10분 이상. 검색 서버까지 켜면 Elastic 이미지 약 700MB·nori를 받아 더 걸린다)
 docker compose up -d             # 코드가 그대로일 때
 docker compose ps                # 상태 — fastapi가 healthy가 된 뒤 backend가 켜진다
 docker compose logs -f backend   # 로그 보기(Ctrl + C로 나옴)
 docker compose restart fastapi   # 모델 파일을 바꾼 뒤
 docker compose down              # 끄기(다음에 PC를 켜도 다시 켜지지 않는다)
+docker compose --profile search down   # 검색 서버(FP-305)까지 켰다면 이걸로 끈다(그냥 down이면 검색 서버가 남을 수 있다)
 ```
 
 - `docker compose ps`의 healthy는 FastAPI가 켜졌다는 뜻일 뿐, 모델 파일이 없어도 healthy다. 점수를 내려면 http://localhost:18000/v1/health 에서 **`"modelLoaded": true`** 를 확인한다(false면 처음 한 번 5번).
@@ -71,12 +74,14 @@ docker compose down              # 끄기(다음에 PC를 켜도 다시 켜지�
 | http://localhost:18888 | 화면(nginx). `/api`, 간편 로그인 시작 주소(`/oauth2/`), 1:1 채팅 웹소켓(`/ws/`)은 backend로 넘긴다 |
 | http://localhost:18080 | backend |
 | http://localhost:18000/docs | FastAPI |
+| http://localhost:19200 | 검색 서버(Elasticsearch, FP-305). 켰을 때만(아래). 직접 열 일은 거의 없다 |
 
 - 포트는 이 PC에서만 열리고, STS·가상환경·Vite(8080·8000·5173)와 번호가 달라 같이 켜 둬도 된다.
 - 컨테이너도 `application.properties`가 가리키는 DB에 기록한다. **공용 DB를 가리키면 로그인·점수 산출이 공용 DB에 남으니** 개인 시험은 로컬 DB로 한다.
 - OpenAI 키는 Windows 환경 변수 `OPENAI_API_KEY`를 넘긴다(없을 때만 `.env` 값). 둘 다 없으면 AI 기능만 꺼진다.
 - 간편 로그인은 개발용 모드(실제 카카오·네이버 연동 없이 일회용 코드)라 Docker에서도 따로 등록할 것이 없다. 끝나면 `http://localhost:18888/oauth/callback`으로 돌아온다.
 - 모든 접속이 한 주소로 보여서 로그인 반복 시도 제한(FP-258)을 모든 사용자가 함께 쓴다(`frontend/nginx.conf` 주석).
+- 🆕 11/30 FP-305 검색 서버(Elasticsearch)는 **기본으로 켜지지 않는다**(메모리 약 1.1GB). 라운지 검색을 Elasticsearch로 하려면 `docker compose --profile search up -d --build`, 늘 켜려면 맨 위 `.env`에 `COMPOSE_PROFILES=search`(배포·시연 PC). 켰으면 backend는 검색 서버가 준비된 뒤 켜지고, 안 켰거나 검색 서버가 실패해도 backend는 켜지고 검색은 기존 방식이다(이때 시작 로그의 "Elasticsearch를 준비하지 못했습니다" 경고는 정상). 자세한 것은 [elasticsearch/README.md](elasticsearch/README.md), 시연 전에는 그 문서 「6. 시연할 때」를 확인한다
 
 처음이라면 `docs/guide/`의 가이드 PDF 앞쪽 **한 장 요약**부터 읽어 주세요.
 

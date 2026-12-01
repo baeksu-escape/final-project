@@ -112,27 +112,6 @@ export function adaptCashFlowForecast(raw, baseline) {
     expenseBaseline: adaptCashFlowSummary(raw, baseline) }
 }
 
-// 11/25 팀 결정으로 화면 미사용(함수는 남겨 둠). N-21-8 DIAG-09 응답을 화면 값으로 바꾼다. scorePath는 서버가 준 예상 점수 1개만 담으며, 차트가 예측 기간 마지막 달에 현재 점수(마지막 실적 달)와 직선으로 잇는다. 달마다 점수를 만들지 않는다.
-// 납부 밀림 가정과 모델 변경을 안내한다. 점수 차이를 원인처럼 쓰지 않는다.
-export function adaptExpectedScore(raw) {
-  const isScore = (value) => Number.isInteger(value) && value >= 0 && value <= 1000
-  if (!raw || !isScore(raw.currentScore) || raw.expectedScore != null && !isScore(raw.expectedScore) || typeof raw.paymentStatusApplied !== 'boolean') throw new Error('예상 점수 응답 형식이 올바르지 않습니다.')
-  const notices = []
-  if (raw.paymentStatusApplied) notices.push('최근 1년 30일 이상 연체 1회 추가로 가정')
-  if (raw.modelVersion !== raw.baseModelVersion) notices.push('모델이 바뀌어 점수 차이가 클 수 있습니다.')
-  if (raw.expectedScore == null) return { currentScore: raw.currentScore, endScore: null, paymentStatusApplied: raw.paymentStatusApplied, assumedDelinquencyCount: raw.assumedDelinquencyCount ?? null, scorePath: [], scoreNotices: notices, scoreError: '예상 점수를 계산할 수 없습니다(대안 결과 없음).' }
-  return { currentScore: raw.currentScore, endScore: raw.expectedScore, paymentStatusApplied: raw.paymentStatusApplied, assumedDelinquencyCount: raw.assumedDelinquencyCount ?? null, scorePath: [{ score: raw.expectedScore }], scoreNotices: notices, scoreError: '' }
-}
-
-// 11/25 팀 결정으로 화면 미사용(함수는 남겨 둠). N-21-8 DIAG-09 실패 코드를 점수 영역에만 보여 줄 안내 문구로 바꾼다(전망 결과는 그대로 둔다).
-export function describeExpectedScoreError(error) {
-  const code = error?.data?.code
-  if (error?.status === 404 && code === 'ASSESSMENT_NOT_FOUND') return '저장된 대안 점수가 없어 예상 점수를 계산할 수 없습니다.'
-  if (error?.status === 409 && code === 'INPUT_INCOMPLETE') return error.data?.message ?? '저장된 입력이 부족해 예상 점수를 계산할 수 없습니다.'
-  if (error?.status === 503) return '점수 계산 서버가 준비 중입니다. 잠시 후 다시 시도해 주세요.'
-  return error?.message ?? '예상 점수를 계산하지 못했습니다.'
-}
-
 export function validateForecastConditions(conditions) {
   if (![3,6,12].includes(conditions?.months)) return '예측 기간은 3·6·12개월 중에서 선택해 주세요.'
   if (!Number.isSafeInteger(conditions?.incomeVariationPct) || conditions.incomeVariationPct < 0 || conditions.incomeVariationPct > 200) return '소득 변동 폭은 0~200% 정수여야 합니다.'

@@ -163,7 +163,6 @@ export function validateBirthYear(value) {
 // N-02-1 가입 닉네임 검사 규칙 — 한글(완성형)·영문·숫자 2~7자(11/18 화면 확인 후속, 서버 AccountRules와 같은 규칙·문구).
 // DDL v0.3.2 APP_USER.NICKNAME(CK_APU_NICKNAME_LEN 2~12자)보다 좁게 막는 것이라 DDL은 그대로이고, 새로 가입할 때만 적용한다(기존 회원·관리자 자동 닉네임은 그대로).
 // '탈퇴'로 시작하는 닉네임은 탈퇴 회원 표시값으로 예약돼 일반 회원이 쓸 수 없다(CK_APU_PII_BY_STATUS). 중복 여부(UK_APU_NICKNAME)는 서버(mock)가 본다.
-export const NICKNAME_MIN = 2
 export const NICKNAME_MAX = 7
 export const NICKNAME_PATTERN = /^[A-Za-z0-9가-힣]{2,7}$/
 export const NICKNAME_RULE_MESSAGE = '닉네임은 한글·영문·숫자 2~7자로 입력해 주세요.'
@@ -203,6 +202,17 @@ export function validateName(value) {
   if (!text.trim()) return '이름을 입력해 주세요.'
   if (/[ㄱ-ㅎㅏ-ㅣ]/.test(text)) return NAME_INCOMPLETE_MESSAGE
   if (!NAME_PATTERN.test(text)) return NAME_RULE_MESSAGE
+  return ''
+}
+
+// FP-297 N-03-1·N-03-2 찾기 화면 이름 — 가입 형식을 보지 않고 저장된 이름과 같은지만 서버가 비교한다(시연 회원 "합성회원000001"처럼 숫자가 든 이름도 찾게).
+// 칸은 글자를 지우지 않고 최대 길이만 자르며, 빈 칸만 알린다. 최대 길이는 서버 AccountRules.NAME_MAX와 같다.
+export const FIND_NAME_MAX = 50
+export const filterFindName = (value) => String(value ?? '').slice(0, FIND_NAME_MAX)
+export function validateFindName(value) {
+  const text = String(value ?? '').trim()
+  if (!text) return '이름을 입력해 주세요.'
+  if (text.length > FIND_NAME_MAX) return `이름은 ${FIND_NAME_MAX}자 이하로 입력해 주세요.`
   return ''
 }
 

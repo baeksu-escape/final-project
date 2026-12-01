@@ -14,6 +14,7 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 import java.util.List;
@@ -74,13 +75,15 @@ class SocialAndMyPageServiceTest {
     void setUp() {
         UserViewFactory views = new UserViewFactory(userMapper, CRYPTO);
         // 휴대폰 인증(PhoneVerificationService)은 가입에서만 쓰므로 간편 로그인·마이 페이지 시험에서는 비워 둔다.
+        // FP-299 찾기·연결·변경 로그는 systemLogMapper로 확인한다.
+        AuthEventLog authLog = new AuthEventLog(new SystemLogService(systemLogMapper, TransactionOperations.withoutTransaction(), CLOCK), TransactionOperations.withoutTransaction());
         AuthService auth = new AuthService(userMapper, consentMapper, socialMapper, emailVerification, null, store, views, tokenProvider,
                 ENCODER, CRYPTO, HMAC, CLOCK, null,
                 new SystemLogService(mock(SystemLogMapper.class), TransactionOperations.withoutTransaction(), CLOCK),
-                new LoginAttemptService(userMapper, ENCODER, CLOCK), mock(NotificationService.class));
-        social = new SocialLoginService(properties, store, socialMapper, userMapper, auth);
+                new LoginAttemptService(userMapper, ENCODER, CLOCK), mock(NotificationService.class), authLog);
+        social = new SocialLoginService(properties, store, socialMapper, userMapper, auth, authLog);
         myPage = new MyPageService(userMapper, new SystemLogService(systemLogMapper, TransactionOperations.withoutTransaction(), CLOCK),
-                emailVerification, views, ENCODER, CRYPTO, HMAC, CLOCK);
+                emailVerification, views, ENCODER, CRYPTO, HMAC, CLOCK, authLog);
     }
 
     private static String codeOf(Runnable action) {
@@ -125,6 +128,12 @@ class SocialAndMyPageServiceTest {
 
         given(userMapper.selectById(7L)).willReturn(UserFixtures.account(7L, "locked", UserAccount.ROLE_USER, UserAccount.LOCKED));
         assertThat(codeOf(() -> social.exchange(new AuthRequests.SocialExchange(codeFromRedirect("kakao"))))).isEqualTo("423 ACCOUNT_LOCKED");
+
+        // FP-297 관리자가 잠근 회원은 간편 로그인도 관리자 문의 안내(423 ACCOUNT_LOCKED_BY_ADMIN)
+        UserAccount lockedByAdmin = UserFixtures.account(7L, "locked", UserAccount.ROLE_USER, UserAccount.LOCKED);
+        lockedByAdmin.setLockTypeCode(UserAccount.LOCK_ADMIN);
+        given(userMapper.selectById(7L)).willReturn(lockedByAdmin);
+        assertThat(codeOf(() -> social.exchange(new AuthRequests.SocialExchange(codeFromRedirect("kakao"))))).isEqualTo("423 ACCOUNT_LOCKED_BY_ADMIN");
     }
 
     @Test
@@ -204,6 +213,44 @@ class SocialAndMyPageServiceTest {
         ArgumentCaptor<String> emailEnc = ArgumentCaptor.forClass(String.class);
         verify(userMapper).updateEmail(eq(7L), emailEnc.capture(), eq(HMAC.email("new.mail@example.com")), any());
         assertThat(CRYPTO.decrypt(emailEnc.getValue())).isEqualTo("new.mail@example.com");
+    }
+
+    // FP-299 N-28-1 간편 로그인 연결(AUTH)·비밀번호 변경(AUTH)·이메일 변경(INFO)을 가린 아이디로 남긴다. 거절된 요청은 남기지 않는다.
+    @Test
+    void 간편_로그인_연결과_비밀번호_이메일_변경을_가린_아이디로_남긴다() {
+        String key = store.issueLinkKey(new DevSocialStore.PendingLink("NAVER", "dev-naver-user"));
+        given(userMapper.selectByLoginId("employee")).willReturn(UserFixtures.user(7L, "employee"));
+        given(userMapper.selectById(7L)).willReturn(UserFixtures.user(7L, "employee"));
+        assertThat(codeOf(() -> social.link(new AuthRequests.SocialLink(key, "employee", "wrong1234")))).isEqualTo("401 LOGIN_FAILED");
+        social.link(new AuthRequests.SocialLink(key, "employee", PASSWORD));
+
+        assertThat(codeOf(() -> myPage.changePassword(7L, new MyPageDtos.PasswordChange("wrong1234", "newpass99")))).isEqualTo("400 INVALID_PASSWORD");
+        myPage.changePassword(7L, new MyPageDtos.PasswordChange(PASSWORD, "newpass99"));
+        assertThat(codeOf(() -> myPage.changeEmail(7L, new MyPageDtos.EmailChange("Employee@example.com", "token")))).isEqualTo("400 SAME_EMAIL");
+        myPage.changeEmail(7L, new MyPageDtos.EmailChange("new@example.com", "token"));
+
+        assertThat(SystemLogAssertions.lines(systemLogMapper)).containsExactly(
+                "AUTH|간편 로그인 연결 (NAVER, em***)|7",
+                "AUTH|비밀번호 변경 (em***)|7",
+                "INFO|이메일 변경 (em***)|7");
+        SystemLogAssertions.assertNoPersonalData(systemLogMapper, "employee", "dev-naver-user", "newpass99", PASSWORD, "@", "token");
+        ArgumentCaptor<String> source = ArgumentCaptor.forClass(String.class);
+        verify(systemLogMapper, times(3)).insertLog(anyString(), source.capture(), anyString(), eq(7L), any());
+        assertThat(source.getAllValues()).containsExactly("auth-service", "member-service", "member-service");
+    }
+
+    // FP-299 로그 저장이 실패해도 연결·변경은 그대로 끝난다.
+    @Test
+    void 로그_저장이_실패해도_연결과_변경은_그대로_된다() {
+        given(systemLogMapper.insertLog(anyString(), anyString(), anyString(), any(), any())).willThrow(new IllegalStateException("db down"));
+        String key = store.issueLinkKey(new DevSocialStore.PendingLink("NAVER", "dev-naver-user"));
+        given(userMapper.selectByLoginId("employee")).willReturn(UserFixtures.user(7L, "employee"));
+        given(userMapper.selectById(7L)).willReturn(UserFixtures.user(7L, "employee"));
+        assertThat(social.link(new AuthRequests.SocialLink(key, "employee", PASSWORD)).accessToken()).isNotBlank();
+        myPage.changePassword(7L, new MyPageDtos.PasswordChange(PASSWORD, "newpass99"));
+        myPage.changeEmail(7L, new MyPageDtos.EmailChange("new@example.com", "token"));
+        verify(userMapper).updatePassword(eq(7L), anyString(), any());
+        verify(userMapper).updateEmail(eq(7L), anyString(), eq(HMAC.email("new@example.com")), any());
     }
 
     @Test

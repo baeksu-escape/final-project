@@ -13,8 +13,14 @@ import static com.baeksuescape.community.service.CommunityCodes.VISIBLE;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,6 +30,7 @@ import com.baeksuescape.community.dto.CommentRow;
 import com.baeksuescape.community.dto.PostRow;
 import com.baeksuescape.community.mapper.BoardMapper;
 import com.baeksuescape.global.exception.ApiException;
+import com.baeksuescape.global.search.SearchUnavailableException;
 import com.baeksuescape.notification.service.NotificationService;
 
 // FP-192 N-06 신용 라운지 글·댓글 — 목록·상세(N-06-1), 글 작성(N-06-2), 댓글(N-06-3), 내 글 수정·삭제(N-06-5·6, 11/15 추가).
@@ -37,37 +44,75 @@ public class BoardService {
     // COMM-01 filter 값. 이 값이 아니면 조건 없이 전체 글을 본다.
     public static final String FILTER_MINE = "mine";
 
+    private static final Logger log = LoggerFactory.getLogger(BoardService.class);
+
     private final BoardMapper boardMapper;
     private final ContentStatusService contentStatus;
+    private final ApplicationEventPublisher events;
+    private final LoungeSearchService loungeSearch;
     private final Clock clock;
     private final NotificationService notificationService;
 
-    public BoardService(BoardMapper boardMapper, ContentStatusService contentStatus, Clock clock, NotificationService notificationService) {
+    public BoardService(BoardMapper boardMapper, ContentStatusService contentStatus, ApplicationEventPublisher events,
+            LoungeSearchService loungeSearch, Clock clock, NotificationService notificationService) {
         this.boardMapper = boardMapper;
         this.contentStatus = contentStatus;
+        this.events = events;
+        this.loungeSearch = loungeSearch;
         this.clock = clock;
         this.notificationService = notificationService;
     }
 
     // N-06-1 글 목록 한 쪽(최신순, 기본 10개). 검색어는 보이는 글의 제목·내용에서 찾는다.
     // filter=mine이면 내 글만(FP-279), category가 있으면 그 카테고리의 보이는 글만 준다(FP-261).
+    // FP-306: 검색어가 있고 검색 서버를 켰으면 Elasticsearch로 찾아 관련도순으로 준다. 실패하거나 색인이 준비 안 됐으면 아래 기존 검색으로 대신한다.
+    // ES가 한 건도 못 찾으면(글자 일부·조사만 입력 등) 기존 검색으로 한 번 더 찾는다(11/30 동주).
     public BoardDtos.PostPage list(long userId, int page, int size, String keyword, String filter, String category) {
         int safePage = Math.max(page, 1);
         int safeSize = safeSize(size);
         String likePattern = toLikePattern(keyword);
         Long ownerUserId = FILTER_MINE.equals(filter) ? userId : null;
         String categoryCode = blankToNull(category);
+        if (likePattern != null && loungeSearch.searchable()) {
+            try {
+                BoardDtos.PostPage found = searchPage(userId, keyword.trim(), ownerUserId, categoryCode, safePage, safeSize);
+                if (found.totalCount() > 0) {
+                    return found;
+                }
+            } catch (SearchUnavailableException e) {
+                log.warn("라운지 검색 서버를 쓰지 못해 기존 검색으로 찾습니다.");
+            }
+        }
         int total = boardMapper.countPosts(likePattern, ownerUserId, categoryCode);
         List<BoardDtos.PostSummary> items = boardMapper
                 .selectPosts(likePattern, ownerUserId, categoryCode, (safePage - 1) * safeSize, safeSize).stream()
-                .map(row -> {
-                    boolean hidden = HIDDEN.equals(row.getStatusCode());
-                    return new BoardDtos.PostSummary(row.getPostId(), hidden ? null : row.getCategoryCode(),
-                            hidden ? null : row.getTitle(), row.getNickname(), row.getCommentCount(), row.getCreatedAt(), hidden,
-                            isMine(row.getUserId(), userId));
-                })
+                .map(row -> summary(row, userId))
                 .toList();
         return new BoardDtos.PostPage(items, safePage, safeSize, total);
+    }
+
+    // FP-306 Elasticsearch 검색 한 쪽 — 글 번호·건수는 ES에서, 화면 값은 DB에서 읽어 ES 순서대로 놓는다.
+    // 색인이 늦어 DB에서 이미 숨김·삭제된 글은 빼서 숨긴 글의 제목이 검색으로 드러나지 않게 한다.
+    private BoardDtos.PostPage searchPage(long userId, String keyword, Long ownerUserId, String categoryCode, int page, int size) {
+        LoungeSearchService.SearchHits hits = loungeSearch.search(keyword, ownerUserId, categoryCode, (page - 1) * size, size);
+        if (hits.postIds().isEmpty()) {
+            return new BoardDtos.PostPage(List.of(), page, size, (int) hits.total());
+        }
+        Map<Long, PostRow> rows = boardMapper.selectPostsByIds(hits.postIds()).stream()
+                .collect(Collectors.toMap(PostRow::getPostId, Function.identity()));
+        List<BoardDtos.PostSummary> items = hits.postIds().stream()
+                .map(rows::get)
+                .filter(row -> row != null && VISIBLE.equals(row.getStatusCode()))
+                .map(row -> summary(row, userId))
+                .toList();
+        return new BoardDtos.PostPage(items, page, size, (int) hits.total());
+    }
+
+    // 목록 한 줄. 숨김 글은 카테고리·제목을 비운다.
+    private static BoardDtos.PostSummary summary(PostRow row, long userId) {
+        boolean hidden = HIDDEN.equals(row.getStatusCode());
+        return new BoardDtos.PostSummary(row.getPostId(), hidden ? null : row.getCategoryCode(), hidden ? null : row.getTitle(),
+                row.getNickname(), row.getCommentCount(), row.getCreatedAt(), hidden, isMine(row.getUserId(), userId));
     }
 
     // N-06-1 글 상세 + 댓글. 없거나 삭제된 글은 404
@@ -116,6 +161,7 @@ public class BoardService {
         row.setCreatedAt(now);
         boardMapper.insertPost(row);
         boardMapper.insertPostLog(row.getPostId(), ACTION_CREATE, ACTOR_USER, userId, null, VISIBLE, null, now);
+        events.publishEvent(new LoungePostChangedEvent(row.getPostId()));
         return new BoardDtos.PostCreated(row.getPostId());
     }
 
@@ -131,6 +177,7 @@ public class BoardService {
             throw new ApiException(HttpStatus.CONFLICT, "POST_HIDDEN", "신고로 숨김 처리된 글은 수정할 수 없습니다.");
         }
         boardMapper.insertPostLog(postId, ACTION_UPDATE, ACTOR_USER, userId, VISIBLE, VISIBLE, null, now);
+        events.publishEvent(new LoungePostChangedEvent(postId));
     }
 
     // N-06-6 내 글 삭제 — 행은 지우지 않고 상태만 DELETED로 바꾼다. 숨겨진 글은 지울 수 없다(11/25 결정, FP-280).
@@ -163,9 +210,7 @@ public class BoardService {
         boardMapper.insertComment(row);
         if (post.getUserId() != null && !Objects.equals(post.getUserId(), userId)) {
             // D-23 글쓴이가 있고 본인 댓글이 아닐 때만 "글 제목 앞부분"을 넣어 새 댓글 알림을 보낸다(글쓴이가 NULL인 글은 알림 대상이 없다). 댓글이 나중에 숨김·삭제될 수 있어 댓글 내용·닉네임은 넣지 않는다.
-            String excerpt = "「" + leadingText(post.getTitle(), 20) + "」에 새 댓글이 달렸어요.";
-            notificationService.notifyQuietly(post.getUserId(), "COMMENT_NEW", "내 글에 새 댓글이 달렸어요", excerpt,
-                    "/lounge?post=" + postId);
+            notificationService.notifyCommentQuietly(post.getUserId(), leadingText(post.getTitle(), 20), postId);
         }
         return new BoardDtos.CommentCreated(row.getCommentId());
     }

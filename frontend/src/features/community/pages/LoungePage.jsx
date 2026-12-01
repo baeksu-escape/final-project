@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { Button, Card, Notice, SegmentedControl, Toast } from '../../../common/components/index.js'
 import { createComment, createPost, deleteComment, deletePost, fetchMyComments, fetchPost, fetchPosts, updateComment, updatePost } from '../api/boardApi.js'
@@ -104,12 +104,31 @@ export default function LoungePage() {
   const postId = view.postId
   // D-23 알림으로 들어온 이동 시각. 같은 주소라도 값이 바뀌면 상세를 다시 읽는다.
   const notificationRefresh = location.state?.notificationRefresh
+  const detailSeen = useRef({ postId: null, detailVersion: null, refresh: undefined })
   useEffect(() => {
-    if (postId == null) return undefined
+    // 목록으로 나가면 기록을 지워, 같은 글로 돌아올 때 다시 읽게 한다.
+    if (postId == null) {
+      detailSeen.current = { postId: null, detailVersion: null, refresh: undefined }
+      return undefined
+    }
+    // D-23 같은 글·같은 버전에서 이동 시각이 없거나 이미 읽은 시각이면 다시 읽지 않는다(라운지 안 이동·뒤로 가기).
+    // 기록은 조회가 반영된 뒤에만 남겨, 개발 모드의 효과 두 번 실행에서도 조회가 빠지지 않게 한다.
+    const seen = detailSeen.current
+    if (seen.postId === postId && seen.detailVersion === detailVersion
+        && (notificationRefresh == null || notificationRefresh === seen.refresh)) return undefined
     let alive = true
     fetchPost(postId)
-      .then((post) => alive && setDetail({ postId, post, error: '' }))
-      .catch((err) => alive && setDetail({ postId, post: null, error: err.message }))
+      .then((post) => {
+        if (!alive) return
+        detailSeen.current = { postId, detailVersion, refresh: notificationRefresh }
+        setDetail({ postId, post, error: '' })
+      })
+      .catch((err) => {
+        if (!alive) return
+        // 실패한 글의 기록을 지워, 뒤로 가기로 이전 글에 돌아와도 다시 읽게 한다.
+        detailSeen.current = { postId: null, detailVersion: null, refresh: undefined }
+        setDetail({ postId, post: null, error: err.message })
+      })
     return () => {
       alive = false
     }

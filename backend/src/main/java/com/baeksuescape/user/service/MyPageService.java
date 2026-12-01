@@ -29,7 +29,8 @@ public class MyPageService {
     // DIM_WORKER_TYPE 코드(프론트 common/config/jobTypes.js와 같은 값).
     static final Set<String> JOB_TYPES = Set.of("EMPLOYEE", "SELF_EMPLOYED", "FREELANCER");
     // FP-222 MEM-04 새 비밀번호가 지금 비밀번호와 같을 때 문구(프론트 authConstants.js SAME_PASSWORD_MESSAGE와 같음).
-    static final String SAME_PASSWORD_MESSAGE = "지금 쓰는 비밀번호와 같습니다. 다른 비밀번호를 입력해 주세요.";
+    // FP-297 문구는 AuthErrors 한 곳에 두고(비밀번호 찾기 재설정과 함께 씀) 이 이름은 그대로 둔다.
+    static final String SAME_PASSWORD_MESSAGE = AuthErrors.SAME_PASSWORD_MESSAGE;
     // FP-222 MEM-08 새 닉네임이 지금 닉네임과 같을 때 문구(프론트 authConstants.js SAME_NICKNAME_MESSAGE와 같음).
     static final String SAME_NICKNAME_MESSAGE = "지금 쓰는 닉네임과 같습니다.";
     // FP-298 N-04-8 지금 직군과 같은 직군으로 바꾸려 할 때 문구.
@@ -43,9 +44,11 @@ public class MyPageService {
     private final PiiCrypto crypto;
     private final PiiHmac hmac;
     private final Clock clock;
+    // FP-299 N-28-1 비밀번호·이메일 변경 로그(트랜잭션이 끝난 뒤 남긴다).
+    private final AuthEventLog authLog;
 
     public MyPageService(UserAccountMapper userMapper, SystemLogService systemLog, EmailVerificationService emailVerification,
-            UserViewFactory userViews, PasswordEncoder passwordEncoder, PiiCrypto crypto, PiiHmac hmac, Clock clock) {
+            UserViewFactory userViews, PasswordEncoder passwordEncoder, PiiCrypto crypto, PiiHmac hmac, Clock clock, AuthEventLog authLog) {
         this.userMapper = userMapper;
         this.systemLog = systemLog;
         this.emailVerification = emailVerification;
@@ -54,6 +57,7 @@ public class MyPageService {
         this.crypto = crypto;
         this.hmac = hmac;
         this.clock = clock;
+        this.authLog = authLog;
     }
 
     // MEM-01 내 정보 — 이름·휴대폰·이메일은 가린 값. 휴대폰이 없으면 null, 가입일은 CREATED_AT의 날짜.
@@ -83,8 +87,15 @@ public class MyPageService {
     }
 
     // MEM-03 이메일 변경 — 새 이메일의 인증 토큰(CHANGE_EMAIL)을 한 번 쓰고 암호문·HMAC을 함께 바꾼다.
-    @Transactional
+    // FP-299 N-28-1 바꿨으면 트랜잭션이 끝난 뒤 INFO "이메일 변경 (ab***)"을 남긴다(이메일은 넣지 않는다).
     public void changeEmail(long userId, MyPageDtos.EmailChange request) {
+        authLog.run(draft -> {
+            changeEmailInTransaction(userId, request, draft);
+            return null;
+        });
+    }
+
+    private void changeEmailInTransaction(long userId, MyPageDtos.EmailChange request, AuthEventLog.Draft draft) {
         UserAccount account = require(userId);
         // FP-258 암호문(EMAIL_ENC)도 소문자로 바꾼 값으로 저장한다.
         String email = AccountRules.normalizeEmail(request.email());
@@ -97,6 +108,7 @@ public class MyPageService {
         if (userMapper.countByEmailHmac(emailHmac) > 0) throw AuthErrors.duplicateEmail();
         emailVerification.consume(request.emailVerificationToken(), EmailPurpose.CHANGE_EMAIL, email, null);
         userMapper.updateEmail(userId, crypto.encrypt(email), emailHmac, LocalDateTime.now(clock));
+        draft.set(SystemLogService.Type.INFO, AuthEventLog.MEMBER_SOURCE, "이메일 변경 (" + SystemLogService.maskLoginId(account.getLoginId()) + ")", userId);
     }
 
     // MEM-08 닉네임 변경(FP-222) — 가입과 같은 규칙(AccountRules.nicknameError)을 검사하고, 지금 닉네임과 같으면 400 SAME_NICKNAME,
@@ -122,6 +134,7 @@ public class MyPageService {
 
     // MEM-04 비밀번호 변경 — 현재 비밀번호를 확인하고 새 비밀번호 규칙을 검사한다.
     // FP-222 새 비밀번호가 지금 비밀번호와 같으면(BCrypt matches) 400 SAME_PASSWORD로 막는다. 화면 검사를 거치지 않은 요청도 막기 위해서다.
+    // FP-299 N-28-1 바꿨으면 AUTH "비밀번호 변경 (ab***)"을 남긴다(한 문장 저장이라 트랜잭션이 없고, 저장이 끝난 뒤 남긴다).
     public void changePassword(long userId, MyPageDtos.PasswordChange request) {
         UserAccount account = require(userId);
         if (!passwordMatches(account, request.currentPassword())) {
@@ -130,11 +143,9 @@ public class MyPageService {
         // FP-258 64자를 넘으면 길이 안내 문구(가입·재설정과 같음).
         String passwordError = AccountRules.newPasswordError(request.newPassword(), "비밀번호 규칙을 지켜 주세요.");
         if (passwordError != null) throw AuthErrors.invalidField("newPassword", passwordError);
-        if (passwordMatches(account, request.newPassword())) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "SAME_PASSWORD", SAME_PASSWORD_MESSAGE,
-                    List.of(new FieldErrorItem("newPassword", SAME_PASSWORD_MESSAGE)));
-        }
+        if (passwordMatches(account, request.newPassword())) throw AuthErrors.samePassword();
         userMapper.updatePassword(userId, passwordEncoder.encode(request.newPassword()), LocalDateTime.now(clock));
+        authLog.record(SystemLogService.Type.AUTH, AuthEventLog.MEMBER_SOURCE, "비밀번호 변경 (" + SystemLogService.maskLoginId(account.getLoginId()) + ")", userId);
     }
 
     // MEM-05 직군 선택(N-05-1)·변경(N-04-8, FP-298) — 비어 있으면 저장하고, 다른 직군이면 저장한 입력·평가가 있어도 바꾼다(11/28 조장 확인).

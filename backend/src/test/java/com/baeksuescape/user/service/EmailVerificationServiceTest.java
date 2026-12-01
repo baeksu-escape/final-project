@@ -32,7 +32,10 @@ import org.springframework.transaction.support.TransactionOperations;
 import com.baeksuescape.global.TestKeys;
 import com.baeksuescape.global.config.AvenueProperties;
 import com.baeksuescape.global.exception.ApiException;
+import com.baeksuescape.global.log.SystemLogMapper;
+import com.baeksuescape.global.log.SystemLogService;
 import com.baeksuescape.user.dto.AuthRequests;
+import com.baeksuescape.user.dto.UserAccount;
 import com.baeksuescape.user.dto.VerificationCode;
 import com.baeksuescape.user.mapper.UserAccountMapper;
 import com.baeksuescape.user.mapper.VerificationCodeMapper;
@@ -49,6 +52,9 @@ class EmailVerificationServiceTest {
     private VerificationCodeMapper codeMapper;
     @Mock
     private UserAccountMapper userMapper;
+    // FP-299 시스템 로그 저장(가짜)
+    @Mock
+    private SystemLogMapper systemLogMapper;
 
     private final List<String> sentCodes = new ArrayList<>();
     private AvenueProperties properties;
@@ -60,7 +66,8 @@ class EmailVerificationServiceTest {
         properties = TestKeys.properties();
         tokenService = new VerificationTokenService(properties, CLOCK);
         service = new EmailVerificationService(codeMapper, userMapper, tokenService, (email, code, purpose) -> sentCodes.add(code),
-                ENCODER, HMAC, CRYPTO, properties, CLOCK, new CodeSendGuard(TransactionOperations.withoutTransaction()));
+                ENCODER, HMAC, CRYPTO, properties, CLOCK, new CodeSendGuard(TransactionOperations.withoutTransaction()),
+                new AuthEventLog(new SystemLogService(systemLogMapper, TransactionOperations.withoutTransaction(), CLOCK), TransactionOperations.withoutTransaction()));
     }
 
     private static String codeOf(Runnable action) {
@@ -160,7 +167,8 @@ class EmailVerificationServiceTest {
         List<String> sentTo = new ArrayList<>();
         EmailVerificationService capturing = new EmailVerificationService(codeMapper, userMapper, tokenService,
                 (email, code, purpose) -> sentTo.add(email), ENCODER, HMAC, CRYPTO, properties, CLOCK,
-                new CodeSendGuard(TransactionOperations.withoutTransaction()));
+                new CodeSendGuard(TransactionOperations.withoutTransaction()),
+                new AuthEventLog(new SystemLogService(systemLogMapper, TransactionOperations.withoutTransaction(), CLOCK), TransactionOperations.withoutTransaction()));
         capturing.send(new AuthRequests.EmailSend(" NewBie@Example.COM ", "SIGNUP", null));
         assertThat(sentTo).containsExactly(EMAIL);
         ArgumentCaptor<VerificationCode> saved = ArgumentCaptor.forClass(VerificationCode.class);
@@ -168,10 +176,11 @@ class EmailVerificationServiceTest {
         assertThat(saved.getValue().getTargetHmac()).isEqualTo(HMAC.email(EMAIL));
     }
 
-    // FP-258 재설정 목적의 이름 형식이 틀리면 코드를 보기 전에 400 name 칸이고, 시도 횟수를 올리지 않는다.
+    // FP-258 재설정 목적의 이름이 틀리면 코드를 보기 전에 400 name 칸이고, 시도 횟수를 올리지 않는다.
+    // FP-297 가입 형식은 보지 않고 빈 값·50자 초과만 막는다.
     @Test
-    void 재설정_확인의_이름_형식이_틀리면_400_name_칸() {
-        for (String name : new String[] { "hong", "홍 길동", "ㄱㄴ", "" }) {
+    void 재설정_확인의_이름이_비었거나_50자를_넘으면_400_name_칸() {
+        for (String name : new String[] { "", "  ", "가".repeat(AccountRules.NAME_MAX + 1) }) {
             assertThatThrownBy(() -> service.verify(new AuthRequests.EmailVerify(EMAIL, "000000", "RESET_PASSWORD", "newbie01", name)))
                     .as(name)
                     .isInstanceOfSatisfying(ApiException.class, e -> {
@@ -240,6 +249,84 @@ class EmailVerificationServiceTest {
         // FP-258 아이디·이메일은 소문자로 바꿔 찾는다.
         service.verify(new AuthRequests.EmailVerify(" NewBie@Example.com ", "123456", "RESET_PASSWORD", " NEWBIE01 ", "홍길동"));
         verify(codeMapper).markVerified(eq(5L), eq(42L), any(), any());
+    }
+
+    // FP-297 숫자가 든 이름(시연 회원 "합성회원000001")도 저장된 이름과 같으면 통과한다.
+    @Test
+    void 재설정_확인은_숫자가_든_이름도_저장된_이름과_같으면_통과한다() {
+        given(codeMapper.selectLatest("FIND_PASSWORD", HMAC.email(EMAIL))).willReturn(row(5L, "FIND_PASSWORD", "123456", 0, NOW.plusMinutes(3)));
+        UserAccount seeded = UserFixtures.user(42L, "newbie01");
+        seeded.setNameEnc(CRYPTO.encrypt("합성회원000001"));
+        given(userMapper.selectUserByLoginIdAndEmailHmac("newbie01", HMAC.email(EMAIL))).willReturn(seeded);
+        service.verify(new AuthRequests.EmailVerify(EMAIL, "123456", "RESET_PASSWORD", "newbie01", "합성회원000001"));
+        verify(codeMapper).markVerified(eq(5L), eq(42L), any(), any());
+    }
+
+    // FP-297 관리자가 잠근 회원은 코드가 맞아도 423 ACCOUNT_LOCKED_BY_ADMIN이고 코드는 확인 처리하지 않는다. 10회 실패 잠금(AUTO_FAIL)은 통과한다.
+    @Test
+    void 재설정_확인은_관리자가_잠근_회원이면_423이고_10회_실패_잠금은_통과한다() {
+        given(codeMapper.selectLatest("FIND_PASSWORD", HMAC.email(EMAIL))).willReturn(row(5L, "FIND_PASSWORD", "123456", 0, NOW.plusMinutes(3)));
+        UserAccount locked = UserFixtures.account(42L, "newbie01", UserAccount.ROLE_USER, UserAccount.LOCKED);
+        locked.setLockTypeCode(UserAccount.LOCK_ADMIN);
+        given(userMapper.selectUserByLoginIdAndEmailHmac("newbie01", HMAC.email(EMAIL))).willReturn(locked);
+        assertThat(codeOf(() -> service.verify(new AuthRequests.EmailVerify(EMAIL, "123456", "RESET_PASSWORD", "newbie01", "홍길동"))))
+                .isEqualTo("423 ACCOUNT_LOCKED_BY_ADMIN");
+        verify(codeMapper, never()).markVerified(anyLong(), any(), any(), any());
+
+        locked.setLockTypeCode(UserAccount.LOCK_AUTO_FAIL);
+        service.verify(new AuthRequests.EmailVerify(EMAIL, "123456", "RESET_PASSWORD", "newbie01", "홍길동"));
+        verify(codeMapper).markVerified(eq(5L), eq(42L), any(), any());
+    }
+
+    // ---- FP-299 N-28-1 시스템 로그 ----
+
+    // 보낸 발송은 목적별 INFO 한 줄(이메일·코드 없이), 거절된 발송(409 중복)은 남기지 않는다.
+    @Test
+    void 발송은_목적별로_INFO_로그를_남기고_거절된_발송은_남기지_않는다() {
+        for (String purpose : new String[] { "SIGNUP", "FIND_ID", "RESET_PASSWORD", "CHANGE_EMAIL" }) {
+            service.send(new AuthRequests.EmailSend(EMAIL, purpose, null));
+        }
+        given(userMapper.countByEmailHmac(HMAC.email(EMAIL))).willReturn(1);
+        assertThat(codeOf(() -> service.send(new AuthRequests.EmailSend(EMAIL, "SIGNUP", null)))).isEqualTo("409 DUPLICATE_EMAIL");
+
+        assertThat(SystemLogAssertions.lines(systemLogMapper)).containsExactly(
+                "INFO|인증코드 발송 (이메일·가입)|null",
+                "INFO|인증코드 발송 (이메일·아이디 찾기)|null",
+                "INFO|인증코드 발송 (이메일·비밀번호 찾기)|null",
+                "INFO|인증코드 발송 (이메일·이메일 변경)|null");
+        SystemLogAssertions.assertNoPersonalData(systemLogMapper, sentCodes.toArray(String[]::new));
+        SystemLogAssertions.assertNoPersonalData(systemLogMapper, EMAIL, "@", "newbie");
+    }
+
+    // 코드를 맞힌 뒤 정보가 맞지 않거나(404) 관리자가 잠근 계정(423)이면 WARN 한 줄. 틀린 코드는 남기지 않고 시도 횟수는 지금처럼 저장한다.
+    @Test
+    void 재설정_확인의_정보_불일치와_관리자_잠금_거절을_WARN으로_남긴다() {
+        given(codeMapper.selectLatest("FIND_PASSWORD", HMAC.email(EMAIL))).willReturn(row(5L, "FIND_PASSWORD", "123456", 0, NOW.plusMinutes(3)));
+        assertThat(codeOf(() -> service.verify(new AuthRequests.EmailVerify(EMAIL, "000000", "RESET_PASSWORD", "newbie01", "홍길동"))))
+                .isEqualTo("400 INVALID_VERIFICATION_CODE");
+        verify(codeMapper).increaseAttempt(5L);
+        assertThat(codeOf(() -> service.verify(new AuthRequests.EmailVerify(EMAIL, "123456", "RESET_PASSWORD", "nobody77", "홍길동"))))
+                .isEqualTo("404 ACCOUNT_NOT_FOUND");
+        UserAccount locked = UserFixtures.account(42L, "newbie01", UserAccount.ROLE_USER, UserAccount.LOCKED);
+        locked.setLockTypeCode(UserAccount.LOCK_ADMIN);
+        given(userMapper.selectUserByLoginIdAndEmailHmac("newbie01", HMAC.email(EMAIL))).willReturn(locked);
+        assertThat(codeOf(() -> service.verify(new AuthRequests.EmailVerify(EMAIL, "123456", "RESET_PASSWORD", "newbie01", "홍길동"))))
+                .isEqualTo("423 ACCOUNT_LOCKED_BY_ADMIN");
+
+        assertThat(SystemLogAssertions.lines(systemLogMapper)).containsExactly(
+                "WARN|비밀번호 찾기 정보 불일치 (no***)|null",
+                "WARN|비밀번호 찾기 거절 — 관리자 잠금 계정 (ne***)|42");
+        SystemLogAssertions.assertNoPersonalData(systemLogMapper, "홍길동", "nobody77", "newbie01", "123456", "@");
+    }
+
+    // 로그 저장이 실패해도 발송 응답과 확인 오류(404)는 그대로다.
+    @Test
+    void 로그_저장이_실패해도_발송과_확인_응답은_그대로다() {
+        given(systemLogMapper.insertLog(anyString(), anyString(), anyString(), any(), any())).willThrow(new IllegalStateException("db down"));
+        assertThat(service.send(new AuthRequests.EmailSend(EMAIL, "SIGNUP", null)).expiresInSeconds()).isEqualTo(300);
+        given(codeMapper.selectLatest("FIND_PASSWORD", HMAC.email(EMAIL))).willReturn(row(5L, "FIND_PASSWORD", "123456", 0, NOW.plusMinutes(3)));
+        assertThat(codeOf(() -> service.verify(new AuthRequests.EmailVerify(EMAIL, "123456", "RESET_PASSWORD", "nobody77", "홍길동"))))
+                .isEqualTo("404 ACCOUNT_NOT_FOUND");
     }
 
     @Test

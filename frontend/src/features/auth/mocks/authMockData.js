@@ -21,11 +21,12 @@ export const DEMO_ACCOUNT_CONTACTS = Object.freeze({
   admin: { email: 'admin@example.com', phone: '01000000005' },
 })
 
-// N-01 잠긴 계정 안내 확인용 데모 계정(아이디 locked, 비밀번호는 아무 값).
+// N-01 잠긴 계정 안내 확인용 데모 계정(아이디 locked, 비밀번호는 아무 값). FP-297 10회 실패 잠금(AUTO_FAIL)이라 비밀번호 찾기 안내가 나온다.
 export const LOCKED_DEMO_ACCOUNT = Object.freeze({
   loginId: 'locked',
   email: 'locked@example.com',
   phone: '01000000009',
   locked: true,
+  lockType: 'AUTO_FAIL',
   user: { userId: 'u-locked', name: '데모 잠긴 계정', role: ROLES.USER, jobType: JOB_TYPES.EMPLOYEE },
 })
