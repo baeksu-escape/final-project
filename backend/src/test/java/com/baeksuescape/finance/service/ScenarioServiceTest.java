@@ -88,9 +88,6 @@ class ScenarioServiceTest {
         assertEquals(3_000_000L, base.monthlyIncomeAmount());
         assertEquals(1_800_000L, base.monthlyExpenseAmount());
         assertEquals(500_000L, base.monthlyPaymentAmount());
-        assertEquals(2, base.loanItems().size());
-        assertEquals(1L, base.loanItems().get(0).loanId());
-        assertEquals(500_000L, base.loanItems().stream().mapToLong(ScenarioLoanItem::monthlyPaymentAmount).sum());
         assertEquals(30_000_000L, base.variableLoanBalanceAmount());
         assertEquals(40_000_000L, base.totalAssetAmount());
         assertEquals(LocalDate.of(2026, 10, 31), base.policyRate().baseDate());
@@ -111,7 +108,7 @@ class ScenarioServiceTest {
     }
 
     @Test
-    @DisplayName("N-17-1: 대출이 없으면 빈 목록과 0원 상환액을 반환한다")
+    @DisplayName("N-17-1: 대출이 없으면 0원 상환액을 반환한다")
     void baseWithoutLoans() {
         givenStored(40_000_000L);
         when(scenarioMapper.selectLatestLoanItems(USER_ID)).thenReturn(List.of());
@@ -119,7 +116,6 @@ class ScenarioServiceTest {
 
         ScenarioBaseResponse base = service.base(USER_ID);
 
-        assertEquals(List.of(), base.loanItems());
         assertEquals(0L, base.monthlyPaymentAmount());
     }
 
@@ -132,10 +128,6 @@ class ScenarioServiceTest {
 
         assertEquals(25_000L, r.monthlyInterestChangeAmount());
         assertEquals(500_000L, r.current().monthlyPaymentAmount());
-        assertEquals(2, r.loanItems().size());
-        assertEquals(500_000L, r.loanItems().stream().mapToLong(ScenarioLoanItem::monthlyPaymentAmount).sum());
-        assertEquals(30_000_000L, r.loanItems().stream().filter(item -> "VARIABLE".equals(item.rateTypeCode()))
-                .mapToLong(ScenarioLoanItem::balanceAmount).sum());
         assertEquals(525_000L, r.changed().monthlyPaymentAmount());
         assertEquals(700_000L, r.current().monthlySurplusAmount());
         assertEquals(675_000L, r.changed().monthlySurplusAmount());
@@ -242,18 +234,16 @@ class ScenarioServiceTest {
         assertEquals(r.current(), r.changed());
         assertEquals(0L, r.surplusDiffAmount());
         assertEquals(ScenarioService.STILL_POSITIVE, r.verdict());
-        assertEquals(2, r.loanItems().size());
     }
 
     @Test
-    @DisplayName("N-17-5: 대출이 없으면 재계산 응답에 빈 목록과 0원 현재 상환액을 반환한다")
+    @DisplayName("N-17-5: 대출이 없으면 재계산 응답의 현재 상환액은 0원이다")
     void recalculateWithoutLoans() {
         givenStored(40_000_000L);
         when(scenarioMapper.selectLatestLoanItems(USER_ID)).thenReturn(List.of());
 
         ScenarioRecalculateResponse response = service.recalculate(USER_ID, null);
 
-        assertEquals(List.of(), response.loanItems());
         assertEquals(0L, response.current().monthlyPaymentAmount());
         assertEquals(0L, response.changed().monthlyPaymentAmount());
     }

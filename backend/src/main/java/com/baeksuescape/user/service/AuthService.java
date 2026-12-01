@@ -5,6 +5,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -61,12 +62,26 @@ public class AuthService {
     private final NotificationService notificationService;
     // FP-299 N-28-1 찾기·재설정·간편 로그인 연결 로그를 트랜잭션이 끝난 뒤 남긴다.
     private final AuthEventLog authLog;
+    // FP-295 10회 실패로 막 잠긴 회원에게 알림 메일(잠금이 커밋된 뒤, 실패해도 응답은 그대로).
+    private final AccountLockNotifier lockNotifier;
 
+    // 잠금 알림 메일 없이 만든다(시험 등 기존 호출).
     public AuthService(UserAccountMapper userMapper, UserConsentMapper consentMapper, UserSocialAccountMapper socialMapper,
             EmailVerificationService emailVerification, PhoneVerificationService phoneVerification, DevSocialStore socialStore,
             UserViewFactory userViews, JwtTokenProvider tokenProvider, PasswordEncoder passwordEncoder, PiiCrypto crypto, PiiHmac hmac, Clock clock,
             AdminAuthService adminAuth, SystemLogService systemLog, LoginAttemptService loginAttempts,
             NotificationService notificationService, AuthEventLog authLog) {
+        this(userMapper, consentMapper, socialMapper, emailVerification, phoneVerification, socialStore, userViews, tokenProvider, passwordEncoder,
+                crypto, hmac, clock, adminAuth, systemLog, loginAttempts, notificationService, authLog, AccountLockNotifier.NONE);
+    }
+
+    @Autowired
+    public AuthService(UserAccountMapper userMapper, UserConsentMapper consentMapper, UserSocialAccountMapper socialMapper,
+            EmailVerificationService emailVerification, PhoneVerificationService phoneVerification, DevSocialStore socialStore,
+            UserViewFactory userViews, JwtTokenProvider tokenProvider, PasswordEncoder passwordEncoder, PiiCrypto crypto, PiiHmac hmac, Clock clock,
+            AdminAuthService adminAuth, SystemLogService systemLog, LoginAttemptService loginAttempts,
+            NotificationService notificationService, AuthEventLog authLog, AccountLockNotifier lockNotifier) {
+        this.lockNotifier = lockNotifier;
         this.userMapper = userMapper;
         this.consentMapper = consentMapper;
         this.socialMapper = socialMapper;
@@ -128,6 +143,9 @@ public class AuthService {
         warn("로그인 실패 " + attempt.failures() + "/" + MAX_LOGIN_FAILURES + "회", account);
         if (attempt.outcome() == LoginAttemptService.Outcome.AUTO_LOCKED) {
             warn("로그인 " + MAX_LOGIN_FAILURES + "회 실패로 계정 자동 잠금", account);
+            // FP-295 잠금은 LoginAttemptService 트랜잭션에서 이미 커밋됐다. 이번 10회째에만 한 번 알림 메일(다음 시도부터는 LOCKED라 오지 않음).
+            //   발송이 실패해도 알림 쪽이 WARN만 남기고 삼키므로 아래 423은 그대로다.
+            lockNotifier.notifyAutoLocked(account);
             throw lockedError(account);
         }
         if (attempt.outcome() == LoginAttemptService.Outcome.TEMP_BLOCKED) {

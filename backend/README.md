@@ -18,7 +18,41 @@
 - `FIXED`: `avenue.auth.email.fixed-code`를 코드로 쓴다.
 - `SMTP`: 아래 설정이 없으면 시작할 때 멈춘다.
   - `SPRING_MAIL_HOST`, `SPRING_MAIL_PORT`, `SPRING_MAIL_USERNAME`, `SPRING_MAIL_PASSWORD`(환경변수)
-  - `avenue.auth.email.from`(보내는 주소)
+  - `avenue.auth.email.from`(보내는 주소) — 🆕 12/01 FP-295 비워 두면 `SPRING_MAIL_USERNAME`(보내는 계정)을 쓴다. 둘 다 없을 때만 멈춘다.
+  - 🆕 12/01 FP-295 `avenue.auth.email.from-name`(보낸 사람 표시 이름, 선택)
+    - 비워 두면 `Avenue`라서 받는 메일함에 "Avenue"가 먼저 보인다.
+    - 이름 없이 주소만 보내려면 `\u0020`(공백 한 칸)을 넣는다. properties 파일은 `=` 뒤 공백을 버리므로 그냥 띄우면 빈 값(Avenue)이 된다.
+    - `from`에 이미 "이름 <주소>"가 있으면 그 이름을 쓴다.
+    - 표시 이름만 바뀌고, 받는 사람이 보낸 사람을 누르면 실제 주소가 보인다. 개인 주소를 숨기려면 전용 Gmail 계정을 만들어 `SPRING_MAIL_USERNAME`·`SPRING_MAIL_PASSWORD`를 그 계정 것으로 바꾼다.
+
+🆕 12/01 FP-295 **Gmail로 실제 메일 보내기(SMTP)**
+1. 보내는 Gmail 계정에서 2단계 인증을 켜고 [앱 비밀번호]를 만든다. 계정 비밀번호가 아니라 이 앱 비밀번호를 쓴다. 값은 저장소·채팅·문서에 올리지 않는다.
+2. `application.properties`에 견본(`application.properties.example`)의 `spring.mail.properties.mail.smtp.*` 여섯 줄을 복사하고 `avenue.auth.email.mode=SMTP`로 바꾼다. 여섯 줄은 로그인·STARTTLS와 연결·읽기·쓰기 5초 제한이다.
+3. 환경변수 4개를 넣는다. STS는 Run Configurations → Environment, Docker는 저장소 맨 위 `.env`다.
+   - `SPRING_MAIL_HOST`: Gmail은 `smtp.gmail.com`
+   - `SPRING_MAIL_PORT`: `587`
+   - `SPRING_MAIL_USERNAME`: 보내는 Gmail 주소
+   - `SPRING_MAIL_PASSWORD`: 앱 비밀번호
+4. 메일 내용:
+   - 목적별 제목이다(회원가입·아이디 찾기·비밀번호 찾기·이메일 변경·관리자 로그인 인증코드).
+   - UTF-8 HTML에 텍스트 대안을 함께 넣는다.
+   - 본문은 인증코드, 유효 시간, "본인이 요청하지 않았다면 무시" 안내다. 이름·아이디는 넣지 않는다.
+5. 발송 실패(메일 서버 오류·시간 초과):
+   - 응답은 503 `EMAIL_SEND_FAILED` "인증 메일을 보내지 못했습니다. 잠시 후 다시 시도해 주세요."다.
+   - 그 요청의 인증 기록과 하루 발송 횟수는 되돌려 남지 않는다.
+   - 앱 로그에는 목적과 오류 종류만 남는다(받는 주소 없음).
+   - 접속지별 1시간 요청 제한은 요청 수라 실패한 요청도 센다.
+6. 잠금 알림:
+   - 일반 회원이 비밀번호 10회 실패로 잠기는 순간, 한 번만 본인 이메일로 "계정이 잠겼고 비밀번호 찾기로 풀 수 있다" 메일을 보낸다.
+   - 관리자 계정(잠기지 않음)과 관리자가 잠근 회원에는 보내지 않는다.
+   - 발송이 실패해도 423·잠금은 그대로이고, 시스템 로그에 WARN "잠금 알림 메일 발송 실패 (ab***)"만 남는다.
+   - `LOG`·`FIXED`는 메일 대신 서버 로그 한 줄이다.
+7. 🆕 12/01 FP-295 악용 방지(새 설정 두 줄, 선택이고 기본값이 있어 넣지 않아도 된다):
+   - `avenue.auth.email.resend-wait-seconds=60`: 같은 이메일은 60초에 한 번만 인증코드를 받는다(목적 무관, 모든 모드). 더 빨리 부르면 429 `CODE_SEND_COOLDOWN`이고 화면은 남은 초 동안 [인증코드 받기]를 막는다. 0이면 기다리지 않는다. 관리자 인증번호는 기존 1분 규칙 그대로다.
+   - `avenue.auth.email.daily-global-limit=300`: SMTP 모드에서만, 오늘(한국 시간 0시부터) 서비스 전체 인증 메일이 300통 이상이면 503 `EMAIL_DAILY_LIMIT`이고 시스템 로그에 WARN이 남는다. 관리자 인증번호도 같고, 잠금 알림 메일은 보내지 않고 WARN만 남긴다.
+   - 상한은 인증 기록 수로 센다. 동시 요청으로 몇 통 넘을 수 있고, 잠금 알림 메일은 수에 들어가지 않는다.
+- 메일은 요청 처리 중에 보내므로, 메일 서버가 느리면 응답이 최대 몇 초 늦어질 수 있다.
+- 프론트 mock으로 실패를 보려면 이메일 앞부분을 `mailfail`로 시작하게 넣는다(예: 비밀번호 찾기 화면).
 
 간편 로그인은 `avenue.auth.social.mode=DEV`(기본)일 때 **개발용 가짜 제공자**로만 동작한다.
 - 외부 제공자로 나가지 않는다.
@@ -84,6 +118,11 @@ throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_INPUT", "입력값을 �
 - `PiiHmac.email/phone`: 검색용 HMAC을 만든다(`EMAIL_HMAC`·`PHONE_HMAC`).
 - `PiiMasking.name/phone/email`: 화면·로그에 보낼 가린 값을 만든다. 값이 없으면 null이다.
 - 원문은 로그에 남기지 않는다.
+
+### 웹소켓 (N-07-6 1:1 채팅, FP-287)
+- 경로는 `/ws/chat` 하나다. `/api` 밖이라 `SecurityConfig`가 막지 않고, `chat/websocket/ChatWebSocketHandler`가 연결 뒤 첫 메시지의 토큰으로 로그인을 확인한다.
+- 웹소켓으로는 방 번호 신호만 보내고 채팅 글은 REST(`/api/members/me/chat/**`, `/api/admin/chat/**`)로 주고받는다. 요청·응답은 `docs/spec/api/api_spec_b.md` 10장.
+- DB에 `CHAT_ROOM`·`CHAT_MESSAGE`가 필요하다(`docs/spec/sql/create_chat_tables.sql`).
 
 ### 다른 팀 경로 임시 개방
 지금 기본값은 `/api/finance/**`(C팀 FP-152), `/api/diagnosis/**`(C팀 FP-183), `/api/simulation/**`(C팀 프론트 FP-176)이다. 이 경로들은 로그인 없이 열려 있다.
