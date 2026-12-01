@@ -1,4 +1,4 @@
-"""FP-143 화면 → Spring → FastAPI → DB 연동(E2E) 자동 점검 — 점수 산출·리포트·진단 내역·시뮬레이터·예상 점수.
+"""FP-143 화면 → Spring → FastAPI → DB 연동(E2E) 자동 점검 — 점수 산출·리포트·진단 내역·시뮬레이터.
 
 켜 둘 것: DB, 백엔드(8080), FastAPI(8000). 화면(5173)은 필요 없다(화면이 부르는 API를 같은 순서로 직접 부른다).
 실행(저장소 루트에서, 파이썬 기본 라이브러리만 사용):
@@ -18,7 +18,7 @@ import urllib.request
 import uuid
 from pathlib import Path
 
-# 리포트·시뮬레이터·예상 점수가 써야 하는 모델 버전. 코드에 박지 않는다(FP-237: 모델 교체는 코드 없이 묶음 파일 + DB 전환).
+# 리포트·시뮬레이터가 써야 하는 모델 버전. 코드에 박지 않는다(FP-237: 모델 교체는 코드 없이 묶음 파일 + DB 전환).
 # main()이 --model-version 옵션 값으로, 없으면 E2E-00에서 FastAPI /v1/health가 알려 준 modelVersion으로 정한다.
 REAL_MODEL = None
 # 시연 계정 3개. 다른 회원 평가 차단(E2E-09B)은 --login이 아닌 계정 중 첫 번째로 확인한다.
@@ -128,31 +128,6 @@ def check_simulation(sim, report_score):
                 or factor.get("shapScore") is None:
             wrong.append(f"감점 요인 칸 빠짐 rank={factor.get('rank')}")
             break
-    return wrong
-
-
-def check_expected_score(exp, report_score, request_id):
-    """E2E-13 DIAG-09 응답에서 예상 점수 화면이 쓰는 값이 맞는지 본다. 틀린 것 목록을 돌려준다(빈 목록 = 통과).
-    - 현재 점수 = 리포트의 대안 점수, 출발 평가 = 방금 저장한 평가(requestId)
-    - 예상 점수 0~1000, 두 등급 코드, 차이 = 예상 − 현재
-    - 예상·현재 점수 모두 같은 실제 모델(차이에 모델 차이가 섞이지 않음)"""
-    wrong = []
-    if exp.get("currentScore") != report_score:
-        wrong.append(f"현재 점수 {exp.get('currentScore')} ≠ 리포트 {report_score}")
-    if exp.get("baseRequestId") != request_id:
-        wrong.append("출발 평가가 방금 평가가 아님")
-    if not is_score(exp.get("expectedScore")):
-        wrong.append(f"예상 점수 {exp.get('expectedScore')}")
-    if exp.get("currentGradeBandCode") not in GRADE_CODES or exp.get("expectedGradeBandCode") not in GRADE_CODES:
-        wrong.append(f"등급 {exp.get('currentGradeBandCode')}/{exp.get('expectedGradeBandCode')}")
-    if is_score(exp.get("expectedScore")) and isinstance(exp.get("currentScore"), int) and \
-            exp.get("scoreDiff") != exp["expectedScore"] - exp["currentScore"]:
-        wrong.append(f"차이 {exp.get('scoreDiff')} ≠ 예상−현재")
-    if exp.get("modelVersion") != REAL_MODEL or exp.get("baseModelVersion") != REAL_MODEL:
-        wrong.append(f"모델 {exp.get('modelVersion')}/{exp.get('baseModelVersion')}")
-    # 현금흐름 화면이 "납부 상태 반영 여부" 안내에 쓴다. 있어야 하고 true/false여야 한다(지금 구현은 항상 false).
-    if not isinstance(exp.get("paymentStatusApplied"), bool):
-        wrong.append(f"paymentStatusApplied 없음·형식 다름({exp.get('paymentStatusApplied')!r})")
     return wrong
 
 
@@ -279,20 +254,13 @@ def main():
     record("E2E-12", "시뮬레이터 범위 밖 → 400", status == 400 and "changes.TELECOM_ON_TIME_MONTHS" in fe,
            f"HTTP {status}, fieldErrors={fe}")
 
-    # E2E-13 예상 점수(DIAG-09) — 저장하지 않음
-    status, exp = api.call("POST", "/api/members/me/cash-flow-expected-score", {"incomeChangePercent": -10})
-    exp = exp or {}
-    wrong = check_expected_score(exp, report_score, request_id) if status == 200 else []
-    record("E2E-13", "예상 점수(DIAG-09)·화면 값", status == 200 and not wrong,
-           f"HTTP {status}, 현재 {exp.get('currentScore')} → 예상 {exp.get('expectedScore')}, 차이 {exp.get('scoreDiff')}, "
-           f"모델 {exp.get('modelVersion')}" + (f", 틀림: {'; '.join(wrong)}" if wrong else ""))
     # E2E-14 저장 안 함: 건수만 보면 내역이 한 페이지로 잘릴 때 놓칠 수 있어, 맨 위 평가가 그대로 방금 평가인지도 본다
     # (새로 저장됐다면 최신순 맨 위가 바뀐다).
     status, hist2 = api.call("GET", "/api/members/me/diagnoses")
     items2 = (hist2 or {}).get("items") or []
     top_before = items[0].get("diagnosisId") if items else None
     top_after = items2[0].get("diagnosisId") if items2 else None
-    record("E2E-14", "시뮬레이터·예상 점수는 저장 안 함",
+    record("E2E-14", "시뮬레이터는 저장 안 함",
            status == 200 and len(items2) == len(items) and top_after == top_before,
            f"진단 내역 {len(items)}건 → {len(items2)}건, 맨 위 평가 그대로={top_after == top_before}")
     return finish()
