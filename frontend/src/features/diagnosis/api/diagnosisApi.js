@@ -5,12 +5,10 @@ import '../mocks/diagnosisMockHandlers.js'
 // N-20 DSR 및 N-17 시나리오 테스트 API 경로 정의
 export const DIAGNOSIS_API = Object.freeze({
   CALCULATE_DSR: '/api/diagnosis/dsr/calculate',
-  RECALCULATE_SCENARIO: '/api/diagnosis/scenario/recalculate',
   CALCULATE_FINANCIAL_HEALTH: '/api/diagnosis/financial-health/calculate',
   // 로그인 회원의 저장 데이터로 계산하는 API는 팀 공통 규칙대로 /api/members/me 아래에 있다(FP-170 11/19 이동).
   INCOME_VOLATILITY: '/api/members/me/income-volatility',
   CASH_FLOW_FORECAST: '/api/members/me/cash-flow-forecast',
-  EXPECTED_SCORE: '/api/members/me/cash-flow-expected-score',
   SCENARIO_BASE: '/api/members/me/scenario-base',
   MEMBER_SCENARIO_RECALCULATE: '/api/members/me/scenario-recalculate',
   MEMBER_FINANCIAL_HEALTH: '/api/members/me/financial-health',
@@ -33,15 +31,6 @@ export function getCashFlowForecast(condition = {}) {
   return apiGet(query ? `${DIAGNOSIS_API.CASH_FLOW_FORECAST}?${query}` : DIAGNOSIS_API.CASH_FLOW_FORECAST)
 }
 
-// 11/25 팀 결정으로 현금흐름 화면 미사용(함수·경로는 남겨 둠). N-21-8 전망 조건(소득 변동 폭·소득 변화율·월 고정 지출·지출 변화율)으로 예상 대안 점수를 다시 구한다(DIAG-09, 저장 안 함).
-// condition은 getCashFlowForecast와 같은 이름의 값이다. FP-239: paymentStatus가 'DELAYED'(밀림)면 최근 1년 30일 이상 연체를 1회 더해 계산하고
-// paymentStatusApplied: true, assumedDelinquencyCount: 넣은 연체 건수(저장값 + 1)다. 제때·생략이면 false와 null. 화면 문구: "최근 1년 30일 이상 연체 1회 추가로 가정".
-// 응답: { currentScore, currentGradeBandCode, expectedScore, expectedGradeBandCode, scoreDiff, modelVersion, baseModelVersion, baseRequestId, paymentStatusApplied, assumedDelinquencyCount }
-// modelVersion(예상 점수 모델)과 baseModelVersion(현재 점수 모델)이 다르면 scoreDiff에 모델 차이도 섞인다.
-export function getExpectedScore(condition = {}) {
-  return apiPost(DIAGNOSIS_API.EXPECTED_SCORE, condition)
-}
-
 // N-20-4 연소득 및 연원리금 상환액 기반 DSR 비율 및 위험 단계 계산
 export function calculateDsr(payload) {
   return apiPost(DIAGNOSIS_API.CALCULATE_DSR, payload)
@@ -51,12 +40,6 @@ export function calculateDsr(payload) {
 // 값 바꿔 보기에서 바꾼 값을 보낼 때도 같은 함수를 쓴다. 비율이 null이면 계산 불가(나누는 값이 0 이하)다.
 export function calculateFinancialHealth(payload) {
   return apiPost(DIAGNOSIS_API.CALCULATE_FINANCIAL_HEALTH, payload)
-}
-
-// N-17-4 금리·소득·지출 변화에 따른 월 여유 자금 및 상환 여력 재계산 (N-17-3, N-21-4 공통)
-// 옛 mock 전용 함수다(서버에는 이 경로가 없다). 저장 데이터로 계산하는 실제 API는 아래 recalculateMemberScenario를 쓴다.
-export function recalculateScenario(payload) {
-  return apiPost(DIAGNOSIS_API.RECALCULATE_SCENARIO, payload)
 }
 
 // FP-239 N-16-1·2·4 DIAG-03-1 로그인 회원의 자산·부채 저장값(기준월 = 가장 늦은 소득월). 비율·위험 단계는 이 값으로 calculateFinancialHealth를 부른다.

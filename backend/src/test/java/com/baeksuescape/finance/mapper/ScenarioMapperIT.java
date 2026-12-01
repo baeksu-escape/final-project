@@ -7,7 +7,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.baeksuescape.finance.dto.scenario.PolicyRateRow;
 import com.baeksuescape.finance.dto.scenario.ScenarioBaseResponse.ScenarioLoanItem;
-import com.baeksuescape.finance.dto.scenario.VariableLoanRow;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
@@ -61,27 +60,6 @@ class ScenarioMapperIT {
     // 같은 트랜잭션에서는 MyBatis가 같은 쿼리 결과를 기억해 두므로(1차 캐시), JdbcTemplate으로 행을 바꾼 뒤 다시 읽기 전에 비운다.
     private void clearMyBatisCache() {
         sqlSession.clearCache();
-    }
-
-    @Test
-    @DisplayName("변동금리(VARIABLE) 대출만 잔액·연 금리·월 원리금과 함께 읽고 고정·금리 방식 모름은 뺀다. 기준월 대출이 없으면 빈 목록")
-    void selectLatestVariableLoans() {
-        assertTrue(mapper.selectLatestVariableLoans(userId).isEmpty());
-
-        loan(30_000_000L, "4.5", "VARIABLE", 300_000L);
-        loan(5_000_000L, "6.25", "VARIABLE", 80_000L);
-        loan(20_000_000L, "5", "FIXED", 100_000L);
-        loan(10_000_000L, "5", "UNKNOWN", 100_000L);
-        clearMyBatisCache();
-
-        List<VariableLoanRow> rows = mapper.selectLatestVariableLoans(userId);
-        assertEquals(2, rows.size());
-        assertEquals(35_000_000L, rows.stream().mapToLong(VariableLoanRow::getBalanceAmount).sum());
-        assertEquals(380_000L, rows.stream().mapToLong(VariableLoanRow::getMonthlyPaymentAmount).sum());
-        VariableLoanRow first = rows.get(0);
-        assertEquals(30_000_000L, first.getBalanceAmount());
-        assertEquals(0, new BigDecimal("4.5").compareTo(first.getAnnualRatePct()));
-        assertEquals(300_000L, first.getMonthlyPaymentAmount());
     }
 
     @Test
