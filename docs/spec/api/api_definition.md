@@ -110,8 +110,8 @@
 | HTTP | code | 언제 |
 |---|---|---|
 | 400 | `INVALID_INPUT` | 예측 기간이 3·6·12가 아님(`forecastMonths`), 빈 POST 본문(`monthlyIncomes`), 금액 음수(그 필드), DSR 연소득 0(`annualIncome`), 점수 0~1000 밖(`score`), 시뮬레이터 입력 오류(`changes.<키>`, ML-04 422 포함) |
-| 401 | `UNAUTHORIZED` | DIAG-07-1·08-1·09, SIM-01·02 토큰 없음·만료 |
-| 403 | `FORBIDDEN` | DIAG-07-1·08-1·09, SIM-01·02를 관리자 계정으로 부름(`/api/members/me/**`는 `ROLE_USER` 전용) 🆕 11/20 |
+| 401 | `UNAUTHORIZED` | DIAG-07-1·08-1, SIM-01·02 토큰 없음·만료 |
+| 403 | `FORBIDDEN` | DIAG-07-1·08-1, SIM-01·02를 관리자 계정으로 부름(`/api/members/me/**`는 `ROLE_USER` 전용) 🆕 11/20 |
 | 404 | `NOT_FOUND` | 저장된 소득 없음(DIAG-07-1·08-1), 점수대·등급 자료 없음(SIM-04) |
 | 404 | `ASSESSMENT_NOT_FOUND` | SIM-01·02: 점수가 나온(SCORED) 평가가 하나도 없음 — 리포트(RPT-02)와 같은 코드 |
 | 409 | `VERSION_MISMATCH` | SIM-02: ML-04가 출발 평가의 모델 버전을 계산할 수 없음 → "점수를 다시 산출한 뒤 이용" 안내 |

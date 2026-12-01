@@ -1,4 +1,4 @@
-"""FP-143 화면 → Spring → FastAPI → DB 연동(E2E) 자동 점검 — 점수 산출·리포트·진단 내역·시뮬레이터·예상 점수.
+"""FP-143 화면 → Spring → FastAPI → DB 연동(E2E) 자동 점검 — 점수 산출·리포트·진단 내역·시뮬레이터.
 
 켜 둘 것: DB, 백엔드(8080), FastAPI(8000). 화면(5173)은 필요 없다(화면이 부르는 API를 같은 순서로 직접 부른다).
 실행(저장소 루트에서, 파이썬 기본 라이브러리만 사용):
@@ -18,7 +18,7 @@ import urllib.request
 import uuid
 from pathlib import Path
 
-# 리포트·시뮬레이터·예상 점수가 써야 하는 모델 버전. 코드에 박지 않는다(FP-237: 모델 교체는 코드 없이 묶음 파일 + DB 전환).
+# 리포트·시뮬레이터가 써야 하는 모델 버전. 코드에 박지 않는다(FP-237: 모델 교체는 코드 없이 묶음 파일 + DB 전환).
 # main()이 --model-version 옵션 값으로, 없으면 E2E-00에서 FastAPI /v1/health가 알려 준 modelVersion으로 정한다.
 REAL_MODEL = None
 # 시연 계정 3개. 다른 회원 평가 차단(E2E-09B)은 --login이 아닌 계정 중 첫 번째로 확인한다.
