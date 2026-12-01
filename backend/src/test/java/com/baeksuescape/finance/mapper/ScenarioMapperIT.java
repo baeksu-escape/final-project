@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.baeksuescape.finance.dto.scenario.PolicyRateRow;
 import com.baeksuescape.finance.dto.scenario.ScenarioBaseResponse.ScenarioLoanItem;
+import com.baeksuescape.finance.dto.scenario.VariableLoanRow;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
