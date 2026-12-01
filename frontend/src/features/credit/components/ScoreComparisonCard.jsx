@@ -1,6 +1,7 @@
 import Card from '../../../common/components/Card.jsx'
 import Chip from '../../../common/components/Chip.jsx'
 import ScoreGauge from './ScoreGauge.jsx'
+import GlossaryTip from '../../ai/components/GlossaryTip.jsx'
 
 const GRADE_LABELS = { GOOD: '좋음', STANDARD: '보통', CAUTION: '주의' }
 
@@ -39,7 +40,8 @@ function signedScore(value) {
 }
 
 // 모델 한쪽의 점수와 해당 모델의 피처 목록을 표시한다.
-function ModelScore({ title, model, bands, features, alternative, diff }) {
+// glossaryTerm: 제목 옆 ? 툴팁에 보여 줄 사전 용어(N-30-2 FP-157)
+function ModelScore({ title, glossaryTerm, model, bands, features, alternative, diff }) {
   const available = model?.scorableYn === 'Y' && model.score != null
   const showGrade = available && model.gradeBandCode != null
   const hasAlternativeFeatures = alternative && features?.some((feature) => feature.alternativeYn === 'Y')
@@ -48,7 +50,7 @@ function ModelScore({ title, model, bands, features, alternative, diff }) {
     <div className="panel-sunk">
       <div className="credit-model__header">
         <div>
-          <h3>{title}</h3>
+          <h3>{title}{glossaryTerm && <GlossaryTip term={glossaryTerm} />}</h3>
           <p>{alternative ? '금융 이력 + 비금융 납부 이력' : '금융 이력 중심 (대출·카드·연체)'}</p>
         </div>
         {showGrade && (
@@ -91,8 +93,8 @@ export default function ScoreComparisonCard({ report }) {
   return (
     <Card title="점수 비교">
       <div className="l-g2" style={{ '--min': '300px' }}>
-        <ModelScore title="기존 모델" model={report.traditional} bands={bands} features={report.modelFeatures?.traditional} />
-        <ModelScore title="대안 모델" model={report.alternative} bands={bands} features={report.modelFeatures?.alternative} alternative diff={report.comparison?.scoreDiff} />
+        <ModelScore title="기존 모델" glossaryTerm="기존 신용 점수" model={report.traditional} bands={bands} features={report.modelFeatures?.traditional} />
+        <ModelScore title="대안 모델" glossaryTerm="대안 신용 점수" model={report.alternative} bands={bands} features={report.modelFeatures?.alternative} alternative diff={report.comparison?.scoreDiff} />
       </div>
     </Card>
   )
