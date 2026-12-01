@@ -52,7 +52,12 @@ export const AUTH_ERROR_CODES = Object.freeze({
   ACCOUNT_LOCKED_BY_ADMIN: 'ACCOUNT_LOCKED_BY_ADMIN',
   // 이메일 인증 토큰이 없거나 맞지 않음(400, 서버 EmailVerificationService.VERIFICATION_REQUIRED).
   EMAIL_VERIFICATION_REQUIRED: 'EMAIL_VERIFICATION_REQUIRED',
+  // FP-295 인증 메일(인증코드·관리자 인증번호)을 보내지 못함(503). 인증 기록·발송 횟수는 남지 않아 바로 다시 요청할 수 있다.
+  EMAIL_SEND_FAILED: 'EMAIL_SEND_FAILED',
 })
+
+// FP-295 인증 메일 발송 실패 안내. 서버 AuthErrors.EMAIL_SEND_FAILED_MESSAGE와 같다(인증코드 화면은 서버 문구를 그대로 보여 준다).
+export const EMAIL_SEND_FAILED_MESSAGE = '인증 메일을 보내지 못했습니다. 잠시 후 다시 시도해 주세요.'
 
 // FP-222 N-04-3 새 닉네임이 지금 닉네임과 같을 때 문구. 서버 MyPageService.SAME_NICKNAME_MESSAGE와 같다.
 export const SAME_NICKNAME_MESSAGE = '지금 쓰는 닉네임과 같습니다.'

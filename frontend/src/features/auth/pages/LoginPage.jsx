@@ -13,6 +13,7 @@ import {
   ACCOUNT_LOCKED_MESSAGE,
   ADMIN_ACCOUNT_LOCKED_MESSAGE,
   AUTH_ERROR_CODES,
+  EMAIL_SEND_FAILED_MESSAGE,
   LOGIN_FAILED_MESSAGE,
 } from '../authConstants.js'
 import { AUTH_PATHS } from '../authPaths.js'
@@ -33,6 +34,8 @@ function toLoginErrorMessage(error) {
   if (error?.data?.code === AUTH_ERROR_CODES.ACCOUNT_LOCKED_BY_ADMIN) return ACCOUNT_LOCKED_BY_ADMIN_MESSAGE
   // 관리자 로그인 준비 중 안내는 서버 문구를 그대로 보여 준다(비밀번호가 틀렸다고 잘못 보이지 않게).
   if (error?.data?.code === AUTH_ERROR_CODES.ADMIN_2FA_NOT_READY) return error.message
+  // FP-295 관리자 비밀번호는 맞았지만 업무 이메일로 인증번호를 보내지 못함(503) — 비밀번호가 틀렸다고 잘못 보이지 않게 한다.
+  if (error?.data?.code === AUTH_ERROR_CODES.EMAIL_SEND_FAILED) return EMAIL_SEND_FAILED_MESSAGE
   // FP-80 관리자 인증번호를 1분 안에 다시 요청하면 429 — 서버 문구(잠시 뒤 다시 시도)를 그대로 보여 준다.
   // FP-258 로그인 5회 실패 뒤 5분 제한(429 LOGIN_TEMPORARILY_BLOCKED)도 남은 분이 담긴 서버 문구를 그대로 보여 준다.
   if (error?.status === 0 || error?.status === 429) return error.message

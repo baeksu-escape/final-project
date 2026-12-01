@@ -8,6 +8,7 @@ import {
   ADMIN_ACCOUNT_LOCKED_MESSAGE,
   AUTH_ERROR_CODES,
   EMAIL_PURPOSES,
+  EMAIL_SEND_FAILED_MESSAGE,
   FIND_ID_METHODS,
   LOCK_TYPES,
   LOGIN_ADMIN_BLOCK_MINUTES,
@@ -317,6 +318,11 @@ registerMockHandlers({
     const blocksUsedEmail = body?.purpose === EMAIL_PURPOSES.SIGNUP || body?.purpose === EMAIL_PURPOSES.CHANGE_EMAIL
     if (!(blocksUsedEmail ? isValidEmail(email) : isBasicEmail(email))) throw new ApiError(400, '이메일 형식이 올바르지 않습니다.')
     if (blocksUsedEmail && accounts.some((item) => item.email === email)) throw duplicateEmailError()
+    // FP-295 발송 실패 흉내 — 앞부분이 mailfail로 시작하는 이메일(예: mailfail@example.com)이면 메일 서버 오류처럼 503 EMAIL_SEND_FAILED.
+    //   서버처럼 하루 발송 횟수·인증 기록·발송 로그를 남기지 않는다(그래서 하루 상한 확인보다 먼저 본다).
+    if (email.startsWith('mailfail')) {
+      throw new ApiError(503, EMAIL_SEND_FAILED_MESSAGE, { code: AUTH_ERROR_CODES.EMAIL_SEND_FAILED })
+    }
     countMockDailySend('EMAIL', email, '이메일')
     sentCodes.set(`${body.purpose}:${email}`, Date.now() + MOCK_EMAIL_CODE_TTL_SECONDS * 1000)
     addMockAuthLog('INFO', 'auth-service', `인증코드 발송 (이메일·${PURPOSE_LOG_LABELS[body.purpose]})`)
