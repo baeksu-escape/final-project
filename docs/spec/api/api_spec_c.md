@@ -236,7 +236,9 @@
   - 회원 번호는 넘기지 않는다. 공통 `client.js`가 로그인 토큰을 붙인다.
 - mock 모드(`VITE_USE_MOCK`)에서는 로그인한 mock 회원이 누구든 위 예시와 같은 회원 2번 값을 돌려준다(로그인하지 않았으면 401). 전망 mock은 쿼리 조건을 반영해 계산한다.
 
-### POST `/api/members/me/cash-flow-expected-score` (DIAG-09, N-21-8, FP-170) 🆕 11/18 · 🆕 11/19 경로 이동 · 🆕 11/20 밀림 반영(FP-239)
+### ~~POST `/api/members/me/cash-flow-expected-score`~~ (DIAG-09, N-21-8, FP-170) 🆕 11/18 · 🆕 11/19 경로 이동 · 🆕 11/20 밀림 반영(FP-239) · ❌ 12/01 제거함(FP-314)
+
+> 🆕 12/01 **제거함.** 화면 표시가 바뀌어 이 API를 쓰지 않으므로 백엔드 엔드포인트·서비스·응답 클래스·테스트를 지웠다(FP-314). 아래 내용은 제거 전 명세이며 기록용으로만 남긴다.
 
 전망 조건 중 소득·지출 변화를 저장된 입력에 반영해 예상 대안 점수를 FastAPI ML-03으로 **다시 구한다. 저장하지 않는다**(O-6).
 
@@ -284,7 +286,7 @@
   | 409 | `INPUT_INCOMPLETE` | 저장된 입력 기준월이 없거나 출생연도가 없음(점수 산출과 같은 문구). 🆕 11/19 소득이 직군에 필요한 개월 수(자영업자·프리랜서 12, 급여소득자 1)보다 적거나 같은 달이 겹치면 ML-03을 부르지 않고 "소득을 필요한 개월 수만큼 입력해 주세요."(점수 산출과 같음, 0원으로 채워 계산하지 않음) |
   | 409 | `ALT_DATA_EMPTY` | 🆕 11/23 통신비 또는 공과금 기관 기록이 0건이면 ML-03을 부르지 않고 "통신비·공과금 기록이 없어 예상 점수를 계산할 수 없어요." ML-03이 이런 요청을 422로 거절해 예전에는 400 "입력값을 확인해 주세요"로만 보였다(FP-239 리뷰 후속, 범영 님 제안). 기준은 점수 산출(RPT-01)의 `ALT_DATA_EMPTY`와 같다(간편결제·보험 0건은 막지 않음) |
   | 503 | `MODEL_NOT_READY` | ML-03 연결 실패·시간 초과·5xx. 저장하지 않으므로 MODEL_ERROR 기록을 남기지 않는다 |
-- 프론트: ~~`diagnosisApi.js`의 `getExpectedScore({ incomeVariationPct, incomeChangePercent, fixedExpenseAmount, expenseChangePercent, paymentStatus })`. mock은 "평균 소득 변화율 × 1점 − 월 지출 변화율 × 0.5점"(🆕 11/20 밀림이면 −15점 더)으로만 계산하며, 진짜 모델 점수가 아니다.~~ 🆕 12/01 화면에서 부르지 않아(11/25 팀 결정) 프론트 호출 함수·응답 변환·mock을 지웠다. 서버 API(DIAG-09)는 그대로 있다.
+- 프론트: ~~`diagnosisApi.js`의 `getExpectedScore({ incomeVariationPct, incomeChangePercent, fixedExpenseAmount, expenseChangePercent, paymentStatus })`. mock은 "평균 소득 변화율 × 1점 − 월 지출 변화율 × 0.5점"(🆕 11/20 밀림이면 −15점 더)으로만 계산하며, 진짜 모델 점수가 아니다.~~ 🆕 12/01 화면에서 부르지 않아(11/25 팀 결정) 프론트 호출 함수·응답 변환·mock을 지웠다. 서버 API(DIAG-09)도 화면 표시 변경으로 사용하지 않아 12/01 제거했다(FP-314).
 
 ---
 

@@ -131,31 +131,6 @@ def check_simulation(sim, report_score):
     return wrong
 
 
-def check_expected_score(exp, report_score, request_id):
-    """E2E-13 DIAG-09 응답에서 예상 점수 화면이 쓰는 값이 맞는지 본다. 틀린 것 목록을 돌려준다(빈 목록 = 통과).
-    - 현재 점수 = 리포트의 대안 점수, 출발 평가 = 방금 저장한 평가(requestId)
-    - 예상 점수 0~1000, 두 등급 코드, 차이 = 예상 − 현재
-    - 예상·현재 점수 모두 같은 실제 모델(차이에 모델 차이가 섞이지 않음)"""
-    wrong = []
-    if exp.get("currentScore") != report_score:
-        wrong.append(f"현재 점수 {exp.get('currentScore')} ≠ 리포트 {report_score}")
-    if exp.get("baseRequestId") != request_id:
-        wrong.append("출발 평가가 방금 평가가 아님")
-    if not is_score(exp.get("expectedScore")):
-        wrong.append(f"예상 점수 {exp.get('expectedScore')}")
-    if exp.get("currentGradeBandCode") not in GRADE_CODES or exp.get("expectedGradeBandCode") not in GRADE_CODES:
-        wrong.append(f"등급 {exp.get('currentGradeBandCode')}/{exp.get('expectedGradeBandCode')}")
-    if is_score(exp.get("expectedScore")) and isinstance(exp.get("currentScore"), int) and \
-            exp.get("scoreDiff") != exp["expectedScore"] - exp["currentScore"]:
-        wrong.append(f"차이 {exp.get('scoreDiff')} ≠ 예상−현재")
-    if exp.get("modelVersion") != REAL_MODEL or exp.get("baseModelVersion") != REAL_MODEL:
-        wrong.append(f"모델 {exp.get('modelVersion')}/{exp.get('baseModelVersion')}")
-    # 현금흐름 화면이 "납부 상태 반영 여부" 안내에 쓴다. 있어야 하고 true/false여야 한다(지금 구현은 항상 false).
-    if not isinstance(exp.get("paymentStatusApplied"), bool):
-        wrong.append(f"paymentStatusApplied 없음·형식 다름({exp.get('paymentStatusApplied')!r})")
-    return wrong
-
-
 def check_other_member(api, args, password):
     """E2E-09B 다른 회원의 실제 평가를 내 토큰으로 열면 404인지 본다(남의 평가 차단).
     다른 시연 계정으로 로그인해 그 계정의 최신 평가 ID를 얻고, 그 계정에서는 200으로 열리는 것도 확인한다
@@ -279,13 +254,6 @@ def main():
     record("E2E-12", "시뮬레이터 범위 밖 → 400", status == 400 and "changes.TELECOM_ON_TIME_MONTHS" in fe,
            f"HTTP {status}, fieldErrors={fe}")
 
-    # E2E-13 예상 점수(DIAG-09) — 저장하지 않음
-    status, exp = api.call("POST", "/api/members/me/cash-flow-expected-score", {"incomeChangePercent": -10})
-    exp = exp or {}
-    wrong = check_expected_score(exp, report_score, request_id) if status == 200 else []
-    record("E2E-13", "예상 점수(DIAG-09)·화면 값", status == 200 and not wrong,
-           f"HTTP {status}, 현재 {exp.get('currentScore')} → 예상 {exp.get('expectedScore')}, 차이 {exp.get('scoreDiff')}, "
-           f"모델 {exp.get('modelVersion')}" + (f", 틀림: {'; '.join(wrong)}" if wrong else ""))
     # E2E-14 저장 안 함: 건수만 보면 내역이 한 페이지로 잘릴 때 놓칠 수 있어, 맨 위 평가가 그대로 방금 평가인지도 본다
     # (새로 저장됐다면 최신순 맨 위가 바뀐다).
     status, hist2 = api.call("GET", "/api/members/me/diagnoses")
