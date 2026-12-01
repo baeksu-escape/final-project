@@ -3,6 +3,7 @@ package com.baeksuescape.community.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.argThat;
@@ -11,6 +12,7 @@ import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.willAnswer;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 import java.time.Clock;
@@ -27,12 +29,14 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
+import org.springframework.context.ApplicationEventPublisher;
 
 import com.baeksuescape.community.dto.BoardDtos;
 import com.baeksuescape.community.dto.CommentRow;
 import com.baeksuescape.community.dto.PostRow;
 import com.baeksuescape.community.mapper.BoardMapper;
 import com.baeksuescape.global.exception.ApiException;
+import com.baeksuescape.global.search.SearchUnavailableException;
 import com.baeksuescape.notification.service.NotificationService;
 
 // FP-192 N-06 신용 라운지 글·댓글 규칙 — 목록·상세(N-06-1), 작성(N-06-2), 댓글(N-06-3), 내 글 수정·삭제(N-06-5·6). DB는 mock으로 대신한다.
@@ -48,13 +52,17 @@ class BoardServiceTest {
     @Mock
     private BoardMapper boardMapper;
     @Mock
+    private ApplicationEventPublisher events;
+    @Mock
+    private LoungeSearchService loungeSearch;
+    @Mock
     private NotificationService notificationService;
 
     private BoardService service;
 
     @BeforeEach
     void setUp() {
-        service = new BoardService(boardMapper, new ContentStatusService(boardMapper), CLOCK, notificationService);
+        service = new BoardService(boardMapper, new ContentStatusService(boardMapper, events), events, loungeSearch, CLOCK, notificationService);
     }
 
     static PostRow post(long postId, long userId, String status) {
@@ -459,5 +467,113 @@ class BoardServiceTest {
         assertThat(page.page()).isEqualTo(1);
         assertThat(page.size()).isEqualTo(10);
         assertThat(page.items()).hasSize(1);
+    }
+
+    // ---- FP-306 검색 서버(Elasticsearch) ----
+
+    @Test
+    @DisplayName("글을 쓰거나 고치거나 지우면 검색 색인을 맞추라고 알린다")
+    void postChanges_publishEvents() {
+        willAnswer(invocation -> {
+            invocation.<PostRow>getArgument(0).setPostId(11L);
+            return 1;
+        }).given(boardMapper).insertPost(any());
+        given(boardMapper.selectPost(1L)).willReturn(post(1, ME, "VISIBLE"));
+        given(boardMapper.updatePostContent(1L, "CARD", "새 제목", "새 내용", NOW)).willReturn(1);
+        given(boardMapper.updatePostStatus(1L, "VISIBLE", "DELETED", NOW)).willReturn(1);
+
+        service.create(ME, new BoardDtos.PostWrite("첫 글", "안녕하세요", "LOAN"));
+        service.update(ME, 1L, new BoardDtos.PostWrite("새 제목", "새 내용", "CARD"));
+        service.delete(ME, 1L);
+
+        verify(events).publishEvent(new LoungePostChangedEvent(11L));
+        // 수정과 삭제(ContentStatusService) 두 번
+        verify(events, times(2)).publishEvent(new LoungePostChangedEvent(1L));
+    }
+
+    @Test
+    @DisplayName("검색 서버를 켜고 검색하면 ES 관련도 순서대로 주고, DB에서 숨김·삭제된 글은 뺀다")
+    void search_elasticsearchOrder() {
+        given(loungeSearch.searchable()).willReturn(true);
+        given(loungeSearch.search("대출 금리", null, null, 0, 10))
+                .willReturn(new LoungeSearchService.SearchHits(List.of(3L, 1L, 2L, 9L), 4));
+        // DB는 번호 순으로 돌려줘도 ES 순서(3, 1, 2)로 놓는다. 2는 그사이 숨겨졌고 9는 없다.
+        given(boardMapper.selectPostsByIds(List.of(3L, 1L, 2L, 9L)))
+                .willReturn(List.of(post(1, OTHER, "VISIBLE"), post(2, OTHER, "HIDDEN_BY_REPORT"), post(3, ME, "VISIBLE")));
+
+        BoardDtos.PostPage page = service.list(ME, 1, 10, " 대출 금리 ", null, null);
+
+        assertThat(page.items()).extracting(BoardDtos.PostSummary::postId).containsExactly(3L, 1L);
+        assertThat(page.items().get(0).mine()).isTrue();
+        assertThat(page.totalCount()).isEqualTo(4);
+        verify(boardMapper, never()).selectPosts(any(), any(), any(), anyInt(), anyInt());
+    }
+
+    @Test
+    @DisplayName("검색 서버에도 내 글·카테고리·쪽 조건을 그대로 넘긴다")
+    void search_passesConditions() {
+        given(loungeSearch.searchable()).willReturn(true);
+        given(loungeSearch.search("적금", ME, "LOAN", 10, 10)).willReturn(new LoungeSearchService.SearchHits(List.of(), 10));
+
+        BoardDtos.PostPage page = service.list(ME, 2, 10, "적금", "mine", "LOAN");
+
+        assertThat(page.items()).isEmpty();
+        assertThat(page.page()).isEqualTo(2);
+        assertThat(page.totalCount()).isEqualTo(10);
+        verify(boardMapper, never()).selectPostsByIds(any());
+        verify(boardMapper, never()).selectPosts(any(), any(), any(), anyInt(), anyInt());
+    }
+
+    @Test
+    @DisplayName("ES가 한 건도 못 찾으면(글자 일부만 맞는 글 등) 기존 LIKE 검색으로 한 번 더 찾는다(11/30 동주)")
+    void search_noHits_fallbackToLike() {
+        given(loungeSearch.searchable()).willReturn(true);
+        given(loungeSearch.search("asd", null, null, 0, 10)).willReturn(new LoungeSearchService.SearchHits(List.of(), 0));
+        given(boardMapper.countPosts("%asd%", null, null)).willReturn(1);
+        given(boardMapper.selectPosts("%asd%", null, null, 0, 10)).willReturn(List.of(post(6, OTHER, "VISIBLE")));
+
+        BoardDtos.PostPage page = service.list(ME, 1, 10, "asd", null, null);
+
+        assertThat(page.items()).extracting(BoardDtos.PostSummary::postId).containsExactly(6L);
+        assertThat(page.totalCount()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("색인이 준비 안 됐으면 검색 서버를 부르지 않고 기존 LIKE 검색을 쓴다")
+    void search_notReady_usesLike() {
+        given(loungeSearch.searchable()).willReturn(false);
+        given(boardMapper.countPosts("%대출%", null, null)).willReturn(0);
+
+        service.list(ME, 1, 10, "대출", null, null);
+
+        verify(loungeSearch, never()).search(any(), any(), any(), anyInt(), anyInt());
+        verify(boardMapper).selectPosts("%대출%", null, null, 0, 10);
+    }
+
+    @Test
+    @DisplayName("검색 서버가 실패하면 기존 LIKE 검색으로 대신한다")
+    void search_fallbackToLike() {
+        given(loungeSearch.searchable()).willReturn(true);
+        given(loungeSearch.search(anyString(), any(), any(), anyInt(), anyInt()))
+                .willThrow(new SearchUnavailableException("연결 안 됨"));
+        given(boardMapper.countPosts("%대출%", null, null)).willReturn(1);
+        given(boardMapper.selectPosts("%대출%", null, null, 0, 10)).willReturn(List.of(post(5, OTHER, "VISIBLE")));
+
+        BoardDtos.PostPage page = service.list(ME, 1, 10, "대출", null, null);
+
+        assertThat(page.items()).extracting(BoardDtos.PostSummary::postId).containsExactly(5L);
+        assertThat(page.totalCount()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("검색 서버를 켜도 검색어가 없으면 기존 목록(최신순)을 쓴다")
+    void search_noKeyword_usesList() {
+        given(loungeSearch.searchable()).willReturn(true);
+        given(boardMapper.countPosts(null, null, null)).willReturn(0);
+
+        service.list(ME, 1, 10, "  ", null, null);
+
+        verify(loungeSearch, never()).search(any(), any(), any(), anyInt(), anyInt());
+        verify(boardMapper).selectPosts(null, null, null, 0, 10);
     }
 }

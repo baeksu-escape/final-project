@@ -66,7 +66,7 @@ class AdminReportServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new AdminReportService(reportMapper, new ContentStatusService(boardMapper), settings, CLOCK, notificationService);
+        service = new AdminReportService(reportMapper, new ContentStatusService(boardMapper, event -> { }), settings, CLOCK, notificationService);
         given(settings.intValue("REPORT_AUTO_HIDE_COUNT", 5)).willReturn(5);
         given(reportMapper.countOpenByTarget(anyString(), anyLong())).willReturn(1);
         given(reportMapper.selectPendingReports(anyString(), anyLong())).willReturn(pendingOf((Long) null));
