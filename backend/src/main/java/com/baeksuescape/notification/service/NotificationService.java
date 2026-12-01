@@ -37,7 +37,8 @@ public class NotificationService {
     private static final int MAX_KEEP_PER_TYPE = 100;
     private static final String COMMENT_NEW = "COMMENT_NEW";
     // FP-301·D-23 묶인 댓글 알림 내용 형식. 개수를 읽어 한 줄에 누적한다.
-    private static final Pattern COMMENT_CONTENT = Pattern.compile("「(.*)」에 새 댓글 (\\d+)개가 달렸어요\\.");
+    // D-23 묶기는 이 정규식으로 옛 문구(개수 없음)와 현재 문구에서 개수를 읽는다. 댓글 알림 문구를 바꾸면 commentContent()와 이 정규식을 함께 고친다.
+    private static final Pattern COMMENT_CONTENT = Pattern.compile("「(.*)」에 새 댓글(?:이| (\\d+)개가) 달렸어요\\.");
     private static final Set<String> TYPE_CODES = Set.of("SCORE_NEW", "COMMENT_NEW", "REPORT_RESULT", "WELCOME");
 
     private final NotificationMapper notificationMapper;
@@ -144,7 +145,9 @@ public class NotificationService {
             // 조회 뒤 사용자가 먼저 읽었으면 삭제 건수가 0이라 묶지 않고 새 알림을 그대로 둔다.
             if (matcher != null && matcher.matches()
                     && notificationMapper.deleteOwned(userId, existing.getNotificationId()) == 1) {
-                text = commentContent(matcher.group(1), Integer.parseInt(matcher.group(2)) + 1);
+                // 배포 전 옛 형식("새 댓글이 달렸어요.")은 댓글 한 개를 뜻한다.
+                int count = matcher.group(2) == null ? 1 : Integer.parseInt(matcher.group(2));
+                text = commentContent(matcher.group(1), count + 1);
             }
         }
         NotificationRow row = new NotificationRow();
