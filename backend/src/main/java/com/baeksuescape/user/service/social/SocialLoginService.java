@@ -76,6 +76,12 @@ public class SocialLoginService {
         oauthClients.forEach(client -> clients.put(client.provider(), client));
     }
 
+    // FP-291 리뷰: 시작 주소를 같은 IP가 너무 자주 부를 때(ClientRateLimiter SOCIAL_START) 돌려보낼 콜백 주소 — 브라우저 이동이라 JSON 429 대신
+    //   기존 error 값(social_busy)을 붙인다. state·일회용 코드는 만들지 않는다.
+    public URI busyRedirect() {
+        return UriComponentsBuilder.fromUriString(callbackUrl()).queryParam("error", BUSY_ERROR).build().toUri();
+    }
+
     public URI authorizationRedirect(String providerKey) {
         return authorizationRedirect(providerKey, null);
     }
@@ -203,7 +209,8 @@ public class SocialLoginService {
         return new ApiException(HttpStatus.BAD_REQUEST, "INVALID_SOCIAL_CODE", "소셜 로그인 코드를 확인할 수 없습니다.");
     }
 
+    // FP-291 리뷰: 가입(AuthService)과 같은 409를 쓰도록 AuthErrors로 모았다(응답 code·문구는 그대로).
     private static ApiException alreadyLinked() {
-        return new ApiException(HttpStatus.CONFLICT, "SOCIAL_ALREADY_LINKED", "이미 다른 계정과 연결된 간편 로그인이거나, 이 계정에 같은 간편 로그인이 연결돼 있습니다.");
+        return AuthErrors.socialAlreadyLinked();
     }
 }

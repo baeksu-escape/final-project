@@ -255,6 +255,25 @@ class UserApiContractTest {
                 .andExpect(header().string(HttpHeaders.LOCATION, startsWith("https://accounts.google.com/")));
     }
 
+    // FP-291 리뷰: 같은 IP가 시작 주소를 1분에 30회 넘게 부르면 31회째는 JSON 429가 아니라 콜백 error=social_busy로 302(서비스는 30번만 부름).
+    //   다른 IP는 그대로 시작한다(다른 시험과 섞이지 않게 IP를 따로 쓴다).
+    @Test
+    void 같은_IP의_시작_주소가_1분에_30회를_넘으면_콜백_social_busy로_보낸다() throws Exception {
+        given(socialLoginService.authorizationRedirect("kakao", null)).willReturn(URI.create("http://localhost:5173/oauth/callback?code=c1"));
+        given(socialLoginService.busyRedirect()).willReturn(URI.create("http://localhost:5173/oauth/callback?error=social_busy"));
+        for (int i = 0; i < 30; i++) {
+            mvc.perform(get("/oauth2/authorization/kakao").with(remoteAddr("10.13.0.3")))
+                    .andExpect(status().isFound())
+                    .andExpect(header().string(HttpHeaders.LOCATION, startsWith("http://localhost:5173/oauth/callback?code=")));
+        }
+        mvc.perform(get("/oauth2/authorization/kakao").with(remoteAddr("10.13.0.3")))
+                .andExpect(status().isFound())
+                .andExpect(header().string(HttpHeaders.LOCATION, "http://localhost:5173/oauth/callback?error=social_busy"));
+        org.mockito.Mockito.verify(socialLoginService, org.mockito.Mockito.times(30)).authorizationRedirect("kakao", null);
+        mvc.perform(get("/oauth2/authorization/kakao").with(remoteAddr("10.13.0.4")))
+                .andExpect(header().string(HttpHeaders.LOCATION, startsWith("http://localhost:5173/oauth/callback?code=")));
+    }
+
     @Test
     void 교환은_LINK_REQUIRED_또는_LINKED_모양이고_devMode가_붙는다() throws Exception {
         given(socialLoginService.exchange(any())).willReturn(AuthResponses.SocialExchange.linkRequired("link-1", "google",

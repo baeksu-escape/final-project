@@ -1,5 +1,7 @@
 package com.baeksuescape.user.controller;
 
+import java.net.URI;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -35,10 +37,14 @@ public class SocialLoginController {
     // N-01-6 시작 주소 — DEV는 프론트 콜백(/oauth/callback?code=…)으로 바로 돌려보내고 외부 제공자로 나가지 않는다.
     // FP-291 REAL은 제공자 인증 주소(state 포함)로 보내고, 제공자가 프론트 콜백(?code=…&state=…)으로 돌려보낸다.
     // FP-291 nonce: 프론트가 시작할 때 만든 일회용 값(sessionStorage). REAL에서 state와 묶어 로그인 CSRF를 막는다. DEV는 보지 않는다.
+    // FP-291 리뷰: 같은 IP가 1분에 30회를 넘게 부르면(ClientRateLimiter SOCIAL_START) state·코드를 만들지 않고 콜백 error=social_busy로 보낸다(DEV·REAL 같음).
     @GetMapping("/oauth2/authorization/{provider}")
     public ResponseEntity<Void> start(@PathVariable("provider") String provider,
-            @RequestParam(name = "nonce", required = false) String nonce) {
-        return ResponseEntity.status(HttpStatus.FOUND).location(socialLoginService.authorizationRedirect(provider, nonce)).build();
+            @RequestParam(name = "nonce", required = false) String nonce, HttpServletRequest http) {
+        URI target = rateLimiter.tryHit(Rule.SOCIAL_START, http.getRemoteAddr())
+                ? socialLoginService.authorizationRedirect(provider, nonce)
+                : socialLoginService.busyRedirect();
+        return ResponseEntity.status(HttpStatus.FOUND).location(target).build();
     }
 
     // AUTH-04 일회용 코드 교환

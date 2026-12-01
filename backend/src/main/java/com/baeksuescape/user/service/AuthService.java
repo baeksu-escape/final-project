@@ -261,7 +261,13 @@ public class AuthService {
         }
         saveSignupConsents(account.getUserId(), Boolean.TRUE.equals(request.agreeMarketing()), now);
         if (socialLink != null) {
-            socialMapper.insertLink(account.getUserId(), socialLink.providerCode(), socialLink.providerUserId());
+            // FP-291 리뷰: 키를 확인한 뒤 같은 소셜 계정이 다른 계정에 먼저 연결되면(동시 요청) DB UNIQUE에 걸린다 — 500 대신 409이고,
+            //   트랜잭션 안에서 던지므로 계정·동의·인증 토큰 사용까지 모두 되돌아간다(연결 키·가입 로그·환영 알림도 남지 않음).
+            try {
+                socialMapper.insertLink(account.getUserId(), socialLink.providerCode(), socialLink.providerUserId());
+            } catch (DuplicateKeyException e) {
+                throw AuthErrors.socialAlreadyLinked();
+            }
             socialStore.removeLinkKey(request.socialLinkKey());
             draft.set(SystemLogService.Type.AUTH, LOG_SOURCE,
                     "간편 로그인 연결 — 가입 (" + socialLink.providerCode() + ", " + SystemLogService.maskLoginId(loginId) + ")", account.getUserId());

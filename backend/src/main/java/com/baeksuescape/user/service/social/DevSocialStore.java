@@ -11,14 +11,15 @@ import java.util.concurrent.ConcurrentHashMap;
 
 import org.springframework.stereotype.Component;
 
-// FP-87 N-01-6 간편 로그인 임시 값 보관 — 일회용 코드(5분)와 연결 키(10분)를 서버 메모리에만 둔다.
+// FP-87 N-01-6 간편 로그인 임시 값 보관 — 일회용 코드(5분)와 연결 키(30분)를 서버 메모리에만 둔다.
 // 서버를 다시 켜면 사라지고, 서버가 여러 대면 공유되지 않는다(시연·개발용 DEV 모드 범위).
 // FP-291 REAL 모드도 연결 키와 OAuth state(10분, 1회용, 시작한 제공자와 묶음)를 여기 둔다. 이름은 기존 그대로 둔다.
 @Component
 public class DevSocialStore {
 
     static final Duration CODE_LIFETIME = Duration.ofMinutes(5);
-    static final Duration LINK_KEY_LIFETIME = Duration.ofMinutes(10);
+    // FP-291 리뷰: 10분 → 30분. 새로 가입하면 연결 키를 받은 뒤 휴대폰·이메일 인증(각 5분)과 입력을 모두 마쳐야 하므로 넉넉히 둔다.
+    static final Duration LINK_KEY_LIFETIME = Duration.ofMinutes(30);
     static final Duration STATE_LIFETIME = Duration.ofMinutes(10);
     // 인증 없이 부르는 시작 주소가 state를 만들므로, 쌓이는 수에 상한을 둔다(넘으면 시작을 잠시 거절).
     static final int STATE_MAX = 10_000;

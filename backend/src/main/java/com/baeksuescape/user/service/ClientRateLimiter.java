@@ -29,7 +29,10 @@ public class ClientRateLimiter {
         // AUTH-13·16 닉네임·아이디 중복 확인
         AVAILABILITY_CHECK(30, Duration.ofMinutes(1), "확인 요청이 너무 많습니다."),
         // AUTH-07·14 이메일·휴대폰 인증코드 발송(가입·찾기·이메일 변경)
-        CODE_SEND(20, Duration.ofHours(1), "인증코드 요청이 너무 많습니다.");
+        CODE_SEND(20, Duration.ofHours(1), "인증코드 요청이 너무 많습니다."),
+        // FP-291 리뷰: 간편 로그인 시작 주소(GET /oauth2/authorization/{provider}) — 인증 없이 state를 만들므로 같은 IP의 반복 호출을 막는다.
+        //   브라우저 이동이라 429 대신 콜백 error=social_busy로 돌려보낸다(문구는 쓰지 않음).
+        SOCIAL_START(30, Duration.ofMinutes(1), "간편 로그인 시작 요청이 너무 많습니다.");
 
         final int limit;
         final Duration window;
@@ -57,6 +60,11 @@ public class ClientRateLimiter {
     public void hit(Rule rule, String clientIp) {
         Window window = add(rule, clientIp);
         if (window.count() > rule.limit) throw tooMany(rule, window);
+    }
+
+    // FP-291 리뷰: 한 번 세고 limit 안이면 true, 넘으면 false(예외 없음). 429 JSON 대신 다른 응답(리다이렉트)으로 돌려보낼 때 쓴다.
+    public boolean tryHit(Rule rule, String clientIp) {
+        return add(rule, clientIp).count() <= rule.limit;
     }
 
     // 로그인·간편 로그인 연결처럼 실패만 세는 요청을 감싼다 — 401(아이디·비밀번호 틀림)과 계정 5분 제한 429(LOGIN_TEMPORARILY_BLOCKED, 5회째 포함)로 끝난 요청을 센다.

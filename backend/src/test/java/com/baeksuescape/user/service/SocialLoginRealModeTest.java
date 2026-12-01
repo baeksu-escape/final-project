@@ -256,6 +256,23 @@ class SocialLoginRealModeTest {
         google.verify();
     }
 
+    // FP-291 리뷰: 시작 주소 IP 제한(SOCIAL_START)에 걸리면 돌려보낼 주소 — 콜백 error=social_busy이고 state는 만들지 않는다.
+    @Test
+    void 시작_제한에_걸리면_콜백_social_busy로_보내고_state를_만들지_않는다() {
+        assertThat(social.busyRedirect().toString()).isEqualTo(CALLBACK + "?error=social_busy");
+        assertThat(codeOf(() -> social.exchange(new AuthRequests.SocialExchange(CODE, "made-up-state", NONCE)))).isEqualTo("400 INVALID_SOCIAL_STATE");
+    }
+
+    // FP-291 리뷰: 연결 키는 30분 — 새로 가입하며 휴대폰·이메일 인증(각 5분)과 입력을 마칠 시간을 둔다. 29분 59초에는 있고 30분이면 만료.
+    @Test
+    void 연결_키는_30분_동안_쓰고_그다음_만료된다() {
+        String key = store.issueLinkKey(new DevSocialStore.PendingLink("KAKAO", "4123456789"));
+        storeClock.advance(Duration.ofMinutes(29).plusSeconds(59));
+        assertThat(store.findLinkKey(key)).contains(new DevSocialStore.PendingLink("KAKAO", "4123456789"));
+        storeClock.advance(Duration.ofSeconds(1));
+        assertThat(store.findLinkKey(key)).isEmpty();
+    }
+
     @Test
     void state가_상한까지_쌓이면_시작을_잠시_거절한다() {
         for (int i = 0; i < 10_000; i++) startGoogle();
