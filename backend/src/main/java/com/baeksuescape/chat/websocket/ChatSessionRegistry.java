@@ -63,8 +63,10 @@ public class ChatSessionRegistry {
             try {
                 allowed = connection.stillAllowed().getAsBoolean();
             } catch (RuntimeException e) {
-                // 확인하지 못하면 이번 신호만 건너뛴다. 이미 저장된 메시지 요청은 실패시키지 않는다.
-                log.warn("채팅 연결 확인 실패, 신호를 건너뜁니다: userId={}", user.userId());
+                // 확인하지 못하면 신호 없이 닫는다(1011). 열어 두면 화면이 폴링하지 않아 저장된 메시지가 안 보일 수 있고,
+                // 닫으면 화면이 다시 연결해 다시 읽는다. 이미 저장된 메시지 요청은 실패시키지 않는다.
+                log.warn("채팅 연결 확인 실패, 연결을 닫습니다: userId={}", user.userId());
+                drop(id, CloseStatus.SERVER_ERROR);
                 return;
             }
             if (allowed) send(id, signal);

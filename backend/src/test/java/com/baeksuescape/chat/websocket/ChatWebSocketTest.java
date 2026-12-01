@@ -190,16 +190,30 @@ class ChatWebSocketTest {
     }
 
     @Test
-    void 계정_상태를_확인하지_못하면_그_신호만_건너뛰고_연결은_둔다() throws Exception {
+    void 계정_상태를_확인하지_못하면_신호_없이_1011로_닫아_다시_연결하게_한다() throws Exception {
         Client owner = login(7L, "ROLE_USER");
         given(userAccountMapper.selectAccountStatus(7L))
                 .willThrow(new IllegalStateException("조회 실패")).willReturn("ACTIVE");
 
         publishSaved();
-        assertNull(owner.received.poll(500, TimeUnit.MILLISECONDS));
 
+        // 4401이 아니어야 화면이 다시 연결한다. 다시 연결하면 AUTH_OK를 받고 대화를 다시 읽는다.
+        assertEquals(1011, owner.closed.get(5, TimeUnit.SECONDS).getCode());
+        assertNull(owner.received.poll(500, TimeUnit.MILLISECONDS));
+        Client again = login(7L, "ROLE_USER");
         publishSaved();
-        assertEquals(SIGNAL, owner.next());
+        assertEquals(SIGNAL, again.next());
+    }
+
+    @Test
+    void 인증_중에_계정_상태를_조회하지_못하면_4401이_아닌_코드로_닫는다() throws Exception {
+        given(userAccountMapper.selectAccountStatus(7L)).willThrow(new IllegalStateException("조회 실패"));
+        Client client = connect(null);
+
+        client.session.sendMessage(new TextMessage(
+                "{\"type\":\"AUTH\",\"token\":\"" + tokenProvider.issue(7L, "ROLE_USER") + "\"}"));
+
+        assertEquals(1011, client.closed.get(5, TimeUnit.SECONDS).getCode());
     }
 
     @Test
