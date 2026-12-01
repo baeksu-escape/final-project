@@ -177,6 +177,45 @@ class AdminAccountServiceTest {
         verify(systemLogMapper).insertLog(eq("AUTH"), eq("admin-service"), eq("관리자가 계정 잠금 해제 (em***)"), eq(1L), any());
     }
 
+    // FP-297 관리자 계정은 잠그지 못하고(409 CANNOT_LOCK_ADMIN, 저장 안 함), 잠긴 관리자의 해제는 된다.
+    @Test
+    void lockRejectsAdminTargetButUnlockWorks() {
+        AdminRows.UserData otherAdmin = row(2L, "admin02", CRYPTO.encrypt("홍길동"), "LOCKED");
+        otherAdmin.setRoleCode(UserAccount.ROLE_ADMIN);
+        otherAdmin.setLockTypeCode(UserAccount.LOCK_AUTO_FAIL);
+        given(adminMapper.selectUser(2L)).willReturn(otherAdmin);
+
+        assertThat(codeOf(() -> service.lock(1L, 2L, new AdminDtos.LockRequest(true, "테스트")))).isEqualTo("409 CANNOT_LOCK_ADMIN");
+        verify(adminMapper, never()).updateLocked(anyLong(), anyString(), any());
+
+        AdminDtos.UserRow unlocked = service.lock(1L, 2L, new AdminDtos.LockRequest(false, null));
+        verify(adminMapper).updateUnlocked(eq(2L), any());
+        assertThat(unlocked.lockTypeCode()).isEqualTo(UserAccount.LOCK_AUTO_FAIL);
+    }
+
+    // FP-297 서비스 검사를 지난 뒤 잠그는 SQL이 0행이면(관리자 행은 SQL이 바꾸지 않음) 409 CANNOT_LOCK_ADMIN, 탈퇴였으면 기존처럼 409 ACCOUNT_WITHDRAWN.
+    @Test
+    void lockReturnsCannotLockAdminWhenSqlChangesNoRow() {
+        given(adminMapper.selectUser(7L)).willReturn(row(7L, "employee", CRYPTO.encrypt("홍길동"), "ACTIVE"));
+        given(adminMapper.updateLocked(eq(7L), anyString(), any())).willReturn(0);
+        assertThat(codeOf(() -> service.lock(1L, 7L, new AdminDtos.LockRequest(true, "테스트")))).isEqualTo("409 CANNOT_LOCK_ADMIN");
+
+        given(adminMapper.selectUser(7L)).willReturn(row(7L, "employee", CRYPTO.encrypt("홍길동"), "ACTIVE"), row(7L, "wd_7", "WITHDRAWN", "WITHDRAWN"));
+        assertThat(codeOf(() -> service.lock(1L, 7L, new AdminDtos.LockRequest(true, "테스트")))).isEqualTo("409 ACCOUNT_WITHDRAWN");
+        verify(systemLogMapper, never()).insertLog(eq("AUTH"), eq("admin-service"), anyString(), eq(1L), any());
+    }
+
+    // FP-297 목록·잠금 응답에 잠금 종류(lockTypeCode)를 그대로 싣는다.
+    @Test
+    void rowCarriesLockType() {
+        AdminRows.UserData lockedByAdmin = row(7L, "employee", CRYPTO.encrypt("홍길동"), "LOCKED");
+        lockedByAdmin.setLockTypeCode(UserAccount.LOCK_ADMIN);
+        given(adminMapper.selectUsers(any(), any(), any(), any(), anyBoolean(), anyInt(), anyInt()))
+                .willReturn(List.of(lockedByAdmin, row(8L, "member08", CRYPTO.encrypt("홍길동"), "ACTIVE")));
+        assertThat(service.list(null, null, null, null, null, null).items()).extracting(AdminDtos.UserRow::lockTypeCode)
+                .containsExactly("ADMIN", null);
+    }
+
     // ── ADM-07 ──
 
     @Test

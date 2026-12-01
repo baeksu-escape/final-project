@@ -206,6 +206,17 @@ export function validateName(value) {
   return ''
 }
 
+// FP-297 N-03-1·N-03-2 찾기 화면 이름 — 가입 형식을 보지 않고 저장된 이름과 같은지만 서버가 비교한다(시연 회원 "합성회원000001"처럼 숫자가 든 이름도 찾게).
+// 칸은 글자를 지우지 않고 최대 길이만 자르며, 빈 칸만 알린다. 최대 길이는 서버 AccountRules.NAME_MAX와 같다.
+export const FIND_NAME_MAX = 50
+export const filterFindName = (value) => String(value ?? '').slice(0, FIND_NAME_MAX)
+export function validateFindName(value) {
+  const text = String(value ?? '').trim()
+  if (!text) return '이름을 입력해 주세요.'
+  if (text.length > FIND_NAME_MAX) return `이름은 ${FIND_NAME_MAX}자 이하로 입력해 주세요.`
+  return ''
+}
+
 // N-02 휴대폰 앞자리는 010으로 고정하고, 가운데·끝 4자리씩 받는다.
 export const PHONE_PREFIX = '010'
 export function joinPhone(middle, last) {

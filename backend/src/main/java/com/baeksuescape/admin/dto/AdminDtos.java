@@ -48,8 +48,9 @@ public final class AdminDtos {
     // ── ADM-05·06 계정 목록·잠금 ──
 
     // 계정 한 줄. 이름은 가린 값, 최근 대안 점수·작성 글 신고 건수는 요약 값, 닉네임(FP-273)은 가리지 않은 값.
+    // FP-297 lockTypeCode: 잠긴 계정의 잠금 종류(AUTO_FAIL=10회 실패, ADMIN=관리자), 잠기지 않았으면 null.
     public record UserRow(Long userId, String loginId, String maskedName, String role, String workerTypeCode, Integer latestAltScore,
-            String status, int reportedPostCount, OffsetDateTime createdAt, OffsetDateTime lastLoginAt, String nickname) {
+            String status, int reportedPostCount, OffsetDateTime createdAt, OffsetDateTime lastLoginAt, String nickname, String lockTypeCode) {
     }
 
     public record PageResponse<T>(List<T> items, int page, int size, long totalCount) {
@@ -76,9 +77,9 @@ public final class AdminDtos {
             Map<String, Integer> altDataSummary) {
     }
 
-    // joinedAt은 'YYYY-MM-DD'.
+    // joinedAt은 'YYYY-MM-DD'. FP-297 lockTypeCode는 목록(UserRow)과 같은 뜻.
     public record MemberProfile(String loginId, String maskedName, String maskedEmail, String maskedPhone, String workerTypeCode,
-            String status, String joinedAt) {
+            String status, String joinedAt, String lockTypeCode) {
     }
 
     public record LatestAssessment(String requestId, Integer tradScore, Integer altScore, String altGradeBandCode, OffsetDateTime assessedAt) {

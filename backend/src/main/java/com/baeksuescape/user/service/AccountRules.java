@@ -126,10 +126,18 @@ public final class AccountRules {
     }
 
     // 가입 이름 오류 문구. 숫자·영문·기호·공백·자음만 입력은 거절한다. 문제없으면 null.
-    // FP-258 아이디·비밀번호 찾기도 이 규칙을 쓴다(AuthErrors.requireValidName). 관리자 계정 만들기는 쓰지 않는다.
+    // 관리자 계정 만들기는 쓰지 않는다. FP-297 아이디·비밀번호 찾기는 이 규칙 대신 findNameError를 쓴다.
     public static String nameError(String name) {
         if (name == null || name.isBlank()) return "이름을 입력해 주세요.";
         if (!NAME.matcher(name).matches()) return NAME_RULE_MESSAGE;
+        return null;
+    }
+
+    // FP-297 아이디·비밀번호 찾기 이름 오류 문구 — 가입 형식은 보지 않는다(숫자가 든 시연 회원 이름 "합성회원000001"도 찾을 수 있게).
+    // 빈 값과 최대 길이(NAME_MAX, 프론트 validation.js FIND_NAME_MAX와 같음)만 본다. 문제없으면 null. 같은지는 nameMatches로 비교한다.
+    public static String findNameError(String name) {
+        if (name == null || name.isBlank()) return "이름을 입력해 주세요.";
+        if (name.strip().length() > NAME_MAX) return "이름은 " + NAME_MAX + "자 이하로 입력해 주세요.";
         return null;
     }
 

@@ -65,7 +65,8 @@ public class SocialLoginService {
             String linkKey = store.issueLinkKey(new DevSocialStore.PendingLink(provider.name(), providerUserId));
             return AuthResponses.SocialExchange.linkRequired(linkKey, provider.key(), provider.devProfile());
         }
-        if (account.isLocked()) throw AuthErrors.accountLocked();
+        // FP-297 잠금 종류별 안내(로그인과 같은 AuthErrors.lockedFor).
+        if (account.isLocked()) throw AuthErrors.lockedFor(account);
         if (account.isAdmin()) throw AuthErrors.socialAdminNotAllowed();
         return AuthResponses.SocialExchange.linked(authService.confirmLogin(account));
     }
