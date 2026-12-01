@@ -725,6 +725,36 @@ class AuthServiceTest {
         assertThat(codeOf(() -> service.signup(signup("새닉네임", 1990, PHONE, true, "unknown-key")))).isEqualTo("400 SOCIAL_LINK_EXPIRED");
     }
 
+    // FP-291 리뷰: 키를 확인한 뒤 같은 소셜 계정이 다른 계정에 먼저 연결되면(동시 요청, DB UNIQUE) 500 대신 409 SOCIAL_ALREADY_LINKED이고
+    //   가입 트랜잭션 전체가 되돌아간다(커밋 없음). 가입 로그·환영 알림은 남지 않고, 연결 키는 지우지 않는다.
+    @Test
+    void 간편_로그인_가입_중_같은_소셜_계정이_먼저_연결되면_409이고_가입_전체를_되돌린다() {
+        givenInsertReturnsId(100L);
+        String key = socialStore.issueLinkKey(new DevSocialStore.PendingLink("KAKAO", "4123456789"));
+        willThrow(new org.springframework.dao.DuplicateKeyException("UK_USA_PROVIDER_USER"))
+                .given(socialMapper).insertLink(100L, "KAKAO", "4123456789");
+        PlatformTransactionManager transactionManager = mock(PlatformTransactionManager.class);
+        TransactionStatus status = new SimpleTransactionStatus();
+        given(transactionManager.getTransaction(any())).willReturn(status);
+
+        assertThatThrownBy(() -> serviceWithTransaction(transactionManager).signup(signup("새닉네임", 1990, PHONE, true, key)))
+                .isInstanceOfSatisfying(ApiException.class, e -> {
+                    assertThat(e.getStatus().value()).isEqualTo(409);
+                    assertThat(e.getCode()).isEqualTo("SOCIAL_ALREADY_LINKED");
+                    assertThat(e.getMessage()).isEqualTo(AuthErrors.SOCIAL_ALREADY_LINKED_MESSAGE);
+                });
+        // 계정 저장·인증 토큰 사용까지 같은 트랜잭션 안에서 했고, 그 트랜잭션은 커밋 없이 되돌린다.
+        InOrder order = inOrder(transactionManager, userMapper, socialMapper);
+        order.verify(transactionManager).getTransaction(any());
+        order.verify(userMapper).insertUser(any());
+        order.verify(socialMapper).insertLink(100L, "KAKAO", "4123456789");
+        order.verify(transactionManager).rollback(status);
+        verify(transactionManager, never()).commit(any());
+        verify(notificationService, never()).notifyQuietly(anyLong(), anyString(), anyString(), anyString(), anyString());
+        assertThat(systemLogs()).noneMatch(line -> line.contains("간편 로그인 연결"));
+        assertThat(socialStore.findLinkKey(key)).isPresent();
+    }
+
     // ---- FP-299 N-28-1 찾기·재설정·간편 로그인 연결 시스템 로그 ----
 
     // 지금까지 남긴 시스템 로그를 "구분|글|관련 회원" 줄로 꺼낸다.

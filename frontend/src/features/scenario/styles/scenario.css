@@ -143,6 +143,13 @@
 /* 예측 결과 요약(예측 조건 카드 안, 조건과 버튼 사이) — 두 칸에 이름(작게) 위, 큰 금액 아래. 플러스 초록·마이너스 빨강, 달 이름은 진하게 */
 .sc-forecast { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-3); transition: opacity .2s; }
 .sc-forecast.is-stale { opacity: .55; }
+/* 조건 + 결과 한 문장(12/01) — 두 칸 위 가로 전체, 옅은 파랑 면 한 줄. 선택 값은 진하게, 금액은 플러스 초록·마이너스 빨강 */
+.sc-forecast__sentence { grid-column: 1 / -1; margin: 0; padding: var(--sp-3) var(--sp-4); border-radius: var(--r); background: color-mix(in srgb, var(--pri) 6%, var(--panel));
+  color: var(--fg2); font-size: 14px; line-height: 1.6; font-variant-numeric: tabular-nums; }
+.sc-forecast__sentence b { color: var(--fg); font-weight: 700; }
+.sc-forecast__sentence .sc-forecast__em { font-weight: 800; }
+.sc-forecast__sentence .sc-pos { color: var(--mint); }
+.sc-forecast__sentence .sc-neg { color: var(--bad); }
 .sc-forecast__item { display: grid; gap: var(--sp-1); padding: var(--sp-4) var(--sp-5); border-radius: var(--r); background: var(--panel2); }
 .sc-forecast__item > span { display: flex; align-items: center; gap: var(--sp-2); color: var(--fg2); font-size: 13px; font-weight: 600; }
 .sc-forecast__month { padding: 1px 8px; border-radius: 999px; background: var(--panel); color: var(--fg); font-size: 12.5px; font-weight: 800; }

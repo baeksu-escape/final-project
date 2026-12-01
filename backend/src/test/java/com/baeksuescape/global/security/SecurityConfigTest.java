@@ -177,6 +177,15 @@ class SecurityConfigTest {
         }
     }
 
+    // FP-291 간편 로그인 시작 주소(GET)는 토큰 없이 열려 있다(anyRequest().permitAll()) — 401·403이 아니라 302.
+    // 보내는 곳은 각자 application.properties의 모드(DEV면 콜백 ?code=, REAL이면 Google 또는 키 없음 error)에 따라 다르므로 보지 않는다.
+    @Test
+    void 간편_로그인_시작_주소는_토큰_없이_부를_수_있다() throws Exception {
+        mvc.perform(get("/oauth2/authorization/google").param("nonce", "browser-nonce-1234567890"))
+                .andExpect(status().isFound())
+                .andExpect(header().exists(HttpHeaders.LOCATION));
+    }
+
     @Test
     void 허용한_출처의_CORS_미리_요청은_통과한다() throws Exception {
         mvc.perform(options("/api/members/me/__test/ping")

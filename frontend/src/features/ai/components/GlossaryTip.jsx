@@ -35,7 +35,7 @@ function useGlossaryTerm(term) {
   return entry
 }
 
-const BUBBLE_WIDTH = 280
+const BUBBLE_WIDTH = 320
 const EDGE_GAP = 8
 // ? 위쪽 공간이 이보다 좁으면(위쪽 고정 바 근처) 말풍선을 아래로 띄운다.
 const MIN_SPACE_ABOVE = 200

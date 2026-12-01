@@ -144,4 +144,13 @@ public final class AuthErrors {
     public static ApiException socialAdminNotAllowed() {
         return new ApiException(HttpStatus.FORBIDDEN, "SOCIAL_ADMIN_NOT_ALLOWED", "관리자 계정은 소셜 로그인을 쓸 수 없습니다.");
     }
+
+    // FP-291 리뷰: 간편 로그인 연결이 이미 있음(409) — 기존 계정 연결(AUTH-05)과, 가입 중 동시에 같은 소셜 계정이 먼저 연결된 경우(AUTH-06).
+    //   프론트 socialLoginConfig.js SOCIAL_ALREADY_LINKED_MESSAGE와 같은 문장.
+    public static final String SOCIAL_ALREADY_LINKED = "SOCIAL_ALREADY_LINKED";
+    public static final String SOCIAL_ALREADY_LINKED_MESSAGE = "이미 다른 계정과 연결된 간편 로그인이거나, 이 계정에 같은 간편 로그인이 연결돼 있습니다.";
+
+    public static ApiException socialAlreadyLinked() {
+        return new ApiException(HttpStatus.CONFLICT, SOCIAL_ALREADY_LINKED, SOCIAL_ALREADY_LINKED_MESSAGE);
+    }
 }

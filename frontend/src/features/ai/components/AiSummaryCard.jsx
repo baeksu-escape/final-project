@@ -5,6 +5,20 @@ import Notice from '../../../common/components/Notice.jsx'
 import { requestAiSummary } from '../api/aiSummaryApi.js'
 import '../styles/aiSummary.css'
 
+// AI 요약 문장 속 핵심 수치·상태를 색으로 구분한다(12/01) — +n점 상승 mint, -n점 하락·주의 bad, 그 밖의 n점 점수는 파랑 굵게, 좋음 mint.
+// 문장은 그대로 두고 맞는 조각만 <b>로 감싼다(글자를 바꾸지 않는다). 숫자는 tabular-nums.
+const SUMMARY_TOKEN = /([+＋][\d,]+(?:\.\d+)?점|[-−][\d,]+(?:\.\d+)?점|[\d,]+(?:\.\d+)?점|주의|좋음)/g
+function toneOf(token) {
+  if (/^[+＋]/.test(token) || token === '좋음') return 'is-up'
+  if (/^[-−]/.test(token) || token === '주의') return 'is-down'
+  return 'is-key'
+}
+function highlightSummary(text) {
+  return text.split(SUMMARY_TOKEN).map((part, index) => (index % 2 === 1
+    ? <b key={index} className={`ai-summary-card__mark ${toneOf(part)}`}>{part}</b>
+    : part))
+}
+
 // RPT-04 오류 코드별 안내 문구. AI_UNAVAILABLE은 다시 눌러도 같으므로 버튼을 숨긴다.
 function errorMessage(error) {
   const code = error?.data?.code
@@ -13,17 +27,28 @@ function errorMessage(error) {
   return 'AI 요약을 불러오지 못했어요.'
 }
 
-// N-31-2 AI 요약 카드 — 버튼을 누르면 RPT-04로 평가 한 건을 3문장으로 요약해 보여 준다.
-// 리포트를 열 때마다 버튼부터 보인다. 이미 저장된 요약이 있으면 버튼을 눌렀을 때 서버가 AI를 다시 부르지 않고 바로 돌려준다.
+// N-31-2 AI 요약 카드 — RPT-04로 평가 한 건을 3문장으로 요약해 보여 준다.
+// 12/01 범영 결정: 리포트를 열면 바로 요약을 불러온다(버튼을 누르지 않아도). 이미 저장된 요약이 있으면 서버가 AI를 다시 부르지 않고 바로 돌려주고,
+// 처음 한 번만 AI가 만든다. 실패하면 [다시 시도] 버튼을 보여 준다(AI_UNAVAILABLE은 다시 눌러도 같아 버튼을 숨긴다).
 export default function AiSummaryCard({ requestId }) {
   const [summary, setSummary] = useState('')
-  const [loading, setLoading] = useState(false)
+  const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const activeRef = useRef(true)
   useEffect(() => {
     activeRef.current = true
     return () => { activeRef.current = false }
   }, [])
+
+  // 처음 열 때 한 번 — loading은 true로 시작해 effect 안에서 바로 state를 바꾸지 않는다
+  useEffect(() => {
+    let alive = true
+    requestAiSummary(requestId)
+      .then((data) => alive && setSummary(data?.aiSummary ?? ''))
+      .catch((err) => alive && setError(err))
+      .finally(() => alive && setLoading(false))
+    return () => { alive = false }
+  }, [requestId])
 
   const handleClick = () => {
     setLoading(true)
@@ -46,20 +71,23 @@ export default function AiSummaryCard({ requestId }) {
       {summary ? (
         <>
           <div className="panel-sunk">
-            <p className="ai-summary-card__text">{summary}</p>
+            <p className="ai-summary-card__text">{highlightSummary(summary)}</p>
           </div>
           <p className="hint">AI가 만든 요약이라 틀릴 수 있어요 · 점수에 작용한 정도이지 원인은 아니에요</p>
         </>
       ) : (
         <>
-          <p className="hint">점수 차이와 크게 작용한 항목을 AI가 3문장으로 이어서 설명해 줘요.</p>
-          {error && <Notice type="warn">{errorMessage(error)}</Notice>}
-          {!unavailable && (
-            <div className="ai-summary-card__action">
-              <Button variant="primary" size="sm" disabled={loading} onClick={handleClick}>
-                {loading ? 'AI 요약을 만드는 중…' : 'AI 요약 보기'}
-              </Button>
-            </div>
+          {loading ? (
+            <p className="hint" role="status">점수 차이와 크게 작용한 항목을 AI가 3문장으로 정리하고 있어요…</p>
+          ) : (
+            <>
+              {error ? <Notice type="warn">{errorMessage(error)}</Notice> : <p className="hint">요약할 내용이 없어요.</p>}
+              {error && !unavailable && (
+                <div className="ai-summary-card__action">
+                  <Button variant="primary" size="sm" onClick={handleClick}>다시 시도</Button>
+                </div>
+              )}
+            </>
           )}
         </>
       )}

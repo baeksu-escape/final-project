@@ -45,7 +45,8 @@ import {
   MOCK_PHONE_CODE_TTL_SECONDS,
 } from './authMockData.js'
 import { countMockDailySend, countMockFailures, hitMockRate } from './authMockRateLimits.js'
-import { mockLinkKeyProviders, mockLinkKeys } from './socialLoginMockData.js'
+import { mockLinkKeyProviders, mockLinkKeys, mockSocialSettings } from './socialLoginMockData.js'
+import { SOCIAL_ALREADY_LINKED_MESSAGE, SOCIAL_ERROR_CODES } from '../socialLoginConfig.js'
 import { maskLogLoginId } from '../../admin/mocks/adminMockMasking.js'
 import { startAdminLoginChallenge } from '../../admin/mocks/adminLoginChallenges.js'
 
@@ -445,8 +446,13 @@ registerMockHandlers({
       throw new ApiError(409, '이미 사용 중인 닉네임입니다.', { code: AUTH_ERROR_CODES.DUPLICATE_NICKNAME })
     }
     // N-01-6 소셜 계정으로 가입하면 임시 연결 키가 함께 온다. 이메일 인증을 통과한 뒤에 키를 지운다.
+    // FP-291 리뷰: 서버와 같은 code를 붙인다(400 SOCIAL_LINK_EXPIRED). 연결 키를 지우면(mockLinkKeys.clear()) 가입 중 만료를 흉내 낼 수 있다.
     if (body.socialLinkKey !== undefined && !mockLinkKeys.has(body.socialLinkKey)) {
-      throw new ApiError(400, '소셜 로그인을 처음부터 다시 진행해 주세요.')
+      throw new ApiError(400, '소셜 로그인을 처음부터 다시 진행해 주세요.', { code: SOCIAL_ERROR_CODES.LINK_EXPIRED })
+    }
+    // FP-291 리뷰: 그사이 같은 소셜 계정이 다른 계정에 연결됨(서버는 연결 저장에서 409, 가입 전체를 되돌림) — 인증 토큰을 쓰기 전에 409.
+    if (body.socialLinkKey !== undefined && mockSocialSettings.alreadyLinked) {
+      throw new ApiError(409, SOCIAL_ALREADY_LINKED_MESSAGE, { code: SOCIAL_ERROR_CODES.ALREADY_LINKED })
     }
     // 휴대폰 토큰을 먼저 본다. 여기서 막히면 이메일 인증 토큰은 쓰지 않은 채로 남아 다시 가입할 수 있다.
     assertPhoneVerification(body.phoneVerificationToken, { purpose: PHONE_PURPOSES.SIGNUP, phone })
