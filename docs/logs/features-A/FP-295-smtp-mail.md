@@ -196,6 +196,85 @@
 - 잠금 알림은 로그인(AUTH-01)과 간편 로그인 연결(AUTH-05)이 같은 확인(`authenticate`)을 쓰므로 둘 다 적용된다.
 - `docs/spec/api/api_spec_a.md`에는 12/01 503 `EMAIL_SEND_FAILED`를 반영했다. `features.md`는 이번 범위가 아니라 고치지 않았다.
 
+## 🆕 PR 리뷰 반영 (12/01)
+### 무엇을, 왜
+- **지적 1 — 기본 이메일 형식이 느슨했다.**
+  - 아이디·비밀번호 찾기 인증코드와 관리자 업무 이메일은 기본 형식(`isBasicEmail`)을 쓴다.
+  - 이 검사가 `a,b@example.com`처럼 주소 목록으로 읽히는 값을 통과시켰다.
+  - 발송도 문자열 `setTo(String)`이라 받는 주소가 여러 개로 해석될 수 있었다.
+  - "받는 주소는 하나"를 입력 단계와 발송 단계 양쪽에서 지키게 했다.
+- **지적 2 — 관리자 로그인 상한 문구가 틀렸다.**
+  - 관리자 로그인이 하루 상한(503 `EMAIL_DAILY_LIMIT`)에 걸리면 화면이 "아이디 또는 비밀번호가 맞지 않습니다."로 안내했다.
+  - 상한 문구가 보이게 했다.
+
+### 바뀐 파일
+| 파일 | 변경 내용 (1줄) |
+|------|-----------------|
+| `backend/.../user/service/AccountRules.java` | `isBasicEmail`: 기존 구조·100자는 그대로 두고, 아래 글자가 하나라도 있으면 거절한다. `, ; < > " ( ) [ ] \ :`, 공백(유니코드 공백 포함), 제어 문자(C0·DEL·C1·BOM) |
+| `frontend/src/features/auth/validation.js` | `isBasicEmail` 같은 규칙. 판정이 같아지도록 Java는 유니코드 공백 + BOM, JS는 `\s`를 쓴다 |
+| `backend/.../user/service/email/SmtpEmailCodeSender.java` | 새 `recipientAddress`가 받는 주소를 `InternetAddress(주소, strict)` 한 개로 만들어 `setTo`에 넣는다(아래 설명) |
+| `frontend/src/features/auth/pages/LoginPage.jsx` | `toLoginErrorMessage`에 `EMAIL_DAILY_LIMIT` → `EMAIL_DAILY_LIMIT_MESSAGE` 분기(`EMAIL_SEND_FAILED` 바로 아래) |
+| `frontend/src/features/admin/mocks/adminLoginChallenges.js` | `mockAdminMailSettings.dailyLimitReached`(기본 false). 켜면 1분 재요청 검사 다음에 503 `EMAIL_DAILY_LIMIT`(서버와 같은 순서) |
+| 시험 `EmailVerificationServiceTest`·`AdminAccountServiceTest`·`SmtpEmailCodeSenderTest` | 시험 1개씩 추가(아래) |
+
+`SmtpEmailCodeSender`의 받는 주소 처리:
+- 다음 경우에는 메일을 만들기 전에 503 `EMAIL_SEND_FAILED`로 끝낸다.
+  - 여러 주소, 표시 이름, 그룹으로 해석된다.
+  - 입력과 다른 주소로 읽힌다.
+  - 주소가 null이다.
+- 잠금 알림 메일도 같은 발송 함수를 거친다.
+- 예외 문구와 로그에는 주소 원문이 없다. 로그는 `type=AddressException`만 남는다.
+
+`isBasicEmail`을 쓰는 곳은 고치지 않았다.
+- 찾기·재설정 인증코드(AUTH-07 `FIND_ID`·`RESET_PASSWORD`)는 400 `INVALID_INPUT` "이메일 형식이 올바르지 않습니다."다.
+- 관리자 추가 업무 이메일(ADM-07)도 400 `INVALID_INPUT`이다. 문구는 기존대로 "… 예) name@example.com"이 붙는다.
+- 프론트 `validateEmailParts('existing')`·`AddAdminForm`·mock 두 곳은 같은 함수라 함께 바뀐다.
+- 가입·이메일 변경 규칙(`isValidEmail`)은 바꾸지 않았다.
+
+### DB·API 변경
+- DB: 없음.
+- 설정: 없음.
+- API:
+  - 응답 모양은 그대로다.
+  - AUTH-07 찾기·재설정과 ADM-07 업무 이메일은 구분 문자가 든 값을 400으로 막는다. 이 값은 원래 형식 오류에 해당한다.
+
+### 확인
+- **백엔드 (바꾼 클래스만)** — `.\mvnw -s target\empty-settings.xml test "-Dtest=EmailVerificationServiceTest,AdminAccountServiceTest,SmtpEmailCodeSenderTest,AdminAuthServiceTest"` → 62건 통과.
+  - `EmailVerificationServiceTest` 27건, 새 시험: 아래 16개 값을 `FIND_ID`·`RESET_PASSWORD`로 보내면 모두 400 `INVALID_INPUT`이고 발송은 0건이다.
+    - 쉼표 2종, 세미콜론 2종, 꺾쇠, 따옴표
+    - 괄호, 대괄호, 역슬래시, 콜론
+    - 공백, 탭, 제어 문자, DEL, 전각 공백, BOM
+    - `a+b@example.com`·`first.last_x-y@example.co.kr`은 보낸다.
+  - `AdminAccountServiceTest` 14건, 새 시험:
+    - 업무 이메일에 쉼표·세미콜론·꺾쇠·따옴표가 있으면 400 `INVALID_INPUT`(`workEmail` 칸)이다.
+    - `ops+admin@avenue.example`은 형식 검사를 지나 중복 검사(409)까지 간다.
+  - `SmtpEmailCodeSenderTest` 7건, 새 시험:
+    - 다음 주소는 `send`·`sendAccountLocked` 모두 503 `EMAIL_SEND_FAILED`이고, 메일 생성·발송은 0번이다.
+      - `a,b@…`
+      - `x@…, y@…`
+      - `이름 <…>`
+      - 그룹(`group: m1@…;`)
+      - `a;b@…`
+      - null
+    - 로그에는 `kind=FIND_ID·ACCOUNT_LOCKED type=AddressException`만 있고 주소·코드는 없다.
+    - `a+b@example.com`은 받는 사람 1명(`To: a+b@example.com`)으로 보낸다.
+  - `AdminAuthServiceTest` 14건(관리자 상한 503 포함, 그대로)
+- **서버 전체 시험** — `SecurityConfigTest`·`UserApiContractTest`를 `"-Davenue.auth.email.mode=LOG"`로 실행 → 30건 통과.
+- **프론트**
+  - `npm run lint` 오류 0, `npm run build` 성공
+  - node로 `isBasicEmail`을 확인했다. 위와 같은 값과 `name <a@example.com>`, C1 제어 문자를 더한 18개는 거절된다. `+`·점·대문자 주소 4개는 통과한다.
+- **헤드리스 mock(로그인 화면)**
+  - `mockAdminMailSettings.dailyLimitReached = true`로 켜고 mock `admin`으로 로그인했다. 화면에 "오늘 인증 메일 발송량이 많아 잠시 보낼 수 없습니다. 내일 다시 시도해 주세요."가 나왔다.
+  - 끄면 기존처럼 "관리자 2단계 인증" 단계로 간다.
+  - mock 데이터는 브라우저 메모리뿐이라 바뀐 것이 없다.
+- **확인 못 함**
+  - 실제 Gmail로 구분 문자 주소를 보내 보지 않았다. 입력 단계에서 막히므로 실제로는 발송 단계까지 오지 않는다.
+  - 실제 서버·DB에서 관리자 상한 화면을 보지 않았다(mock 화면으로만 확인).
+
+### 남은 한계
+- 기존 DB에 구분 문자가 든 이메일이 이미 있으면 그 회원은 찾기 화면에서 400이 난다. 가입 규칙(`isValidEmail`)으로는 들어갈 수 없는 값이라 실제로는 없다고 본다.
+- 2단계 인증 화면의 [다시 보내기]가 상한에 걸리면 `AdminTwoFactorStep`이 `adminErrorMessage`로 서버 문구를 보여 준다. 그래서 상한 문구가 보이고, 이 화면은 고치지 않았다(코드로 확인, 화면에서는 보지 않음).
+
 ## 검수
 > 검수 담당: 문서 담당자 · 형상 관리자 · 조장 (`README.md` 참고)
 
