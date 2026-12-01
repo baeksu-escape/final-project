@@ -1,8 +1,11 @@
 package com.baeksuescape.chat.websocket;
 
 import java.io.IOException;
+import java.util.Comparator;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.BooleanSupplier;
 
 import org.slf4j.Logger;
@@ -27,21 +30,44 @@ public class ChatSessionRegistry {
     private static final String ADMIN_ROLE = "ROLE_ADMIN";
     // 인증에 실패했거나 더는 허용되지 않는 연결을 닫는 코드. 화면은 이 코드를 받으면 다시 연결하지 않는다.
     static final CloseStatus AUTH_FAILED = new CloseStatus(4401, "AUTH_FAILED");
+    // 계정당 연결 수를 넘겨 가장 오래된 연결을 닫는 코드. 화면은 다시 연결하지 않고 폴링한다(다시 연결하면 서로 밀어낸다).
+    static final CloseStatus TOO_MANY_CONNECTIONS = new CloseStatus(4409, "TOO_MANY_CONNECTIONS");
+    // 한 계정이 동시에 열어 둘 수 있는 연결 수(알림 SSE와 같은 값). 화면 탭 하나가 연결 하나를 쓴다.
+    static final int MAX_CONNECTIONS_PER_USER = 5;
     // 한 연결에 보내는 데 걸리는 시간(밀리초)과 밀린 데이터(바이트)의 한도. 넘으면 그 연결을 포기한다.
     private static final int SEND_TIME_LIMIT_MILLIS = 5_000;
     private static final int BUFFER_SIZE_LIMIT = 16 * 1024;
 
     private final Map<String, Connection> connections = new ConcurrentHashMap<>();
+    // 연결을 등록한 순서. 어느 연결이 가장 오래됐는지 가린다.
+    private final AtomicLong order = new AtomicLong();
 
     // 연결 하나의 주인과 보내기 통로. stillAllowed: 토큰이 만료되지 않았고 계정이 잠금·탈퇴가 아니면 true
-    private record Connection(AuthUser user, WebSocketSession session, BooleanSupplier stillAllowed) {
+    private record Connection(AuthUser user, WebSocketSession session, BooleanSupplier stillAllowed, long order) {
     }
 
     // 인증된 연결을 등록한다. 여러 스레드가 함께 보내도 안전한 통로로 감싼다.
+    // 같은 계정의 연결이 한도를 넘으면 가장 오래된 것부터 닫는다.
     public void register(AuthUser user, WebSocketSession session, BooleanSupplier stillAllowed) {
-        connections.put(session.getId(), new Connection(user,
-                new ConcurrentWebSocketSessionDecorator(session, SEND_TIME_LIMIT_MILLIS, BUFFER_SIZE_LIMIT), stillAllowed));
+        List<String> oldest;
+        // 같은 계정이 동시에 연결해도 개수를 정확히 세도록 등록과 고르기를 함께 잠근다. 닫기는 잠금 밖에서 한다.
+        synchronized (order) {
+            connections.put(session.getId(), new Connection(user,
+                    new ConcurrentWebSocketSessionDecorator(session, SEND_TIME_LIMIT_MILLIS, BUFFER_SIZE_LIMIT),
+                    stillAllowed, order.incrementAndGet()));
+            oldest = overLimit(user.userId());
+        }
+        oldest.forEach(id -> drop(id, TOO_MANY_CONNECTIONS));
         send(session.getId(), "{\"type\":\"AUTH_OK\"}");
+    }
+
+    // 이 계정의 연결 가운데 한도를 넘는 만큼을 오래된 것부터 고른다.
+    private List<String> overLimit(long userId) {
+        List<Map.Entry<String, Connection>> mine = connections.entrySet().stream()
+                .filter(entry -> entry.getValue().user().userId() == userId)
+                .sorted(Comparator.comparingLong((Map.Entry<String, Connection> entry) -> entry.getValue().order()))
+                .toList();
+        return mine.stream().limit(Math.max(mine.size() - MAX_CONNECTIONS_PER_USER, 0)).map(Map.Entry::getKey).toList();
     }
 
     public void remove(WebSocketSession session) {

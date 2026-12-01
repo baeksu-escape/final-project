@@ -359,7 +359,7 @@
 | ID | 메서드 · 경로 | 기능 | 주요 표 | 인증 | 상태 |
 |---|---|---|---|---|---|
 | CHAT-01 | `GET /api/members/me/chat/messages?afterId&beforeId` | N-07-2 내 대화 보기(50개씩, 문의한 적 없으면 `roomId` null) 🆕 11/30 | `CHAT_ROOM`, `CHAT_MESSAGE` | USER | ✅ 🆕 11/30 |
-| CHAT-02 | `POST /api/members/me/chat/messages` | N-07-1 문의 보내기(`content` 500자, 첫 전송 때 방 생성) 🆕 11/30 | `CHAT_ROOM`, `CHAT_MESSAGE` | USER | ✅ 🆕 11/30 |
+| CHAT-02 | `POST /api/members/me/chat/messages` | N-07-1 문의 보내기(`content` 500자, 첫 전송 때 방 생성) 🆕 11/30. 1분 5건을 넘으면 429 `CHAT_SEND_LIMIT`(시연용 값) 🆕 12/01 | `CHAT_ROOM`, `CHAT_MESSAGE` | USER | ✅ 🆕 11/30 |
 | CHAT-03 | `POST /api/members/me/chat/read` | N-07-5 읽음 처리(`lastMessageId`) 🆕 11/30 | `CHAT_ROOM` | USER | ✅ 🆕 11/30 |
 | CHAT-04 | `GET /api/members/me/chat/unread-count` | N-07-5 안 읽은 답장 수 🆕 11/30 | `CHAT_ROOM`, `CHAT_MESSAGE` | USER | ✅ 🆕 11/30 |
 | CHAT-05 | `GET /api/admin/chat/rooms?page&size&q` | N-07-3 문의 목록(최근 메시지 순, `size` 기본 20·최대 50) 🆕 11/30. 닉네임 검색 `q`(선택, 20자까지)와 잠긴 회원 여부 `locked` 🆕 12/01 | `CHAT_ROOM`, `CHAT_MESSAGE`, `APP_USER` | ADMIN | ✅ 🆕 11/30 |
@@ -368,7 +368,7 @@
 | CHAT-08 | `POST /api/admin/chat/rooms/{roomId}/read` | N-07-5 읽음 처리(관리자끼리 함께 씀) 🆕 11/30 | `CHAT_ROOM` | ADMIN | ✅ 🆕 11/30 |
 | CHAT-09 | `GET /api/admin/chat/unread-count` | N-07-5 안 읽은 문의 메시지 수 🆕 11/30 | `CHAT_ROOM`, `CHAT_MESSAGE` | ADMIN | ✅ 🆕 11/30 |
 
-- 새 메시지는 웹소켓 `/ws/chat`이 방 번호 신호만 보낸다(N-07-6). 본문은 CHAT-01·06으로 읽는다.
+- 새 메시지는 웹소켓 `/ws/chat`이 방 번호 신호만 보낸다(N-07-6). 본문은 CHAT-01·06으로 읽는다. 연결은 계정당 5개까지이고 넘으면 가장 오래된 것을 `4409`로 닫는다 🆕 12/01.
 - 없는 방은 404 `CHAT_ROOM_NOT_FOUND`. 요청·응답 상세와 웹소켓 규칙은 [B팀 명세서](api_spec_b.md) 10장.
 
 ---
