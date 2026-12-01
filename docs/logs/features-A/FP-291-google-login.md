@@ -148,6 +148,84 @@
 - **SecurityConfigTest 고친 점:** 시험이 각자 `src/main/resources/application.properties`도 읽는다. 사용자 파일이 REAL이면 시작 주소가 키 없음 error로 가서, 1차의 "콜백 `?code=`" 기대가 깨졌다(파일은 열지 않았다). 시작 주소가 토큰 없이 302인지만 보도록 바꿨다.
 - **확인 못 함:** 2차 nonce가 붙은 실제 Google 흐름은 사용자가 다시 확인한다.
 
+## 3차 (2026-12-01) — develop 병합·카카오·네이버 추가
+- **develop 병합 충돌 해결** (develop f71c8e05를 이 브랜치에 병합하는 중, 병합 커밋은 만들지 않고 스테이징까지만 했다)
+
+  | 파일 | 충돌 | 해결 |
+  |---|---|---|
+  | `.env.example` | 같은 자리에 FP-291 Google 키 두 줄과 FP-305 검색 서버 줄(`COMPOSE_PROFILES`)이 들어옴 | 둘 다 남김(Google 블록 → 빈 줄 → 검색 서버 블록) |
+  | `SocialLoginService.java` | FP-299는 연결 로그 `authLog`와 6인자 생성자(… `AuthEventLog`), FP-291은 제공자 맵과 5·6인자 생성자(… `List<SocialOAuthClient>`) | 필드는 둘 다 남김(`authLog`, `clients`). develop의 6인자 생성자는 그대로 두고, `@Autowired` 7인자 생성자(… `AuthEventLog`, `List<SocialOAuthClient>`)를 만듦. FP-291의 로그 없는 5·6인자 생성자는 연결(`link`)에서 `authLog`가 비어 오류가 나므로 7인자로 합침 |
+  | `SocialLoginRealModeTest.java`(충돌 표시는 없었지만 병합 뒤 컴파일 오류) | develop에서 `AuthService` 생성자가 17인자(… `AuthEventLog`)가 됨 | 시험이 `AuthEventLog`를 만들어 `AuthService`·`SocialLoginService`(7인자)에 넘기게 고침 |
+
+  - 그 밖의 파일(develop의 FP-299 인증 로그, FP-305 검색 등)은 자동 병합 그대로다.
+  - 병합 직후 시험이 모두 통과했다: `SocialLoginRealModeTest` 10, `SocialAndMyPageServiceTest` 19, `GoogleOAuthClientTest` 4, `AuthServiceTest` 60, `AvenuePropertiesTest` 7.
+- **카카오·네이버 추가** — Google과 같은 흐름이다(state 10분·1회용, nonce 해시 바인딩, 502 `SOCIAL_PROVIDER_FAILED`, 관리자 차단, 잠금·탈퇴 처리).
+  - **공통:** `OAuthHttpSupport`(새)로 시간 제한(연결 3초·읽기 5초)·502 변환·로그 가림·폼 가림을 세 제공자가 함께 쓴다. `GoogleOAuthClient`는 이 도우미를 쓰게만 바꿨다(공개 상수·로그 문구 그대로).
+  - **카카오:**
+    - `KakaoOAuthClient`(새). 인증 주소에 scope를 넣지 않는다(동의항목에 없는 값을 요청하면 카카오가 오류를 낸다).
+    - 숫자 `id`를 문자열로 저장한다.
+    - 닉네임은 `kakao_account.profile.nickname`, 없으면 `properties.nickname`을 쓴다.
+    - 이메일은 유효·인증된 주소일 때만 쓴다. 비즈 앱이 아니면 오지 않는다. 이름은 null이다.
+  - **네이버:**
+    - `NaverOAuthClient`(새). 토큰 요청에 state를 함께 보낸다.
+    - 오류도 200 + `error`로 오므로 502로 바꾼다. `resultcode`가 `00`이 아니면 502다.
+    - `response.id`·`name`·`email`을 쓴다.
+  - **결정(12/01 우찬):**
+    - 카카오 닉네임은 가입 화면 **닉네임 칸 초안**으로만 넣고, 이름 칸은 비운다(실명이 아니다).
+    - 이메일을 못 받았을 때 안내는 **가입 화면** 이메일 칸 위에 둔다.
+  - **응답 필드 추가:** AUTH-04 `profile.nickname`(카카오만 값, Google·네이버·DEV는 null). 기존 필드는 그대로다.
+- **바뀐 파일(3차)**
+
+  | 영역 | 파일 | 바꾼 것 |
+  |---|---|---|
+  | 서버 | `social/OAuthHttpSupport`(새)·`KakaoOAuthClient`(새)·`NaverOAuthClient`(새) | 공통 호출 규칙, 두 제공자 연동 |
+  | 서버 | `GoogleOAuthClient` | 공통 도우미 사용(동작·로그 그대로) |
+  | 서버 | `SocialOAuthClient`·`SocialUser` | state를 받는 `fetchUser` 기본 메서드, `nickname`(기존 3인자 생성자 유지) |
+  | 서버 | `SocialLoginService` | 병합 해결, `keysFor`에 카카오·네이버, state·nickname 전달 |
+  | 서버 | `AvenueProperties`·`AuthResponses` | `social.kakao`·`social.naver` 키, `SocialProfile.nickname`(2인자 생성자 유지) |
+  | 설정 | `application.properties.example`·`.env.example` | 카카오·네이버 키 네 줄(값 없음)·Redirect URI 안내 / 병합 해결 |
+  | 프론트 | `socialLoginConfig.js` | 이메일 없음 안내 문구, 주석 |
+  | 프론트 | `SocialLinkPage.jsx`·`SignupPage.jsx` | 닉네임·제공자 넘기기, 닉네임 칸 초안, 이메일 없음 안내(기존 `hint` 클래스) |
+  | 프론트 | `socialLoginApi.js`·`SocialCallbackPage.jsx` | 주석 |
+  | 프론트 | `mocks/socialLoginMockData.js`·`socialLoginMockHandlers.js` | 처음 연결 프로필을 제공자별로(카카오는 닉네임만) |
+  | 시험 | `KakaoOAuthClientTest`(새)·`NaverOAuthClientTest`(새)·`OAuthClientTestSupport`(새) | 아래 |
+  | 시험 | `SocialLoginRealModeTest`·`AvenuePropertiesTest`·`UserApiContractTest` | 카카오·네이버 흐름, 기본 키 없음, `profile.nickname` |
+  | 문서 | `api_definition.md`·`api_spec_a.md`·`backend/README.md` | 카카오·네이버 설정·Redirect URI·이메일 미제공 한계 |
+
+- **확인함** (바꾼 클래스만, 실제 카카오·네이버 호출 없음 — MockRestServiceServer)
+
+  | 시험 | 건수 | 본 것 |
+  |---|---|---|
+  | `KakaoOAuthClientTest` (새) | 4 | 인증 주소(scope 없음), 숫자 id → 문자열, 닉네임 두 위치, 유효·인증된 이메일만, 토큰 400·500·시간 초과·access_token 없음·사용자 401·id 없음·숫자 아님·음수·소수 → 502, 로그·오류에 시크릿·code·토큰 없음 |
+  | `NaverOAuthClientTest` (새) | 3 | 인증 주소, 토큰 폼에 state, id·name·email, 200 + error·500·시간 초과·access_token 없음·401·resultcode 이상·response 없음·id 없음 → 502, 로그에 비밀값·오류 설명 없음 |
+  | `GoogleOAuthClientTest` | 4 | 고치지 않고 통과(공통 도우미로 옮긴 뒤에도 로그 문구 같음) |
+  | `SocialLoginRealModeTest` | 14 (새 4) | 카카오 LINK_REQUIRED(닉네임만, `PendingLink("KAKAO","4123456789")`), 네이버 토큰에 state·이름·이메일, 다른 nonce·만료 state는 제공자 호출 없이 400, 카카오 연결 관리자 403·회원 로그인, 키 없는 제공자만 `social_provider_not_configured`, 네이버 오류 502 |
+  | `SocialAndMyPageServiceTest` | 19 | DEV 흐름 그대로 |
+  | `AvenuePropertiesTest` | 7 | 카카오·네이버 기본 키 없음 |
+  | `AuthServiceTest` | 60 | 병합 뒤 그대로 |
+  | `SecurityConfigTest`·`UserApiContractTest` (`"-Davenue.auth.email.mode=LOG"`) | 15·17 | 전체 컨텍스트에서 새 빈 연결, 교환 응답 `profile.nickname` |
+
+  - `npm run lint` 오류 0, `npm run build` 성공.
+  - 헤드리스 mock(세 버튼):
+    - 연결된 계정(`LINKED`)은 Google·카카오·네이버 모두 `/home`으로 간다.
+    - 처음 연결(`NEW_ACCOUNT`)은 `/oauth/link`("{제공자} 계정을 처음 연결합니다") → [새로 가입] → `/signup`으로 간다.
+    - 가입 화면 미리 채움:
+      - 카카오: 이름 빈 값, 닉네임 "카카오테스트", 이메일 빈 값
+      - Google·네이버: 이름 "소셜테스트", 이메일 채움, 닉네임 빈 값
+    - 가입 3단계(이메일)까지 진행하면 카카오만 "카카오 계정에서는 이메일을 받지 못했어요. 이메일을 직접 입력하고 인증해 주세요."가 보이고, 네이버는 안내가 없다.
+- **확인 못 함:**
+  - 실제 카카오·네이버 로그인(다음 단계에서 사용자와 확인)
+  - 실제 카카오 앱에서 이메일 동의항목이 정말 없는지(비즈 앱 여부)
+  - 네이버 개발 중 상태의 멤버 제한
+- **다음 사람이 알아야 할 것:**
+  - 카카오 Client Secret은 콘솔에서 켜야 한다. 우리 서버는 ID·시크릿이 둘 다 있어야 그 제공자를 쓴다(Google과 같은 규칙).
+  - 카카오 가입자는 닉네임을 그대로 쓰면 중복일 수 있어, 닉네임 중복 확인은 지금처럼 거친다.
+  - Docker는 각자 `application.properties`(설정 폴더 연결)와 `.env` 환경변수를 읽으므로 docker-compose를 고치지 않았다. 견본의 네 줄을 내 파일에 넣어야 한다.
+- **팀 안내**
+  - 키가 없는 PC는 바꿀 것이 없다(DEV 그대로). REAL로 바꿔도 키 없는 제공자는 "쓸 수 없음" 안내만 나온다.
+  - REAL로 카카오·네이버를 쓰는 PC만 환경변수 4개(`AVENUE_SOCIAL_KAKAO_CLIENT_ID`·`_SECRET`, `AVENUE_SOCIAL_NAVER_CLIENT_ID`·`_SECRET`)를 넣고, `application.properties`에 견본의 네 줄을 더한다.
+  - DB 변경은 없다(기존 `USER_SOCIAL_ACCOUNT`).
+
 ## 검수
 > 검수 담당: 문서 담당자 · 형상 관리자 · 조장 (`README.md` 참고)
 

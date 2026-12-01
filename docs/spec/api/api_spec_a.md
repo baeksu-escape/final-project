@@ -3,6 +3,7 @@
 > A팀(우찬·경환) API의 요청·응답 상세다. 관리: A팀. 작성 규칙은 [README](README.md) 3장, 전체 목록과 ID는 [API 정의서](api_definition.md)에 있다.
 >
 > - **원본:** 우찬 님 「A팀 API 명세 — 반영 요청(11/16)」. develop `bfe6b94`(PR #50·#52·#53 병합 후)의 실제 Spring Controller·DTO에서 뽑은 내용이다. 🆕 11/18 이 파일로 옮겼다(그 전에는 정의서에 요약만 있었다). 그 뒤 코드가 바뀌면 A팀이 이 파일을 고친다.
+> - 🆕 최근 변경 (12/01, FP-291 3차): 간편 로그인 REAL 모드에 카카오·네이버 추가(Google과 같은 state·nonce·502 규칙). AUTH-04 응답 `profile.nickname` 추가(카카오 닉네임, 이메일은 `null`일 수 있음)
 > - 🆕 최근 변경 (12/01, FP-291): 간편 로그인 REAL 모드(Google) — 시작 주소가 Google로 보내고, AUTH-04 요청에 `state`·`nonce` 추가(REAL 필수, 2차: 시작한 브라우저만 교환 — 로그인 CSRF 막기, 시작 주소 `?nonce=`), 새 오류 400 `INVALID_SOCIAL_STATE`·`SOCIAL_PROVIDER_NOT_CONFIGURED`, 502 `SOCIAL_PROVIDER_FAILED`, REAL 응답 `devMode: false`(AUTH-04·05)
 > - 🆕 최근 변경 (11/30, FP-297): 잠금 종류(`lockTypeCode` `AUTO_FAIL`·`ADMIN`, DDL C21). AUTH-01·04·05 잠긴 계정은 비밀번호와 상관없이 423, 관리자가 잠근 회원 423 `ACCOUNT_LOCKED_BY_ADMIN`, 관리자 계정은 10회째부터 잠그지 않고 30분 429. AUTH-08(재설정)·10 관리자가 잠근 회원 423, 찾기 이름은 빈 값·50자만 400(가입 형식 안 봄, AUTH-09도). ADM-06 관리자 계정 잠금 409 `CANNOT_LOCK_ADMIN`, ADM-05·06·08 `lockTypeCode` 추가. 보완: AUTH-10 지금과 같은 비밀번호 400 `SAME_PASSWORD`(MEM-04와 같음), 관리자 계정은 잠그는 SQL에서도 잠기지 않음
 > - 🆕 최근 변경 (11/27, FP-258 PR #173 검수): AUTH-06 필수 동의 `agreeTerms`·`agreePrivacy` 각각 검사(`agreeCreditInfo` 삭제), AUTH-06·10, MEM-04 64자 초과 문구, AUTH-01·05 10회째 잠기는 관리자·AUTH-11 잠긴 관리자 423 `ADMIN_ACCOUNT_LOCKED`, AUTH-01·05 IP 실패 제한을 요청 전에 셈, AUTH-07·14 하루 상한을 동시 요청에도 지킴
@@ -45,7 +46,7 @@
 | AUTH-01 | `POST /api/auth/login` | `{ loginId, password }` | 일반: `{ accessToken, user }`<br>관리자: `{ twoFactorRequired: true, challengeToken, maskedEmail }` | 없음 | ✅ (관리자 응답 추가) 🆕 11/26 FP-258 틀리면 401, 5회째 실패하면 5분 동안 비밀번호와 상관없이 429 `LOGIN_TEMPORARILY_BLOCKED`(남은 분 문구, 제한 중 횟수 그대로), 누적 10회째 잠금 423. 잠긴 계정은 틀리면 401·맞으면 423 그대로. 🆕 11/27 잠긴 관리자가 맞으면 423 `ADMIN_ACCOUNT_LOCKED`(비밀번호 찾기 안내 없음). 🆕 11/30 FP-297 잠긴 계정은 **비밀번호와 상관없이 423**(횟수 안 셈): 10회 실패 `ACCOUNT_LOCKED`, 관리자가 잠근 회원 `ACCOUNT_LOCKED_BY_ADMIN`, 관리자 `ADMIN_ACCOUNT_LOCKED`. 관리자 계정은 10회째와 그 뒤 실패마다 잠그지 않고 30분 429 `LOGIN_TEMPORARILY_BLOCKED` |
 | AUTH-02 | `POST /api/auth/logout` | — | `{}` | ACCESS | ✅ |
 | AUTH-03 | `GET /api/auth/me` | — | `{ user }` | ACCESS | ✅ |
-| AUTH-04 | `POST /api/auth/social/exchange` | `{ code, state, nonce }` 🆕 12/01 (`state`·`nonce`는 REAL만) | `{ result: LINKED \| LINK_REQUIRED, accessToken, user, linkKey, provider, profile, devMode }` | 없음 | ✅ 🆕 11/30 FP-297 연결된 계정이 잠겼으면 AUTH-01과 같은 잠금 종류별 423 |
+| AUTH-04 | `POST /api/auth/social/exchange` | `{ code, state, nonce }` 🆕 12/01 (`state`·`nonce`는 REAL만) | `{ result: LINKED \| LINK_REQUIRED, accessToken, user, linkKey, provider, profile, devMode }` | 없음 | ✅ 🆕 11/30 FP-297 연결된 계정이 잠겼으면 AUTH-01과 같은 잠금 종류별 423. 🆕 12/01 FP-291 3차: REAL 제공자 Google·카카오·네이버(같은 state·nonce 규칙). 응답 `profile`에 `nickname` 추가 — 카카오는 실명 대신 닉네임만(가입 화면 닉네임 칸 초안), 이메일은 비즈 앱이 아니면 `null`(가입 화면에서 직접 입력·인증). 네이버는 `name`·`email` |
 | AUTH-05 | `POST /api/auth/social/link` | `{ linkKey, loginId, password }` | `{ accessToken, user }` | 없음 | ✅ 🆕 11/30 FP-297 아이디·비밀번호 확인은 AUTH-01과 같은 규칙(잠긴 계정 늘 423, 관리자 30분 제한). 관리자가 잠근 회원은 423 `ACCOUNT_LOCKED_BY_ADMIN` — 콜백·계정 연결 화면 모두 관리자 문의 안내(PR #205 검수) |
 | AUTH-06 | `POST /api/auth/signup` | `{ loginId, name, nickname, phone, email, password, birthYear, ageGroup, agreeTerms, agreePrivacy, agreeMarketing, emailVerificationToken, socialLinkKey, phoneVerificationToken }` 🆕 11/27 | `{ userId }` | 없음 | ✅ (🆕 11/18 `phoneVerificationToken` 필수, 아래 설명) |
 | AUTH-07 | `POST /api/auth/email/send` | `{ email, purpose, loginId }` | `{ expiresInSeconds }` | 없음 | ✅ 🆕 11/26 `purpose`에 `FIND_ID`(가입 여부와 상관없이 보냄). 🆕 11/27 이메일 형식은 `SIGNUP`·`CHANGE_EMAIL`만 새 규칙, `FIND_ID`·`RESET_PASSWORD`는 기본 형식(@·점·100자)만 본다(기존 이메일 허용) |
@@ -60,7 +61,7 @@
 | AUTH-16 🆕 11/27 | `POST /api/auth/login-id/check` | `{ loginId }` | `{ available }` | 없음 | ✅ (FP-258 12차, 🆕 11/27 13차-1 정의서 행 추가) |
 
 - `user` = `{ userId, name, role, jobType, hasScore }`
-- 🆕 12/01 **간편 로그인 REAL 모드**(FP-291, Google만. `avenue.auth.social.mode=REAL`, 기본은 DEV)
+- 🆕 12/01 **간편 로그인 REAL 모드**(FP-291, Google·🆕 3차 카카오·네이버. `avenue.auth.social.mode=REAL`, 기본은 DEV)
   - 시작 주소 `GET /oauth2/authorization/{provider}`(302):
     - DEV는 지금처럼 프론트 콜백 `?code=`로 보낸다.
     - REAL은 서버가 state(10분, 1회용, 시작한 제공자와 묶음)를 만들어 Google 인증 주소로 보낸다(`response_type=code`, `client_id`, `redirect_uri`=`avenue.auth.social.callback-url`, `scope=openid email profile`, `state`).
@@ -70,9 +71,9 @@
       | 값 | 뜻 |
       |---|---|
       | `invalid_provider` | 모르는 제공자 |
-      | `social_provider_not_configured` | 키 없음, 카카오·네이버 |
+      | `social_provider_not_configured` | 그 제공자 키 없음(🆕 3차: 카카오·네이버도 키가 있으면 쓴다) |
       | `social_busy` | state가 1만 건 쌓임 |
-      | `access_denied` | 사용자가 Google에서 취소 |
+      | `access_denied` | 사용자가 제공자 화면에서 취소 |
       | `social_nonce_missing` | 🆕 12/01 2차: REAL 시작에 `nonce`가 없거나 16~128자가 아님 |
 
   - 🆕 12/01 2차 **로그인 CSRF 막기**:
@@ -91,6 +92,18 @@
     6. 기존 처리로 넘긴다(연결 계정 로그인, 처음이면 `LINK_REQUIRED`, 관리자 403, 잠김은 종류별 423, 탈퇴 회원은 다시 연결).
   - `profile.email`은 `email_verified=true`일 때만 채우고, 아니면 `null`(가입 화면에 미리 채우지 않음)이다. `devMode`는 `false`다. `USER_SOCIAL_ACCOUNT.PROVIDER_USER_ID`에는 Google `sub`를 저장한다.
   - state는 한 번 쓰면(실패해도) 다시 쓸 수 없다. client secret·code·액세스 토큰은 로그·오류 문구·응답에 남기지 않는다.
+  - 🆕 12/01 3차 **카카오·네이버**(같은 시작·state·nonce·교환 순서, 같은 콜백 주소 `avenue.auth.social.callback-url`):
+
+    | | 카카오 | 네이버 |
+    |---|---|---|
+    | 인증 주소 | `https://kauth.kakao.com/oauth/authorize` (`response_type=code`, `client_id`(REST API 키), `redirect_uri`, `state`, scope 없음) | `https://nid.naver.com/oauth2.0/authorize` (`response_type=code`, `client_id`, `redirect_uri`, `state`) |
+    | 토큰 | `POST https://kauth.kakao.com/oauth/token` (`client_secret` 포함) | `POST https://nid.naver.com/oauth2.0/token` (`state` 함께 전송, 오류도 200 + `error` → 502) |
+    | 사용자 | `GET https://kapi.kakao.com/v2/user/me` | `GET https://openapi.naver.com/v1/nid/me` (`resultcode`가 `00`이 아니면 502) |
+    | `PROVIDER_USER_ID` | 숫자 `id`를 문자열로 | `response.id` |
+    | `profile` | `name: null`, `nickname`(닉네임 칸 초안), `email`은 유효·인증된 주소일 때만(비즈 앱이 아니면 `null`) | `name`·`email`, `nickname: null` |
+
+    - 키: `avenue.auth.social.{kakao|naver}.client-id`·`client-secret`(환경변수 `AVENUE_SOCIAL_KAKAO_CLIENT_ID` 등). 없으면 그 제공자만 `social_provider_not_configured`.
+    - 카카오 이메일이 없으면 가입 화면 이메일 칸이 비고 "카카오 계정에서는 이메일을 받지 못했어요…" 안내가 나오며, 기존 이메일 인증(AUTH-07·08)을 거친다.
 - AUTH-11·12의 토큰 필드 이름은 `token`이다(AUTH-01은 `accessToken`). 화면은 둘 다 받는다.
 - 관리자 [다시 보내기]는 별도 경로 없이 AUTH-01을 다시 부른다(1분에 1번, 넘으면 429).
 - 🆕 11/18 **AUTH-06 가입 검사**(칸 오류는 모두 400 `INVALID_INPUT` + `fieldErrors`)
@@ -238,7 +251,7 @@
 | 429 | `TOO_MANY_REQUESTS` 🆕 11/27 | 같은 IP 반복 시도 제한(AUTH-01·05 실패, AUTH-13·16, AUTH-07·14) — "… 요청이 너무 많습니다. N분 뒤에 다시 시도해 주세요." |
 | 429 | `CODE_SEND_DAILY_LIMIT` 🆕 11/27 | 같은 이메일·휴대폰 인증코드 하루 10회 초과(AUTH-07·14) |
 | 503 | `ALT_DATA_SOURCE_UNAVAILABLE` | 기관 응답 파일 폴더 없음 |
-| 502 | `SOCIAL_PROVIDER_FAILED` 🆕 12/01 | AUTH-04 REAL: Google 토큰·사용자 정보 요청 실패(Google 오류·시간 초과·잘못된 응답) — "간편 로그인에 실패했습니다. 다시 시도해 주세요." (FP-291). 501 `SOCIAL_MODE_NOT_SUPPORTED`는 더 쓰지 않는다 |
+| 502 | `SOCIAL_PROVIDER_FAILED` 🆕 12/01 | AUTH-04 REAL: 제공자(Google·카카오·네이버) 토큰·사용자 정보 요청 실패(제공자 오류·시간 초과·잘못된 응답, 네이버의 200 + `error` 응답 포함) — "간편 로그인에 실패했습니다. 다시 시도해 주세요." (FP-291). 501 `SOCIAL_MODE_NOT_SUPPORTED`는 더 쓰지 않는다 |
 
 ## 6. 2차로 넘긴 것
 

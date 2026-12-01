@@ -25,7 +25,7 @@
 - 제공자마다 가짜 사용자가 하나라서, 먼저 연결한 계정 하나로만 그 제공자 로그인이 된다.
 - 응답에는 `devMode: true`가 붙는다.
 
-🆕 12/01 FP-291 `REAL`이면 **실제 Google**로 로그인한다. 카카오·네이버는 아직 연동이 없어 "쓸 수 없음" 안내로 돌아온다.
+🆕 12/01 FP-291 `REAL`이면 **실제 Google·카카오·네이버**로 로그인한다(3차에서 카카오·네이버 추가). 키를 넣은 제공자만 쓰이고, 키가 없는 제공자는 "쓸 수 없음" 안내로 돌아온다.
 
 > **팀 안내(간편 로그인 REAL)**
 > - `application.properties`는 각자 파일이다. REAL을 쓰려면 견본의 google 두 줄을 내 파일에 넣고, 환경변수 `AVENUE_SOCIAL_GOOGLE_CLIENT_ID`·`AVENUE_SOCIAL_GOOGLE_CLIENT_SECRET`을 넣는다. 키 값은 담당자에게 따로 받는다.
@@ -43,11 +43,30 @@
 |---|---|---|
 | `AVENUE_SOCIAL_GOOGLE_CLIENT_ID` | `avenue.auth.social.google.client-id` | Google OAuth 클라이언트 ID |
 | `AVENUE_SOCIAL_GOOGLE_CLIENT_SECRET` | `avenue.auth.social.google.client-secret` | Google OAuth 클라이언트 보안 비밀번호 |
+| `AVENUE_SOCIAL_KAKAO_CLIENT_ID` 🆕 | `avenue.auth.social.kakao.client-id` | 카카오 앱 REST API 키 |
+| `AVENUE_SOCIAL_KAKAO_CLIENT_SECRET` 🆕 | `avenue.auth.social.kakao.client-secret` | 카카오 Client Secret(콘솔에서 켠 값) |
+| `AVENUE_SOCIAL_NAVER_CLIENT_ID` 🆕 | `avenue.auth.social.naver.client-id` | 네이버 애플리케이션 Client ID |
+| `AVENUE_SOCIAL_NAVER_CLIENT_SECRET` 🆕 | `avenue.auth.social.naver.client-secret` | 네이버 애플리케이션 Client Secret |
 
-- 키가 없어도 서버는 켜진다. [Google]을 누르면 콜백이 `error=social_provider_not_configured`를 받아 "지금은 이 간편 로그인을 쓸 수 없습니다." 안내가 나온다.
-- 서버는 Google 토큰·사용자 정보 주소를 부른다(연결 3초·읽기 5초). 시크릿·code·토큰은 로그에 남기지 않는다.
+- 키가 없어도 서버는 켜진다. 그 제공자 버튼을 누르면 콜백이 `error=social_provider_not_configured`를 받아 "지금은 이 간편 로그인을 쓸 수 없습니다." 안내가 나온다.
+- 서버는 제공자 토큰·사용자 정보 주소를 부른다(연결 3초·읽기 5초, 세 제공자 같음 — `OAuthHttpSupport`). 시크릿·code·토큰은 로그에 남기지 않는다.
+
+🆕 12/01 FP-291 3차 **카카오·네이버 설정** (키는 팀 담당자가 가지고 있다. 저장소·채팅에 올리지 않는다)
+1. 카카오 developers:
+   - [내 애플리케이션] → 앱을 만들고 [플랫폼] → Web에 `http://localhost:5173`·`http://localhost:18888`을 넣는다.
+   - [카카오 로그인]을 켜고 [Redirect URI]에 `http://localhost:5173/oauth/callback`·`http://localhost:18888/oauth/callback`을 넣는다.
+   - [동의항목]에서 닉네임을 켠다.
+   - [보안] → Client Secret을 만들고 "사용함"으로 둔다. ID는 [앱 키]의 REST API 키다.
+   - 비즈 앱이 아니면 이메일 동의항목이 없어 이메일이 오지 않는다. 처음 연결해 가입하면 이름·이메일 칸이 비고 닉네임 칸에만 카카오 닉네임이 들어간다. 이메일은 가입 화면에서 직접 입력·인증한다("카카오 계정에서는 이메일을 받지 못했어요…" 안내).
+2. 네이버 developers:
+   - [Application 등록] → 사용 API "네이버 로그인", 제공 정보는 이름·이메일.
+   - 서비스 URL `http://localhost:5173`, [Callback URL]에 위 두 콜백 주소를 넣는다.
+   - 개발 중 상태면 [멤버관리]에 등록한 네이버 아이디만 로그인된다.
+3. `application.properties`에 견본의 네 줄(`avenue.auth.social.kakao.*`·`naver.*`)을 넣고, 위 환경변수 4개를 넣는다(STS Environment 탭, Docker는 `.env`).
+- 회원 식별값(`USER_SOCIAL_ACCOUNT.PROVIDER_USER_ID`)은 카카오 숫자 `id`(문자열로), 네이버 `response.id`다. DB 변경은 없다.
+- 세 제공자 모두 state(10분·1회용)·nonce(시작한 브라우저) 확인, 502 `SOCIAL_PROVIDER_FAILED`, 관리자 계정 차단 규칙이 같다.
 - 제공자를 더할 때 바꿀 곳:
-  - `user/service/social`에 `SocialOAuthClient` 구현(@Component)을 하나 만든다.
+  - `user/service/social`에 `SocialOAuthClient` 구현(@Component)을 하나 만든다(호출은 `OAuthHttpSupport`로 — 카카오·네이버 구현 참고).
   - `AvenueProperties.Social`에 키 필드를 더한다.
   - `SocialLoginService.keysFor`에 한 줄을 더한다.
   - 설정 견본(`application.properties.example`·`.env.example`)에 두 줄을 더한다.
