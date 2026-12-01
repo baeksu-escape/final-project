@@ -18,4 +18,10 @@ public class LogEmailCodeSender implements EmailCodeSender {
     public void send(String email, String code, String purpose) {
         log.info("[개발용 인증코드] 받는 사람={} 목적={} 코드={}", PiiMasking.email(email), purpose, code);
     }
+
+    // FP-295 잠금 알림도 메일 대신 서버 기록만 남긴다.
+    @Override
+    public void sendAccountLocked(String email) {
+        log.info("[개발용 잠금 알림] 받는 사람={} 비밀번호 10회 실패로 계정 잠김 (메일은 보내지 않음)", PiiMasking.email(email));
+    }
 }

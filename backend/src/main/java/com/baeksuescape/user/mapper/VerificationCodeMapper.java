@@ -20,6 +20,12 @@ public interface VerificationCodeMapper {
     // FP-258 N-02-3 하루 발송 상한 — since 뒤로 같은 채널(EMAIL·PHONE)·대상에 보낸 횟수(모든 목적, 관리자 로그인 번호 제외).
     int countSentSince(@Param("channelCode") String channelCode, @Param("targetHmac") String targetHmac, @Param("since") LocalDateTime since);
 
+    // FP-295 N-02-3 재요청 대기 — 같은 채널·대상에 마지막으로 보낸 시각(모든 목적, 관리자 로그인 번호 제외). 없으면 null.
+    LocalDateTime selectLatestSentAt(@Param("channelCode") String channelCode, @Param("targetHmac") String targetHmac);
+
+    // FP-295 N-02-3 서비스 전체 하루 발송 상한 — since 뒤로 그 채널에서 만든 인증 기록 수(모든 대상·목적, 관리자 로그인 번호 포함).
+    int countChannelSince(@Param("channelCode") String channelCode, @Param("since") LocalDateTime since);
+
     VerificationCode selectById(@Param("verificationId") long verificationId);
 
     // 틀린 코드를 넣으면 시도 횟수를 1 올린다.

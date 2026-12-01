@@ -4,6 +4,7 @@ import static com.baeksuescape.admin.service.AdminAuthServiceTest.CRYPTO;
 import static com.baeksuescape.admin.service.AdminAuthServiceTest.ENCODER;
 import static com.baeksuescape.admin.service.AdminAuthServiceTest.HMAC;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -37,6 +38,7 @@ import com.baeksuescape.admin.dto.AdminDtos;
 import com.baeksuescape.admin.dto.AdminRows;
 import com.baeksuescape.admin.mapper.AdminAccountMapper;
 import com.baeksuescape.global.exception.ApiException;
+import com.baeksuescape.global.exception.ErrorResponse.FieldErrorItem;
 import com.baeksuescape.global.log.SystemLogMapper;
 import com.baeksuescape.global.log.SystemLogService;
 import com.baeksuescape.global.util.PiiCrypto;
@@ -236,6 +238,26 @@ class AdminAccountServiceTest {
                 .isEqualTo("409 DUPLICATE_LOGIN_ID");
         given(userMapper.countByEmailHmac(HMAC.email("used@example.com"))).willReturn(1);
         assertThat(codeOf(() -> service.addAdmin(1L, new AdminDtos.NewAdmin("newadmin", "김관리", "used@example.com"), "step-ok")))
+                .isEqualTo("409 DUPLICATE_EMAIL");
+        verify(adminAuth, never()).consumeStepUp(anyString());
+    }
+
+    // FP-295 리뷰: 업무 이메일도 받는 주소는 하나 — 쉼표·세미콜론·꺾쇠·따옴표가 있으면 400 INVALID_INPUT(workEmail 칸), + 주소는 형식 검사를 지난다.
+    @Test
+    void addAdminRejectsWorkEmailWithAddressSeparators() {
+        for (String email : List.of("a,b@example.com", "a;b@example.com", "<ops@avenue.example>", "\"ops\"@avenue.example")) {
+            assertThatThrownBy(() -> service.addAdmin(1L, new AdminDtos.NewAdmin("newadmin", "김관리", email), "step-ok"))
+                    .as(email)
+                    .isInstanceOfSatisfying(ApiException.class, e -> {
+                        assertThat(e.getStatus().value()).isEqualTo(400);
+                        assertThat(e.getCode()).isEqualTo("INVALID_INPUT");
+                        assertThat(e.getMessage()).startsWith("이메일 형식이 올바르지 않습니다.");
+                        assertThat(e.getFieldErrors()).extracting(FieldErrorItem::field).containsExactly("workEmail");
+                    });
+        }
+        // + 가 든 주소는 형식 검사를 지나 다음 단계(이메일 중복)까지 간다.
+        given(userMapper.countByEmailHmac(HMAC.email("ops+admin@avenue.example"))).willReturn(1);
+        assertThat(codeOf(() -> service.addAdmin(1L, new AdminDtos.NewAdmin("newadmin", "김관리", "ops+admin@avenue.example"), "step-ok")))
                 .isEqualTo("409 DUPLICATE_EMAIL");
         verify(adminAuth, never()).consumeStepUp(anyString());
     }

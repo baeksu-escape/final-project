@@ -226,6 +226,39 @@
   - REAL로 카카오·네이버를 쓰는 PC만 환경변수 4개(`AVENUE_SOCIAL_KAKAO_CLIENT_ID`·`_SECRET`, `AVENUE_SOCIAL_NAVER_CLIENT_ID`·`_SECRET`)를 넣고, `application.properties`에 견본의 네 줄을 더한다.
   - DB 변경은 없다(기존 `USER_SOCIAL_ACCOUNT`).
 
+## develop 2차 병합 (2026-12-01) — FP-295 #224 반영
+develop `72f27478`(FP-295 인증 메일)을 병합하는 중이다. 해결 뒤 스테이징까지만 했고, 병합 커밋은 만들지 않았다. FP-295·FP-291 변경은 하나도 지우지 않았다.
+- `application.properties.example`(충돌):
+  - FP-295 메일 설정 줄을 먼저 둔다(`from-name`·`resend-wait-seconds`·`daily-global-limit`·`spring.mail.properties.mail.smtp.*` 여섯 줄).
+  - 그 뒤에 FP-291의 소셜 주석("Google·카카오·네이버")을 둔다.
+  - develop 쪽 옛 주석 "REAL(실제 OAuth, 아직 지원하지 않음)"은 FP-291이 고친 같은 줄이라 뺐다.
+  - 표시 이름 안내의 `\u0020`은 글자 그대로 남겼다. 공백으로 바뀌지 않게 스크립트로 풀었다.
+- `api_definition.md`·`api_spec_a.md` 오류 표(충돌):
+  - FP-291 502 `SOCIAL_PROVIDER_FAILED` 행 다음에 FP-295 503 `EMAIL_SEND_FAILED`·`EMAIL_DAILY_LIMIT` 행을 둔다.
+  - 두 문서의 행 글자와 순서가 같다(스크립트로 비교).
+- `api_spec_a.md` 「최근 변경」(충돌): FP-291 3차·1차 두 줄 다음에 FP-295 보안 보강·FP-295 두 줄을 둔다.
+- 자동 병합 파일(충돌 없음):
+  - `AvenueProperties.java`·`AvenuePropertiesTest.java`: `email.fromName`·`resendWaitSeconds`·`dailyGlobalLimit`, `social.kakao`·`naver`, 두 쪽 시험이 모두 있다.
+  - `backend/README.md`: Gmail SMTP 절과 카카오·네이버 설정 절이 모두 있다.
+- AUTH-04 행의 FP-291 3차 메모는 병합 때 바뀌지 않았다. 두 문서의 메모 글자도 같다.
+- 병합 뒤 시험(바꾼 클래스와 영향받는 클래스만): 단위 9개 클래스 149건이 통과했다.
+
+  | 시험 | 건수 |
+  |---|---|
+  | `AvenuePropertiesTest` | 8 |
+  | `SocialLoginRealModeTest` | 14 |
+  | `KakaoOAuthClientTest` | 4 |
+  | `NaverOAuthClientTest` | 3 |
+  | `GoogleOAuthClientTest` | 4 |
+  | `SocialAndMyPageServiceTest` | 19 |
+  | `EmailVerificationServiceTest` | 27 |
+  | `SmtpEmailCodeSenderTest` | 7 |
+  | `AuthServiceTest` | 63 |
+
+- 서버 전체 시험(`"-Davenue.auth.email.mode=LOG"`): `SecurityConfigTest` 15, `UserApiContractTest` 17, 모두 통과했다.
+- 프론트: `npm run lint` 오류 0, `npm run build` 성공했다.
+- 충돌 표시는 `git grep`으로 0건이다.
+
 ## 검수
 > 검수 담당: 문서 담당자 · 형상 관리자 · 조장 (`README.md` 참고)
 

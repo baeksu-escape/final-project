@@ -3,6 +3,7 @@ import { FieldError, TextInput } from '../../../common/components/index.js'
 import { USE_MOCK } from '../../../common/config/env.js'
 import { requestEmailCode, verifyEmailCode } from '../api/authFeatureApi.js'
 import { MOCK_EMAIL_CODE } from '../mocks/authMockData.js'
+import useResendCooldown from '../useResendCooldown.js'
 import { isValidEmail } from '../validation.js'
 
 // N-02·N-03 이메일 인증코드 발송·확인 — 회원가입, 비밀번호 찾기, 마이페이지(FP-93) 이메일 변경에서 함께 쓴다.
@@ -26,6 +27,8 @@ export default function EmailVerification({ email, purpose, extraBody, disabled 
   // FP-259 14차 인증코드 칸 형식 오류(6자리 아님) — 칸에 넘겨 빨간 테두리를 붙인다. 서버 오류는 아래 error 문구에 그대로 둔다.
   const [codeError, setCodeError] = useState('')
   const [pending, setPending] = useState(false)
+  // FP-295 같은 이메일 재요청 대기(기본 60초). 보낸 뒤나 서버 429를 받으면 남은 초 동안 [받기]를 막는다.
+  const { secondsLeft, startCooldown, cooldownFromError } = useResendCooldown(email)
 
   if (verified) {
     return (
@@ -40,7 +43,7 @@ export default function EmailVerification({ email, purpose, extraBody, disabled 
 
   // 코드를 보낸 이메일과 지금 입력된 이메일이 같을 때만 코드 입력 칸을 보여 준다.
   const sent = sentTo !== null && sentTo === email
-  const canSend = !disabled && !pending && isValidEmail(email)
+  const canSend = !disabled && !pending && secondsLeft === 0 && isValidEmail(email)
 
   const handleSend = async () => {
     setPending(true)
@@ -52,7 +55,9 @@ export default function EmailVerification({ email, purpose, extraBody, disabled 
       setCode('')
       setCodeError('')
       setNotice(`인증코드를 보냈습니다. ${Math.ceil(expiresInSeconds / 60)}분 안에 입력해 주세요.`)
+      startCooldown(email)
     } catch (sendError) {
+      cooldownFromError(email, sendError)
       setError(sendError.message)
     } finally {
       setPending(false)
@@ -80,6 +85,7 @@ export default function EmailVerification({ email, purpose, extraBody, disabled 
   const sendButton = (
     <button type="button" className="email-verification__send" onClick={handleSend} disabled={!canSend}>
       {sent ? '인증코드 다시 받기' : '인증코드 받기'}
+      {secondsLeft > 0 && ` (${secondsLeft}초)`}
     </button>
   )
 

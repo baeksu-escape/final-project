@@ -228,7 +228,6 @@ function handleScenarioBase({ token }) {
     monthlyIncomeAmount: b.monthlyIncomeAmount,
     monthlyExpenseAmount: b.monthlyExpenseAmount,
     monthlyPaymentAmount: b.monthlyPaymentAmount,
-    loanItems: b.loanItems,
     variableLoanBalanceAmount: b.variableLoanBalanceAmount,
     totalAssetAmount: b.totalAssetAmount,
     policyRate: b.policyRate,
@@ -297,7 +296,6 @@ function handleMemberScenarioRecalculate({ body, token }) {
   return {
     current,
     changed,
-    loanItems: b.loanItems,
     monthlyInterestChangeAmount: interestChange,
     surplusDiffAmount,
     survivableMonths,

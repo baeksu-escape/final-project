@@ -121,7 +121,7 @@
 | `forecastMonths` | 정수 | 아니오 (기본 6) | 예측 기간. **3·6·12만** 받는다(없거나 0이면 6). 그 밖의 값은 `400 INVALID_INPUT`, `fieldErrors[0].field = forecastMonths` |
 | `incomeVariationPct` | 정수 0~200 | 아니오 | 소득 변동 폭(%). 과거 같은 달 패턴을 얼마나 반영할지 (11/17 추가) |
 | `fixedExpenseAmount` | 정수 ≥ 0 | 아니오 (기본 저장값) | 월 고정지출(원). 저장된 고정지출(FIXED) 자리만 이 값으로 바꾼다 (11/17 추가) |
-| `paymentStatus` | `ON_TIME`·`DELAYED` | 아니오 | 납부 상태. 현금흐름 전망은 값만 검사하고 계산에 쓰지 않는다(11/17 추가). 🆕 11/20 예상 점수(DIAG-09, N-21-8)는 `DELAYED`면 최근 1년 연체 +1로 계산한다(FP-239) |
+| `paymentStatus` | `ON_TIME`·`DELAYED` | 아니오 | 납부 상태. 현금흐름 전망은 값만 검사하고 계산에 쓰지 않는다(11/17 추가). 🆕 11/20 예상 점수(DIAG-09, N-21-8)의 `DELAYED` 연체 +1 계산은 DIAG-09를 12/01 제거하면서 함께 쓰지 않는다(FP-239 기록) |
 
 계산 규칙:
 
@@ -236,7 +236,9 @@
   - 회원 번호는 넘기지 않는다. 공통 `client.js`가 로그인 토큰을 붙인다.
 - mock 모드(`VITE_USE_MOCK`)에서는 로그인한 mock 회원이 누구든 위 예시와 같은 회원 2번 값을 돌려준다(로그인하지 않았으면 401). 전망 mock은 쿼리 조건을 반영해 계산한다.
 
-### POST `/api/members/me/cash-flow-expected-score` (DIAG-09, N-21-8, FP-170) 🆕 11/18 · 🆕 11/19 경로 이동 · 🆕 11/20 밀림 반영(FP-239)
+### ~~POST `/api/members/me/cash-flow-expected-score`~~ (DIAG-09, N-21-8, FP-170) 🆕 11/18 · 🆕 11/19 경로 이동 · 🆕 11/20 밀림 반영(FP-239) · ❌ 12/01 제거함(FP-314)
+
+> 🆕 12/01 **제거함.** 화면 표시가 바뀌어 이 API를 쓰지 않으므로 백엔드 엔드포인트·서비스·응답 클래스·테스트를 지웠다(FP-314). 아래 내용은 제거 전 명세이며 기록용으로만 남긴다.
 
 전망 조건 중 소득·지출 변화를 저장된 입력에 반영해 예상 대안 점수를 FastAPI ML-03으로 **다시 구한다. 저장하지 않는다**(O-6).
 
@@ -244,7 +246,7 @@
 
   | 필드 | 형식 | 점수에 쓰는 방법 |
   |---|---|---|
-  | `incomeVariationPct` | 정수 0~200 | 각 달 소득 = 평균 + (그 달 − 평균) × %. 생략하면 100%(저장된 소득 그대로). ⚠️ 🆕 11/19 현금흐름 전망(DIAG-08-1)은 생략하면 0%(매달 평균)라 기본값이 다르다. DIAG-09를 0%로 하면 조건 없이도 소득이 평평해져 점수가 바뀌고, DIAG-08-1을 100%로 하면 기존 결과가 바뀌어 각각 유지한다. **전망과 예상 점수를 함께 보여 줄 때는 두 API에 같은 값을 보낸다**(화면은 항상 보냄, 경환 11/19 합의) |
+  | `incomeVariationPct` | 정수 0~200 | 각 달 소득 = 평균 + (그 달 − 평균) × %. 생략하면 100%(저장된 소득 그대로). ⚠️ 🆕 11/19 현금흐름 전망(DIAG-08-1)은 생략하면 0%(매달 평균)라 기본값이 다르다. (기록: 예상 점수 API DIAG-09는 기본값을 100%로 두었고, 12/01 화면 표시 변경으로 제거함) |
   | `incomeChangePercent` | 소수 | 위 결과 × (1 + %/100). 0원 아래는 0, 원 단위 반올림. 급여소득자(1개월)는 이 값만 적용된다 |
   | `fixedExpenseAmount` | 정수 ≥ 0 | 저장된 FIXED 항목들의 비율을 지킨 채 합계를 이 값으로 맞춘다(반올림 차이는 마지막 항목). FIXED 항목이 없으면 FIXED 1행을 더한다 |
   | `expenseChangePercent` | 소수 | 위 결과의 모든 지출 항목 × (1 + %/100) |
@@ -284,7 +286,7 @@
   | 409 | `INPUT_INCOMPLETE` | 저장된 입력 기준월이 없거나 출생연도가 없음(점수 산출과 같은 문구). 🆕 11/19 소득이 직군에 필요한 개월 수(자영업자·프리랜서 12, 급여소득자 1)보다 적거나 같은 달이 겹치면 ML-03을 부르지 않고 "소득을 필요한 개월 수만큼 입력해 주세요."(점수 산출과 같음, 0원으로 채워 계산하지 않음) |
   | 409 | `ALT_DATA_EMPTY` | 🆕 11/23 통신비 또는 공과금 기관 기록이 0건이면 ML-03을 부르지 않고 "통신비·공과금 기록이 없어 예상 점수를 계산할 수 없어요." ML-03이 이런 요청을 422로 거절해 예전에는 400 "입력값을 확인해 주세요"로만 보였다(FP-239 리뷰 후속, 범영 님 제안). 기준은 점수 산출(RPT-01)의 `ALT_DATA_EMPTY`와 같다(간편결제·보험 0건은 막지 않음) |
   | 503 | `MODEL_NOT_READY` | ML-03 연결 실패·시간 초과·5xx. 저장하지 않으므로 MODEL_ERROR 기록을 남기지 않는다 |
-- 프론트: ~~`diagnosisApi.js`의 `getExpectedScore({ incomeVariationPct, incomeChangePercent, fixedExpenseAmount, expenseChangePercent, paymentStatus })`. mock은 "평균 소득 변화율 × 1점 − 월 지출 변화율 × 0.5점"(🆕 11/20 밀림이면 −15점 더)으로만 계산하며, 진짜 모델 점수가 아니다.~~ 🆕 12/01 화면에서 부르지 않아(11/25 팀 결정) 프론트 호출 함수·응답 변환·mock을 지웠다. 서버 API(DIAG-09)는 그대로 있다.
+- 프론트: ~~`diagnosisApi.js`의 `getExpectedScore({ incomeVariationPct, incomeChangePercent, fixedExpenseAmount, expenseChangePercent, paymentStatus })`. mock은 "평균 소득 변화율 × 1점 − 월 지출 변화율 × 0.5점"(🆕 11/20 밀림이면 −15점 더)으로만 계산하며, 진짜 모델 점수가 아니다.~~ 🆕 12/01 화면에서 부르지 않아(11/25 팀 결정) 프론트 호출 함수·응답 변환·mock을 지웠다. 서버 API(DIAG-09)도 화면 표시 변경으로 사용하지 않아 12/01 제거했다(FP-314).
 
 ---
 
@@ -390,7 +392,7 @@
 
 ## N-17 시나리오 테스트 (FP-167, 담당 광희) 🆕 11/20
 
-로그인 회원의 저장 데이터에 금리·소득·지출 변화를 넣어 **상환 여력**(월 여유 자금, 상환 부담률, 월 이자 변화, 버틸 수 있는 개월 수)을 다시 계산한다. **점수는 구하지 않고**(점수 예측은 N-21 DIAG-09) **저장하지 않는다**.
+로그인 회원의 저장 데이터에 금리·소득·지출 변화를 넣어 **상환 여력**(월 여유 자금, 상환 부담률, 월 이자 변화, 버틸 수 있는 개월 수)을 다시 계산한다. **점수는 구하지 않고**(점수 예측 API DIAG-09는 12/01 제거함) **저장하지 않는다**.
 
 - 정의서의 옛 경로 `POST /api/diagnosis/scenario/recalculate`(DIAG-04, 프론트 mock만 있었음 — 12/01 프론트 함수·mock도 지움)를 아래 두 경로로 대신한다. 기준값을 서버가 저장 데이터에서 읽으므로 요청에 기준값을 보내지 않는다.
 - 로그인 확인은 보안 설정이 한다: 토큰 없음 `401 UNAUTHORIZED`, 관리자 계정 `403 FORBIDDEN`(`/api/members/me/**`는 `ROLE_USER` 전용).
@@ -402,8 +404,8 @@
 | 월 소득 | `USER_INCOME_MONTH` 최근 12개월 평균(급여소득자는 월급 그대로). DIAG-08-1과 같은 함수 | 소득이 하나도 없으면 404 |
 | 월 지출 | `USER_EXPENSE_ITEM` 기준월 합계 | 0 |
 | 월 상환액 | `USER_LOAN` 기준월 월 원리금 합계 | 0 |
-| 기준 응답의 월 상환액 | `loanItems[].monthlyPaymentAmount` 합계와 같다. 재계산 응답의 현재 월 상환액도 같은 목록의 합계다 | 대출이 없으면 0 |
-| 변동금리 대출 | `loanItems` 중 `rateTypeCode = 'VARIABLE'`인 항목의 잔액·연 금리·월 원리금만 계산에 사용한다(고정·`UNKNOWN` 제외). 기준값 응답에는 잔액 합계를 준다 | 잔액 0(행 없음) |
+| 재계산 응답의 현재 월 상환액 | 기준 응답의 월 상환액과 같다(기준월 `USER_LOAN` 월 원리금 합계) | 대출이 없으면 0 |
+| 변동금리 대출 | `USER_LOAN` 중 `rateTypeCode = 'VARIABLE'`인 대출의 잔액·연 금리·월 원리금만 계산에 사용한다(고정·`UNKNOWN` 제외). 기준값 응답에는 잔액 합계를 준다 | 잔액 0(행 없음) |
 | 총자산 | `USER_ASSET_SNAPSHOT.TOTAL_ASSET_AMT` 기준월 | `null`(미입력, 0으로 바꾸지 않음) |
 | 현재 정책금리 | `FACT_POLICY_RATE`의 '한국은행 기준금리' 중 기준일이 가장 늦은 행(FP-153 적재 SQL) | `null` |
 
@@ -418,20 +420,15 @@
   | `totalAssetAmount` | 정수(원) 또는 `null` | 총자산. 미입력이면 `null`(버틸 개월 수를 구하지 않음) |
   | `policyRate` | 객체 또는 `null` | `{ baseDate: "2026-10-31", ratePct: 3.000 }` 출발 금리(연 %) |
   | `assumptions` | 문자열 배열 | 화면에 그대로 보여 줄 계산 가정 4개 |
-  | `loanItems` | 배열 | 기준월 `LOAN_ID` 순 대출 항목: `loanId`, `loanTypeName`, `annualRatePct`(연 %, 예: 8.9), `rateTypeCode`(`FIXED`·`VARIABLE`·`UNKNOWN`), `monthlyPaymentAmount`(원), `balanceAmount`(잔액 원). 대출이 없으면 빈 배열 |
 
-  `monthlyPaymentAmount`는 `loanItems[].monthlyPaymentAmount`의 합이다.
-  변동금리 대출은 `loanItems` 중 `rateTypeCode = 'VARIABLE'`인 항목만 계산에 사용한다.
+  `monthlyPaymentAmount`는 기준월 `USER_LOAN` 월 원리금 합계다.
+  변동금리 대출은 `USER_LOAN` 중 `rateTypeCode = 'VARIABLE'`인 대출만 계산에 사용한다.
 
   ```json
   { "monthlyIncomeAmount": 2099498, "monthlyExpenseAmount": 1315514, "monthlyPaymentAmount": 350000,
     "variableLoanBalanceAmount": 12000000, "totalAssetAmount": 30000000,
     "policyRate": { "baseDate": "2026-10-31", "ratePct": 3.000 },
-    "assumptions": ["금리 변화는 변동금리 대출에만 반영하고, …"],
-    "loanItems": [
-      { "loanId": 101, "loanTypeName": "신용대출", "annualRatePct": 5, "rateTypeCode": "VARIABLE", "monthlyPaymentAmount": 200000, "balanceAmount": 12000000 },
-      { "loanId": 102, "loanTypeName": "주택담보대출", "annualRatePct": 4.2, "rateTypeCode": "FIXED", "monthlyPaymentAmount": 150000, "balanceAmount": 18000000 }
-    ] }
+    "assumptions": ["금리 변화는 변동금리 대출에만 반영하고, …"] }
   ```
 
 - 오류: `404 NOT_FOUND` "저장된 소득 데이터가 없습니다."(현금흐름 전망과 같음)
@@ -463,14 +460,11 @@
   | `survivableMonths` | 정수 또는 `null` | 버틸 수 있는 개월 수(위 규칙) |
   | `verdict` | 문자열 | `SHORTFALL`(조건 반영 후 적자), `IMPROVED`(지금보다 여유 자금 증가), `STILL_POSITIVE`(그 밖, 흑자 유지) |
   | `assumptions` | 문자열 배열 | 기준값 응답과 같은 계산 가정 |
-  | `loanItems` | 배열 | 현재 기준월 대출 항목. `scenario-base`와 같은 형식이며 `current.monthlyPaymentAmount`는 이 목록의 월 원리금 합계 |
 
   ```json
   { "current": { "monthlyIncomeAmount": 2099498, "monthlyExpenseAmount": 1315514, "monthlyPaymentAmount": 350000, "monthlySurplusAmount": 433984, "dsrPct": 16.67 },
     "changed": { "monthlyIncomeAmount": 1259699, "monthlyExpenseAmount": 1315514, "monthlyPaymentAmount": 370000, "monthlySurplusAmount": -425815, "dsrPct": 29.37 },
     "monthlyInterestChangeAmount": 20000, "surplusDiffAmount": -859799, "survivableMonths": 10, "verdict": "SHORTFALL",
-    "loanItems": [ { "loanId": 101, "loanTypeName": "신용대출", "annualRatePct": 5, "rateTypeCode": "VARIABLE", "monthlyPaymentAmount": 200000, "balanceAmount": 12000000 },
-                   { "loanId": 102, "loanTypeName": "주택담보대출", "annualRatePct": 4.2, "rateTypeCode": "FIXED", "monthlyPaymentAmount": 150000, "balanceAmount": 18000000 } ],
     "assumptions": ["금리 변화는 변동금리 대출 잔액에만 반영하고, …"] }
   ```
   (예: 변동금리 대출 1,200만 원·연 5%·월 원리금 20만 원(전체 상환액 35만 원 중), 총자산 3,000만 원, `{ "ratePctPoint": 2, "incomePct": -40 }`. 같은 기준값에 `-5`%p면 금리가 0%까지만 내려가 월 이자 −50,000원, 상환액은 고정 15만 원이 남아 30만 원)
