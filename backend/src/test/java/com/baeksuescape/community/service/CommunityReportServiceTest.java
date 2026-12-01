@@ -53,7 +53,7 @@ class CommunityReportServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new CommunityReportService(reportMapper, new ContentStatusService(boardMapper), settings, CLOCK);
+        service = new CommunityReportService(reportMapper, new ContentStatusService(boardMapper, event -> { }), settings, CLOCK);
         given(settings.intValue("REPORT_DAILY_LIMIT", 3)).willReturn(3);
         given(settings.intValue("REPORT_AUTO_HIDE_COUNT", 5)).willReturn(5);
         given(boardMapper.selectPost(1L)).willReturn(post(1, OTHER, "VISIBLE"));

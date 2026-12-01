@@ -269,7 +269,7 @@
 
 | ID | 메서드 · 경로 | 기능 | 주요 표 | 인증 | 상태 |
 |---|---|---|---|---|---|
-| COMM-01 | `GET /api/board/posts?page&size&keyword&filter&category` | N-06-1 글 목록·상세 조회 (목록, `page`는 1부터·기본 10개, `keyword`는 제목·본문 검색, 숨김 글은 검색 안 됨). `filter=mine`(선택)은 내 글만(숨긴 내 글 포함), 다른 값이면 무시, `totalCount`도 같은 조건. 늘 최신순(정렬 `sort`는 11/26 뺐다). `category`(선택)는 그 카테고리의 보이는 글만, 응답 글마다 `categoryCode`(숨긴 글은 null) 🆕 11/25 | `BOARD_POST`, `BOARD_COMMENT` | USER | ✅ (PR #80, 조건 추가 FP-279·카테고리 FP-261 🆕 11/25) |
+| COMM-01 | `GET /api/board/posts?page&size&keyword&filter&category` | N-06-1 글 목록·상세 조회 (목록, `page`는 1부터·기본 10개, `keyword`는 제목·본문 검색, 숨김 글은 검색 안 됨). `filter=mine`(선택)은 내 글만(숨긴 내 글 포함), 다른 값이면 무시, `totalCount`도 같은 조건. 늘 최신순(정렬 `sort`는 11/26 뺐다). 🆕 11/28 단, 검색 서버를 켠 백엔드(`avenue.search.enabled=true`, FP-304)에서 `keyword`가 있으면 Elasticsearch(nori 한글 분석)로 찾아 **관련도순**이고, 꺼져 있거나 검색 서버가 실패하면 위 최신순 검색 그대로다(요청·응답 필드는 같다). 🆕 11/30 Elasticsearch가 한 건도 못 찾아도(글자 일부만 맞는 글 등) 최신순 검색으로 한 번 더 찾는다. `category`(선택)는 그 카테고리의 보이는 글만, 응답 글마다 `categoryCode`(숨긴 글은 null) 🆕 11/25 | `BOARD_POST`, `BOARD_COMMENT` | USER | ✅ (PR #80, 조건 추가 FP-279·카테고리 FP-261 🆕 11/25) |
 | COMM-02 | `GET /api/board/posts/{postId}` | N-06-1 글 목록·상세 조회 (상세. 숨김이면 제목·내용 null + `hidden: true`). 응답에 `categoryCode`(숨김이면 null) 🆕 11/25 | `BOARD_POST`, `BOARD_COMMENT` | USER | ✅ (PR #80) |
 | COMM-03 | `POST /api/board/posts` | N-06-2 글 작성 (제목 200자, **본문 1300자**). `categoryCode` 선택(없으면 `FREE`, 정해진 값이 아니면 400 `INVALID_INPUT`) 🆕 11/25 | `BOARD_POST`, `BOARD_POST_LOG` | USER | ✅ (PR #80) |
 | COMM-04 | `PUT /api/board/posts/{postId}` | N-06-5 내 글 수정 (본문 1300자). `categoryCode` 선택(없으면 기존 값 유지) 🆕 11/25 | `BOARD_POST`, `BOARD_POST_LOG` | USER | ✅ (PR #80) |
