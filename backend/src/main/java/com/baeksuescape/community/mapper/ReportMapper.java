@@ -7,6 +7,7 @@ import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
 import com.baeksuescape.community.dto.NewReport;
+import com.baeksuescape.community.dto.PendingReport;
 import com.baeksuescape.community.dto.ReportRow;
 
 // FP-191 N-33 신고 접수·N-34 관리자 신고 처리 (CONTENT_REPORT, DDL v0.3.2). targetType은 POST 또는 COMMENT.
@@ -39,11 +40,11 @@ public interface ReportMapper {
     // N-34-2 한 대상의 신고 전체(최근순)
     List<ReportRow> selectReportsByTarget(@Param("targetType") String targetType, @Param("targetId") long targetId);
 
-    // D-23 FP-301 닫기 전에 한 대상의 미처리 신고자 번호를 중복 없이 읽는다. 신고자가 없는 행은 빼고 알림 수신자만 준다.
-    List<Long> selectOpenReporterUserIds(@Param("targetType") String targetType, @Param("targetId") long targetId);
+    // N-34-3 처리할 미처리 신고의 번호와 알림 받을 신고자 번호를 번호순으로 읽는다.
+    List<PendingReport> selectPendingReports(@Param("targetType") String targetType, @Param("targetId") long targetId);
 
-    // N-34-3 한 대상의 미처리 신고를 모두 처리 완료·반려로 닫는다. 닫은 건수를 돌려준다.
-    int closeOpenReports(@Param("targetType") String targetType, @Param("targetId") long targetId, @Param("statusCode") String statusCode,
-            @Param("resultCode") String resultCode, @Param("handlerUserId") long handlerUserId, @Param("memo") String memo,
-            @Param("now") LocalDateTime now);
+    // N-34-3 조회한 신고 한 건이 아직 미처리일 때만 닫는다. 이미 처리됐으면 0을 돌려준다.
+    int closeOpenReport(@Param("reportId") long reportId, @Param("statusCode") String statusCode,
+            @Param("resultCode") String resultCode, @Param("handlerUserId") long handlerUserId,
+            @Param("memo") String memo, @Param("now") LocalDateTime now);
 }
