@@ -1,0 +1,20 @@
+// N-18-2·N-18-3 문장형 조건 줄 정의 — 줄마다 입력 하나(카드 한도·사용액은 둘)를 맡는다. 입력 범위·검사는 simulationAdapter 그대로다.
+//   after[0]: 다음 조건 줄이 이어질 때, after[1]: 마지막 조건 줄일 때(다음 줄이 "점수는 …점이 돼요.").
+//   chip: [조건 더하기]에 보이는 이름, presets: 빠른 선택 값(횟수·개월)
+export const SENTENCE_LINES = [
+  { id: 'easyPayMonthlyCount', keys: ['easyPayMonthlyCount'], chip: '간편결제 이용', before: '간편결제를 한 달에', after: ['쓰고,', '쓴다면,'], presets: [5, 10, 20, 30] },
+  { id: 'delinquencyCount', keys: ['delinquencyCount'], chip: '연체', before: '최근 1년 연체가', after: ['이고,', '라면,'], presets: [0, 1, 2, 3] },
+  { id: 'telecomOnTimeMonths', keys: ['telecomOnTimeMonths'], chip: '통신비 정시 납부', before: '통신비를 최근 1년 중', after: ['제때 냈고,', '제때 냈다면,'], presets: [0, 6, 12] },
+  { id: 'utilityUnpaidMonths', keys: ['utilityUnpaidMonths'], chip: '공과금 미납', before: '공과금을 최근 1년 중', after: ['밀렸고,', '밀렸다면,'], presets: [0, 1, 3, 6] },
+  { id: 'cashAdvanceMonths', keys: ['cashAdvanceMonths'], chip: '현금서비스 이용', before: '현금서비스를 최근 1년 중', after: ['썼고,', '썼다면,'], presets: [0, 1, 3, 6] },
+  { id: 'newLoanCount', keys: ['newLoanCount'], chip: '신규 대출', before: '최근 3개월 신규 대출이', after: ['이고,', '라면,'], presets: [0, 1, 2] },
+  { id: 'card', keys: ['cardLimitAmount', 'cardMonthlyUsage'], chip: '카드 한도·사용액', money: true, after: ['쓰고,', '쓴다면,'] },
+  { id: 'loanBalance', keys: ['loanBalance'], chip: '대출 잔액', money: true, before: '대출 잔액이', after: ['이고,', '라면,'] },
+  { id: 'privateLenderBalance', keys: ['privateLenderBalance'], chip: '대부업 대출', money: true, before: '대부업 대출 잔액이', after: ['이고,', '라면,'] },
+]
+
+// 처음 문장에 보이는 줄(사진 시안 기준) — 그 밖의 줄은 [조건 더하기]로 붙이거나, 값이 내 현재 값과 다르면 저절로 보인다
+export const DEFAULT_LINE_IDS = ['easyPayMonthlyCount', 'delinquencyCount']
+
+// 입력 키 → 그 키를 맡은 줄 번호
+export const lineIdOf = (key) => SENTENCE_LINES.find((line) => line.keys.includes(key))?.id
