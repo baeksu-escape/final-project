@@ -195,6 +195,36 @@ class SmtpEmailCodeSenderTest {
                 .doesNotContain(TO, "550 rejected", "123456");
     }
 
+    // FP-295 리뷰: 받는 주소가 여러 개·표시 이름·그룹으로 해석되면 메일을 만들거나 보내지 않고 503 EMAIL_SEND_FAILED(잠금 알림 포함).
+    //   로그에는 목적과 예외 종류만 남고 주소 원문은 없다. + 주소는 받는 사람 정확히 1명으로 보낸다.
+    @Test
+    void 받는_주소가_하나로_해석되지_않으면_보내지_않고_503이며_로그에_주소가_없다(CapturedOutput output) throws Exception {
+        SmtpEmailCodeSender sender = new SmtpEmailCodeSender(mailSender, SENDER_ACCOUNT, properties);
+        List<String> bad = new ArrayList<>(List.of("a,b@example.com", "x.list@example.com, y.list@example.com", "이름 <named.to@example.com>",
+                "group.to: m1@example.com;", "a;b@example.com"));
+        bad.add(null);
+        for (String to : bad) {
+            assertThatThrownBy(() -> sender.send(to, "654321", "FIND_ID", 300)).as(String.valueOf(to))
+                    .isInstanceOfSatisfying(ApiException.class, e -> {
+                        assertThat(e.getStatus().value()).isEqualTo(503);
+                        assertThat(e.getCode()).isEqualTo("EMAIL_SEND_FAILED");
+                    });
+            assertThatThrownBy(() -> sender.sendAccountLocked(to)).as(String.valueOf(to))
+                    .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.getCode()).isEqualTo("EMAIL_SEND_FAILED"));
+        }
+        org.mockito.Mockito.verify(mailSender, org.mockito.Mockito.never()).createMimeMessage();
+        org.mockito.Mockito.verify(mailSender, org.mockito.Mockito.never()).send(any(MimeMessage.class));
+        assertThat(output.getAll()).contains("메일 발송 실패 kind=FIND_ID type=AddressException",
+                "메일 발송 실패 kind=ACCOUNT_LOCKED type=AddressException")
+                .doesNotContain("a,b@example", "x.list@", "y.list@", "named.to@", "group.to", "m1@example", "654321");
+
+        sender.send("a+b@example.com", "123456", "FIND_ID", 300);
+        MimeMessage message = sentMessage();
+        assertThat(message.getAllRecipients()).hasSize(1);
+        assertThat(((InternetAddress) message.getAllRecipients()[0]).getAddress()).isEqualTo("a+b@example.com");
+        assertThat(message.getHeader("To")[0]).isEqualTo("a+b@example.com");
+    }
+
     // 실제 시작과 같은 연결: Spring 메일 자동 설정(spring.mail.host·username = 환경변수 SPRING_MAIL_HOST·USERNAME) + example의 smtp 줄 + mode=SMTP.
     //   avenue.auth.email.from 없이도 뜨고 보내는 계정을 쓴다. 계정도 없으면 시작이 멈춘다. LOG 모드면 이 발송기는 뜨지 않는다.
     @Test

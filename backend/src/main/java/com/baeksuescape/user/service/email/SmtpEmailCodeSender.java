@@ -84,6 +84,22 @@ public class SmtpEmailCodeSender implements EmailCodeSender {
         }
     }
 
+    // FP-295 리뷰: 받는 주소를 InternetAddress 한 개로 만든다(strict). 여러 주소·표시 이름·그룹이거나 입력과 다른 주소로 읽히면
+    // 보내지 않도록 예외를 던진다. 예외 문구에는 주소 원문을 넣지 않는다.
+    static InternetAddress recipientAddress(String to) throws AddressException {
+        if (to == null) throw new AddressException("받는 주소 없음");
+        InternetAddress parsed;
+        try {
+            parsed = new InternetAddress(to, true);
+        } catch (AddressException e) {
+            throw new AddressException("받는 주소 형식 오류");
+        }
+        if (parsed.isGroup() || parsed.getPersonal() != null || !to.equals(parsed.getAddress())) {
+            throw new AddressException("받는 주소가 하나로 해석되지 않음");
+        }
+        return parsed;
+    }
+
     private static String usernameOf(MailProperties mailProperties) {
         return mailProperties == null ? null : mailProperties.getUsername();
     }
@@ -145,12 +161,14 @@ public class SmtpEmailCodeSender implements EmailCodeSender {
     }
 
     // 메일 한 통을 보낸다. 실패하면 받는 주소·서버 오류 문구 없이 503 EMAIL_SEND_FAILED.
+    // FP-295 리뷰: 받는 주소가 하나로 해석되지 않으면 메일을 만들기 전에 같은 503으로 끝낸다(잠금 알림 포함).
     private void deliver(String to, String subject, String text, String html, String kind) {
         try {
+            InternetAddress recipient = recipientAddress(to);
             MimeMessage message = mailSender.createMimeMessage();
             MimeMessageHelper helper = new MimeMessageHelper(message, true, StandardCharsets.UTF_8.name());
             helper.setFrom(from);
-            helper.setTo(to);
+            helper.setTo(recipient);
             helper.setSubject(subject);
             helper.setText(text, html);
             mailSender.send(message);

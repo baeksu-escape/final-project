@@ -293,6 +293,26 @@ class EmailVerificationServiceTest {
         assertThat(sentCodes).hasSize(2);
     }
 
+    // FP-295 리뷰: 받는 주소는 하나 — 찾기·재설정 기본 형식도 주소 목록·표시 이름으로 읽힐 글자, 공백·제어 문자가 있으면 400(보내지 않음).
+    @Test
+    void 찾기와_재설정은_주소_구분_문자가_든_이메일을_400으로_막고_더하기_점_주소는_보낸다() {
+        List<String> rejected = List.of("a,b@example.com", "a@example.com,b@example.com", "a;b@example.com", "<a@example.com>",
+                "\"a\"@example.com", "a(b)@example.com", "a[b]@example.com", "a\\b@example.com", "a:b@example.com",
+                "a b@example.com", "a\tb@example.com", "a" + (char) 1 + "b@example.com", "a" + (char) 0x7F + "b@example.com",
+                "a" + (char) 0x3000 + "b@example.com", "a" + (char) 0xFEFF + "b@example.com", "a@example.com;b");
+        for (String email : rejected) {
+            assertThat(codeOf(() -> service.send(new AuthRequests.EmailSend(email, "FIND_ID", null)))).as(email).isEqualTo("400 INVALID_INPUT");
+            assertThat(codeOf(() -> service.send(new AuthRequests.EmailSend(email, "RESET_PASSWORD", "newbie01")))).as(email)
+                    .isEqualTo("400 INVALID_INPUT");
+        }
+        assertThat(sentCodes).isEmpty();
+
+        assertThat(codeOf(() -> service.send(new AuthRequests.EmailSend("a+b@example.com", "FIND_ID", null)))).isEqualTo("no error");
+        assertThat(codeOf(() -> service.send(new AuthRequests.EmailSend("first.last_x-y@example.co.kr", "RESET_PASSWORD", "newbie01"))))
+                .isEqualTo("no error");
+        assertThat(sentCodes).hasSize(2);
+    }
+
     // FP-258 대문자·앞뒤 공백이 있는 이메일은 소문자로 바꿔 판정하고, 그 주소로 보낸다(HMAC도 같은 값).
     @Test
     void 대문자_이메일은_소문자로_바꿔_보낸다() {
