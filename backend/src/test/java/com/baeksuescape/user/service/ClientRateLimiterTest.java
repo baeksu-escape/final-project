@@ -76,6 +76,19 @@ class ClientRateLimiterTest {
         limiter.hit(Rule.AVAILABILITY_CHECK, IP);
     }
 
+    // FP-291 리뷰: 간편 로그인 시작 주소는 같은 IP 1분 30회까지 true, 31회째부터 false(예외 없음 — 컨트롤러가 콜백 social_busy로 돌려보낸다).
+    @Test
+    void 간편_로그인_시작은_1분에_30회까지이고_넘으면_false이며_다른_IP와_1분_뒤는_다시_받는다() {
+        for (int i = 0; i < 30; i++) assertThat(limiter.tryHit(Rule.SOCIAL_START, IP)).as("call " + (i + 1)).isTrue();
+        assertThat(limiter.tryHit(Rule.SOCIAL_START, IP)).isFalse();
+        assertThat(limiter.tryHit(Rule.SOCIAL_START, IP)).isFalse();
+        assertThat(limiter.tryHit(Rule.SOCIAL_START, "10.0.0.2")).isTrue();
+        // 다른 규칙과 따로 센다.
+        limiter.hit(Rule.AVAILABILITY_CHECK, IP);
+        clock.advance(Duration.ofMinutes(1));
+        assertThat(limiter.tryHit(Rule.SOCIAL_START, IP)).isTrue();
+    }
+
     @Test
     void 인증코드_요청은_1시간에_20회까지이고_남은_분을_올림해_알린다() {
         for (int i = 0; i < 20; i++) limiter.hit(Rule.CODE_SEND, IP);

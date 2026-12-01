@@ -81,6 +81,7 @@
 | 400 | `ADMIN_CHALLENGE_INVALID`, `PASSWORD_SETUP_INVALID` | 관리자 1회용 토큰 만료·재사용 |
 | 400 | `ACCESS_REASON_REQUIRED` | ADM-08 사유 없음 |
 | 400 | `INVALID_SOCIAL_CODE`, `SOCIAL_LINK_EXPIRED` | 간편 로그인 코드·연결 키 문제 |
+| 400 | `INVALID_SOCIAL_STATE`, `SOCIAL_PROVIDER_NOT_CONFIGURED` 🆕 12/01 | AUTH-04 REAL: state 없음·틀림·재사용·만료 / 시작 뒤 그 제공자 키가 빠짐 (FP-291) |
 | 401 | `UNAUTHORIZED`, `LOGIN_FAILED` | 토큰 없음·만료·탈퇴 / 로그인 실패 |
 | 401 | `ACCOUNT_LOCKED` | 잠긴 계정의 기존 토큰 |
 | 401 | `STEP_UP_REQUIRED` | 재확인 토큰 없음·만료 |
@@ -94,7 +95,7 @@
 | 409 | `JOB_TYPE_REQUIRED`, `JOB_TYPE_ALREADY_SELECTED` | 직군 선택 전 저장 / 직군을 바꾸는 사이 다른 요청이 먼저 바꿈(MEM-05). `JOB_TYPE_LOCKED`는 11/28부터 쓰지 않는다(저장한 회원도 변경 가능, FP-298) 🆕 11/28 |
 | 409 | `CONSENT_REQUIRED` | 동의 없이 불러오기 |
 | 409 | `CREDIT_PROFILE_IMPORTED` | 같은 기준일에 불러온 신용 정보가 있어 직접 입력 저장 불가 |
-| 409 | `SOCIAL_ALREADY_LINKED` | 이미 연결된 간편 로그인 |
+| 409 | `SOCIAL_ALREADY_LINKED` | 이미 연결된 간편 로그인 — AUTH-05 연결, 🆕 12/01 AUTH-06 소셜 가입 중 같은 소셜 계정이 먼저 연결됨(동시 요청, 가입 전체 되돌림) (FP-291 리뷰) |
 | 409 | `CANNOT_CHANGE_SELF`, `ACCOUNT_WITHDRAWN`, `ADMIN_EMAIL_UNAVAILABLE` | 본인 잠금, 탈퇴 계정 잠금, 관리자 업무 이메일 복호화 불가 |
 | 409 | `CANNOT_LOCK_ADMIN` | 관리자 계정 잠금 시도(ADM-06, 해제는 됨, FP-297) 🆕 11/30 |
 | 423 | `ACCOUNT_LOCKED` | 잠긴 계정 로그인 시도(누적 10회 실패 자동 잠금 포함, FP-258) 🆕 11/26. 🆕 11/30 FP-297 잠긴 계정은 비밀번호와 상관없이 423 |
@@ -103,6 +104,7 @@
 | 429 | `LOGIN_TEMPORARILY_BLOCKED` | 로그인 5회 실패 뒤 5분 제한(AUTH-01·05, 문구에 남은 분, FP-258) 🆕 11/26. 🆕 11/30 FP-297 관리자 계정은 10회째와 그 뒤 실패마다 30분 제한(잠그지 않음) |
 | 429 | `CODE_SEND_COOLDOWN` 🆕 12/01 | 같은 이메일로 재요청 대기 시간(기본 60초) 안에 인증코드를 다시 요청(AUTH-07, 목적 무관, 관리자 번호 제외) — "인증코드는 1분에 한 번 받을 수 있습니다. N초 뒤 다시 시도해 주세요." 화면은 문구 끝 N초 동안 [인증코드 받기]를 막는다. 하루 발송 횟수는 쓰지 않는다 (FP-295) |
 | 503 | `ALT_DATA_SOURCE_UNAVAILABLE` | 기관 응답 파일 폴더 없음 |
+| 502 | `SOCIAL_PROVIDER_FAILED` 🆕 12/01 | AUTH-04 REAL: 제공자(Google·카카오·네이버) 토큰·사용자 정보 요청 실패(제공자 오류·시간 초과·잘못된 응답, 네이버의 200 + `error` 응답 포함) — "간편 로그인에 실패했습니다. 다시 시도해 주세요." (FP-291). 501 `SOCIAL_MODE_NOT_SUPPORTED`는 더 쓰지 않는다 |
 | 503 | `EMAIL_SEND_FAILED` 🆕 12/01 | 인증 메일을 보내지 못함(SMTP 모드의 메일 서버 오류·시간 초과) — AUTH-07 인증코드, AUTH-01 관리자 2단계 인증번호(다시 보내기 포함), ADM 재확인 번호 발송. "인증 메일을 보내지 못했습니다. 잠시 후 다시 시도해 주세요." 그 요청의 인증 기록·하루 발송 횟수는 되돌려 남지 않는다. 문구·로그에 받는 주소 없음 (FP-295) |
 | 503 | `EMAIL_DAILY_LIMIT` 🆕 12/01 | SMTP 모드에서 서비스 전체 오늘(한국 시간 0시부터) 인증 메일이 상한(기본 300통) 이상 — AUTH-07 인증코드, AUTH-01 관리자 2단계 인증번호, ADM 재확인 번호 발송. "오늘 인증 메일 발송량이 많아 잠시 보낼 수 없습니다. 내일 다시 시도해 주세요." 시스템 로그 WARN 한 줄(주소 없음). 동시 요청으로 몇 통 넘을 수 있다. LOG·FIXED 모드는 보지 않는다 (FP-295) |
 
@@ -137,9 +139,10 @@
 | AUTH-01 | `POST /api/auth/login` | N-01-1 로그인 (관리자는 `{ twoFactorRequired, challengeToken, maskedEmail }`로 2단계 인증 시작, [다시 보내기]도 이 경로·1분 1번). 🆕 11/26 FP-258 5회째 실패하면 5분 동안 429 `LOGIN_TEMPORARILY_BLOCKED`, 누적 10회째 잠금 423. 🆕 11/30 FP-297 잠긴 계정은 비밀번호와 상관없이 423(관리자가 잠근 회원 `ACCOUNT_LOCKED_BY_ADMIN`), 관리자는 10회째부터 잠그지 않고 30분 429. 🆕 12/01 FP-295 일반 회원이 10회째로 잠기는 순간 한 번 본인 이메일로 잠금 알림 메일(잠금 커밋 뒤, 비밀번호 찾기로 풀 수 있다는 안내). 발송이 실패해도 423·잠금은 그대로이고 시스템 로그 WARN만(AUTH-05 연결도 같음). 관리자 인증번호 발송 실패는 503 `EMAIL_SEND_FAILED`. 🆕 12/01 FP-295 보안 보강 SMTP 모드에서 서비스 전체 하루 인증 메일 상한(기본 300통)이면 관리자 인증번호도 503 `EMAIL_DAILY_LIMIT`(1분 재전송 규칙은 그대로), 잠금 알림 메일은 보내지 않고 시스템 로그 WARN만 | `APP_USER` | 없음 | ✅ |
 | AUTH-02 | `POST /api/auth/logout` | N-01-4 로그아웃 | — | USER·ADMIN | ✅ |
 | AUTH-03 | `GET /api/auth/me` | N-01-2 역할별 첫 화면 이동 (로그인 정보) | `APP_USER` | USER·ADMIN | ✅ |
-| AUTH-04 | `POST /api/auth/social/exchange` | N-01-6 소셜 로그인 (코드 교환) | `USER_SOCIAL_ACCOUNT` | 없음 | ✅ |
-| AUTH-05 | `POST /api/auth/social/link` | N-01-6 소셜 로그인 (계정 연결) | `USER_SOCIAL_ACCOUNT` | 없음 | ✅ |
-| AUTH-06 | `POST /api/auth/signup` | N-02-1 가입 정보 입력·형식 검사, N-02-2 필수 동의, N-02-4 계정 생성·개인정보 암호화 저장. 휴대폰 인증 필수(`phoneVerificationToken`), 이름 한글 2~20자, 닉네임 2~7자 | `APP_USER`, `USER_CONSENT` | 없음 | ✅ |
+| AUTH-04 | `POST /api/auth/social/exchange` | N-01-6 소셜 로그인 (코드 교환) | `USER_SOCIAL_ACCOUNT` | 없음 | ✅ 🆕 12/01 FP-291 요청 `{ code, state, nonce }` — REAL(실제 Google)이면 state·nonce 필수(없음·틀림·재사용·10분 만료·시작한 브라우저의 nonce와 다름 400 `INVALID_SOCIAL_STATE`), Google 실패·시간 초과 502 `SOCIAL_PROVIDER_FAILED`, 응답 `devMode: false`. 🆕 12/01 FP-291 3차: REAL 제공자 Google·카카오·네이버(같은 state·nonce 규칙). 응답 `profile`에 `nickname` 추가 — 카카오는 실명 대신 닉네임만(가입 화면 닉네임 칸 초안), 이메일은 비즈 앱이 아니면 `null`(가입 화면에서 직접 입력·인증). 네이버는 `name`·`email` |
+| AUTH-05 | `POST /api/auth/social/link` | N-01-6 소셜 로그인 (계정 연결) | `USER_SOCIAL_ACCOUNT` | 없음 | ✅ 🆕 12/01 FP-291 REAL에서도 같음(`devMode: false`) |
+| — | `GET /oauth2/authorization/{provider}` | N-01-6 소셜 로그인 시작 주소(브라우저 이동, 302) | — | 없음 | ✅ 🆕 12/01 FP-291 DEV는 프론트 콜백 `?code=`, REAL은 Google 인증 주소(state 포함). 🆕 12/01 3차: 카카오(`kauth.kakao.com`, scope 없음)·네이버(`nid.naver.com`) 인증 주소도 같다. 키 없는 제공자는 콜백 `?error=social_provider_not_configured`. 2차: REAL은 `?nonce=`(프론트 sessionStorage 일회용 값, 해시만 state와 묶음) 필수, 없으면 `?error=social_nonce_missing` 🆕 12/01 FP-291 리뷰: 같은 IP가 1분에 30회를 넘게 부르면(DEV·REAL) state·코드 없이 콜백 `?error=social_busy`로 보낸다(JSON 429 아님, 기본값이라 팀원 설정 없음) |
+| AUTH-06 | `POST /api/auth/signup` | N-02-1 가입 정보 입력·형식 검사, N-02-2 필수 동의, N-02-4 계정 생성·개인정보 암호화 저장. 휴대폰 인증 필수(`phoneVerificationToken`), 이름 한글 2~20자, 닉네임 2~7자 | `APP_USER`, `USER_CONSENT` | 없음 | ✅ 🆕 12/01 FP-291 리뷰: `socialLinkKey`(간편 로그인 연결 키)는 30분(이전 10분) — 지나면 400 `SOCIAL_LINK_EXPIRED`. 가입 중 같은 소셜 계정이 다른 계정에 먼저 연결되면(동시 요청) 409 `SOCIAL_ALREADY_LINKED`이고 가입 전체가 되돌아간다(계정·동의·인증 토큰 사용) |
 | AUTH-07 | `POST /api/auth/email/send` | N-02-3 이메일 인증코드 발송·확인 (발송. 🆕 11/26 `purpose`에 `FIND_ID` 추가 — 가입 여부와 상관없이 보냄, FP-258). 🆕 12/01 FP-295 SMTP 모드는 목적별 제목의 UTF-8 HTML 메일(코드·유효 시간·무시 안내, 이름·아이디 없음), 발송 실패 503 `EMAIL_SEND_FAILED`(인증 기록·하루 횟수 남지 않음). 🆕 12/01 FP-295 보안 보강 같은 이메일은 60초에 한 번(목적 무관, `avenue.auth.email.resend-wait-seconds`) — 더 빨리 부르면 429 `CODE_SEND_COOLDOWN`(문구 끝 "N초 뒤"가 남은 초, 하루 횟수 안 씀). SMTP 모드에서 서비스 전체 오늘 인증 메일이 상한(기본 300통, `avenue.auth.email.daily-global-limit`) 이상이면 503 `EMAIL_DAILY_LIMIT` | `VERIFICATION_CODE` | 없음 | ✅ |
 | AUTH-08 | `POST /api/auth/email/verify` | N-02-3 이메일 인증코드 발송·확인 (확인. 🆕 11/26 재설정 목적은 `name`도 받아 아이디·이메일·이름이 같은 계정만 통과, 아니면 404. 🆕 11/30 FP-297 관리자가 잠근 회원이면 423 `ACCOUNT_LOCKED_BY_ADMIN`) | `VERIFICATION_CODE` | 없음 | ✅ |
 | AUTH-09 | `POST /api/auth/find-id` | N-03-1 아이디 찾기 (관리자 계정은 찾지 않음). 🆕 11/26 FP-258 `{ method: PHONE\|EMAIL, name, phone 또는 email, verificationToken }` → `{ maskedLoginId, loginId }` — 휴대폰(AUTH-14·15)·이메일(AUTH-07·08) `FIND_ID` 인증 토큰 필수, 통과하면 가리지 않은 아이디 | `APP_USER`(HMAC 조회), `VERIFICATION_CODE` | 없음 | ✅ |

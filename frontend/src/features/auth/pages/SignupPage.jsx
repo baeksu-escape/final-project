@@ -6,6 +6,7 @@ import { Checkbox, DateSelect, FieldError, TextInput } from '../../../common/com
 import { checkLoginIdAvailability, checkNicknameAvailability, requestSignup } from '../api/authFeatureApi.js'
 import { AUTH_ERROR_CODES, EMAIL_PURPOSES, PHONE_PURPOSES, SIGNUP_CONSENT_ITEMS, toAgeGroup } from '../authConstants.js'
 import { AUTH_PATHS } from '../authPaths.js'
+import { SOCIAL_RESTART_ERROR_CODES, socialEmailMissingMessage, toSocialErrorMessage } from '../socialLoginConfig.js'
 import AuthLinks from '../components/AuthLinks.jsx'
 import PasswordField from '../components/PasswordField.jsx'
 import PasswordRuleList from '../components/PasswordRuleList.jsx'
@@ -64,6 +65,12 @@ const ERROR_KEY_OF = {
 // FP-258 필수 동의 칸 오류(agreeTerms·agreePrivacy)는 동의 묶음(agreements) 아래에 보인다.
 const SERVER_FIELD_KEY = { birthYear: 'birthDate', agreeTerms: 'agreements', agreePrivacy: 'agreements' }
 
+// FP-291 리뷰: 소셜 닉네임 초안 — 가입 닉네임 규칙 밖 글자(이모지·기호 등)는 빼고 7자까지 둔다(filterNickname). 남은 값이 2자 미만이면 비운다.
+function socialNicknameDraft(value) {
+  const kept = filterNickname(value ?? '')
+  return kept.length >= 2 ? kept : ''
+}
+
 // 칸을 감싸는 요소의 id. 첫 오류 칸으로 옮겨 갈 때 이 id로 찾는다.
 const fieldWrapperId = (key) => `signup-field-${key}`
 
@@ -90,9 +97,16 @@ export default function SignupPage() {
   const [form, setForm] = useState(() => ({
     ...EMPTY_FORM,
     name: socialSignup?.name ?? '',
+    // FP-291 카카오는 실명 대신 닉네임만 준다 — 닉네임 칸 초안으로만 넣는다(중복 확인은 그대로 거친다). 규칙 밖 글자는 걸러 넣는다.
+    nickname: socialNicknameDraft(socialSignup?.nickname),
     ...(socialSignup?.email ? splitEmail(socialSignup.email) : {}),
   }))
-  const [touched, setTouched] = useState(() => ({ name: Boolean(socialSignup?.name), email: Boolean(socialSignup?.email) }))
+  // FP-291 리뷰: 닉네임도 거른 초안이 있으면 처음부터 "입력함"으로 둔다(형식 오류를 [가입하기] 전에 보여 줌). 걸러서 빈 값이면 입력하지 않은 칸과 같다.
+  const [touched, setTouched] = useState(() => ({
+    name: Boolean(socialSignup?.name),
+    email: Boolean(socialSignup?.email),
+    nickname: socialNicknameDraft(socialSignup?.nickname) !== '',
+  }))
   const [emailVerification, setEmailVerification] = useState(null)
   const [phoneVerification, setPhoneVerification] = useState(null)
   // N-02-1 닉네임·아이디(FP-258) [중복 확인] — 결과는 확인한 값에만 유효해서, 고치면 확인이 풀린 것으로 본다.
@@ -101,6 +115,8 @@ export default function SignupPage() {
   const [submitted, setSubmitted] = useState(false)
   const [serverErrors, setServerErrors] = useState({})
   const [formError, setFormError] = useState('')
+  // FP-291 리뷰: 소셜 가입이 연결 키 만료·이미 연결됨으로 막혔을 때 오류 문구 옆에 로그인 화면으로 돌아가는 링크를 보여 준다(입력값은 그대로 둔다).
+  const [socialRestart, setSocialRestart] = useState(false)
   const [pending, setPending] = useState(false)
   const [completed, setCompleted] = useState(false)
   // 지금 단계(0부터)와, [다음]을 눌러 오류를 보여 주기로 한 칸들(검사 문구는 손댄 칸이거나 [다음]·[가입하기]를 누른 칸에만 보인다)
@@ -185,6 +201,7 @@ export default function SignupPage() {
   // [이전] — 검사 없이 앞 단계로
   const handlePrev = () => {
     setFormError('')
+    setSocialRestart(false)
     setFocusKey(null)
     setStep((prev) => Math.max(0, prev - 1))
   }
@@ -192,6 +209,7 @@ export default function SignupPage() {
   const handleSubmit = async (event) => {
     event.preventDefault()
     setFormError('')
+    setSocialRestart(false)
     // 마지막 단계 전에는 이 단계 칸만 검사하고 다음 단계로 넘어간다
     if (step < SIGNUP_STEPS.length - 1) {
       const keys = SIGNUP_STEPS[step].fields
@@ -257,6 +275,12 @@ export default function SignupPage() {
         // 확인한 뒤 다른 사람이 같은 닉네임으로 먼저 가입한 경우 — 확인 결과도 풀어서 다시 확인하게 한다.
         nicknameCheck.reset()
         nextErrors = { nickname: error.message }
+      }
+      // FP-291 리뷰: 소셜 가입의 연결 키 만료(400 SOCIAL_LINK_EXPIRED)·이미 연결됨(409 SOCIAL_ALREADY_LINKED) — 소셜 문구와 로그인으로 돌아가는 링크.
+      //   화면을 자동으로 옮기지 않아 입력한 값이 그대로 남는다.
+      else if (SOCIAL_RESTART_ERROR_CODES.includes(code)) {
+        setFormError(toSocialErrorMessage(error, error.message))
+        setSocialRestart(true)
       }
       // 서버가 칸별 오류(fieldErrors [{ field, message }])를 주면 그 칸 아래에 보여 준다(예: 출생연도 → 생일 칸).
       else if (Array.isArray(fieldErrors) && fieldErrors.length > 0) {
@@ -364,6 +388,8 @@ export default function SignupPage() {
       case 'email':
         return (
           <div {...fieldProps('email')}>
+            {/* FP-291 소셜 가입인데 제공자가 이메일을 주지 않았으면(카카오) 직접 입력·인증하라고 알린다. */}
+            {socialSignup?.linkKey && !socialSignup.email && <p className="hint">{socialEmailMissingMessage(socialSignup.provider)}</p>}
             <SplitEmailField
               local={form.emailLocal}
               domainChoice={form.emailDomainChoice}
@@ -531,6 +557,14 @@ export default function SignupPage() {
         {formError && (
           <p className="auth-form__error" role="alert">
             {formError}
+            {socialRestart && (
+              <>
+                {' '}
+                <Link to={AUTH_PATHS.LOGIN} className="text-link">
+                  로그인 화면으로 돌아가기
+                </Link>
+              </>
+            )}
           </p>
         )}
         <button type="submit" className="auth-form__submit" disabled={pending || !stepReady}>
