@@ -5,6 +5,7 @@ import { requestEmailCode, verifyEmailCode } from '../api/authFeatureApi.js'
 import { CUSTOM_EMAIL_DOMAIN, EMAIL_DOMAIN_OPTIONS, resolveEmailDomain } from '../emailParts.js'
 import { MOCK_EMAIL_CODE } from '../mocks/authMockData.js'
 import useImeSafeFilter from '../useImeSafeFilter.js'
+import useResendCooldown from '../useResendCooldown.js'
 import { filterEmailDomain, filterEmailLocal, filterExistingEmailLocal, joinEmail, validateEmailParts } from '../validation.js'
 
 // 발송·확인 흐름의 처음 상태. target은 이 상태가 가리키는 이메일이고, status는 'idle'(발송 전)·'sent'(코드 보냄)·'error'(실패) 중 하나다.
@@ -61,7 +62,9 @@ export default function SplitEmailField({
   const email = joinEmail(local, domain)
   // 지금 이메일에 대한 상태만 쓴다. 다른 이메일에서 남은 안내·오류는 보이지 않는다.
   const current = flow.target === email ? flow : IDLE_FLOW
-  const canSend = !verified && !disabled && !pending && validateEmailParts(local, domain, rule) === ''
+  // FP-295 같은 이메일 재요청 대기(기본 60초). 보낸 뒤나 서버 429를 받으면 남은 초 동안 [받기]를 막는다.
+  const { secondsLeft, startCooldown, cooldownFromError } = useResendCooldown(email)
+  const canSend = !verified && !disabled && !pending && secondsLeft === 0 && validateEmailParts(local, domain, rule) === ''
 
   // 이메일 칸(앞부분·도메인)을 고치면 발송·코드·오류·안내를 모두 비운다.
   const handleEmailChange = (patch) => {
@@ -101,7 +104,9 @@ export default function SplitEmailField({
         message: `인증코드를 보냈습니다. ${Math.ceil(expiresInSeconds / 60)}분 안에 입력해 주세요.`,
         codeOpen: true,
       })
+      startCooldown(email)
     } catch (sendError) {
+      cooldownFromError(email, sendError)
       setFlow({ ...current, target: email, status: 'error', message: sendError.message })
     } finally {
       setPending(false)
@@ -203,6 +208,7 @@ export default function SplitEmailField({
         {!verified && (
           <button type="button" className="email-verification__send" onClick={handleSend} disabled={!canSend}>
             {current.codeOpen ? '인증코드 다시 받기' : '인증코드 받기'}
+            {secondsLeft > 0 && ` (${secondsLeft}초)`}
           </button>
         )}
       </div>

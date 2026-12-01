@@ -52,7 +52,23 @@ export const AUTH_ERROR_CODES = Object.freeze({
   ACCOUNT_LOCKED_BY_ADMIN: 'ACCOUNT_LOCKED_BY_ADMIN',
   // 이메일 인증 토큰이 없거나 맞지 않음(400, 서버 EmailVerificationService.VERIFICATION_REQUIRED).
   EMAIL_VERIFICATION_REQUIRED: 'EMAIL_VERIFICATION_REQUIRED',
+  // FP-295 인증 메일(인증코드·관리자 인증번호)을 보내지 못함(503). 인증 기록·발송 횟수는 남지 않아 바로 다시 요청할 수 있다.
+  EMAIL_SEND_FAILED: 'EMAIL_SEND_FAILED',
+  // FP-295 같은 이메일로 인증코드를 재요청 대기 시간(기본 60초) 안에 다시 요청함(429). 문구 끝 "N초 뒤"가 남은 초다.
+  CODE_SEND_COOLDOWN: 'CODE_SEND_COOLDOWN',
+  // FP-295 SMTP 모드에서 서비스 전체 하루 인증 메일 상한에 닿음(503).
+  EMAIL_DAILY_LIMIT: 'EMAIL_DAILY_LIMIT',
 })
+
+// FP-295 인증 메일 발송 실패 안내. 서버 AuthErrors.EMAIL_SEND_FAILED_MESSAGE와 같다(인증코드 화면은 서버 문구를 그대로 보여 준다).
+export const EMAIL_SEND_FAILED_MESSAGE = '인증 메일을 보내지 못했습니다. 잠시 후 다시 시도해 주세요.'
+
+// FP-295 같은 이메일로 인증코드를 다시 받기까지 기다리는 초. 서버 avenue.auth.email.resend-wait-seconds 기본값과 같다.
+//   서버 값을 바꾸면 보낸 직후 화면 대기만 이 값이고, 다시 누를 때 서버 429 문구의 남은 초로 맞춰진다.
+export const EMAIL_RESEND_WAIT_SECONDS = 60
+
+// FP-295 서비스 전체 하루 인증 메일 상한 안내. 서버 AuthErrors.EMAIL_DAILY_LIMIT_MESSAGE와 같다.
+export const EMAIL_DAILY_LIMIT_MESSAGE = '오늘 인증 메일 발송량이 많아 잠시 보낼 수 없습니다. 내일 다시 시도해 주세요.'
 
 // FP-222 N-04-3 새 닉네임이 지금 닉네임과 같을 때 문구. 서버 MyPageService.SAME_NICKNAME_MESSAGE와 같다.
 export const SAME_NICKNAME_MESSAGE = '지금 쓰는 닉네임과 같습니다.'

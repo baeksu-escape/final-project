@@ -352,6 +352,74 @@ class AuthServiceTest {
         verify(systemLogMapper).insertLog(eq("WARN"), eq("auth-service"), eq("로그인 10회 실패로 계정 자동 잠금 (em***)"), eq(7L), any());
     }
 
+    // ---- FP-295 10회 실패 잠금 알림 메일 ----
+
+    // 알림 메일을 보내는 서비스(발송기는 mock). 시스템 로그는 기본 서비스와 같은 mapper에 남는다.
+    private AuthService serviceWithLockMail(com.baeksuescape.user.service.email.EmailCodeSender lockMail) {
+        SystemLogService logs = new SystemLogService(systemLogMapper, TransactionOperations.withoutTransaction(), CLOCK);
+        return new AuthService(userMapper, consentMapper, socialMapper, emailVerification, phoneVerification, socialStore,
+                new UserViewFactory(userMapper, CRYPTO), tokenProvider, ENCODER, CRYPTO, HMAC, CLOCK, adminAuth, logs,
+                new LoginAttemptService(userMapper, ENCODER, CLOCK), notificationService, new AuthEventLog(logs, TransactionOperations.withoutTransaction()),
+                new AccountLockNotifier(lockMail, CRYPTO, logs));
+    }
+
+    // 10회째 실패로 잠기는 순간 한 번만 본인 주소로 알림. 그다음 시도(이미 잠김, LOCKED)는 423이어도 다시 보내지 않는다.
+    @Test
+    void 열_번째로_틀려_잠기는_순간_한_번만_잠금_알림_메일을_보낸다() {
+        com.baeksuescape.user.service.email.EmailCodeSender lockMail = mock(com.baeksuescape.user.service.email.EmailCodeSender.class);
+        AuthService withMail = serviceWithLockMail(lockMail);
+        UserAccount account = UserFixtures.user(7L, "employee");
+        account.setLoginFailCount(9);
+        given(userMapper.selectByLoginId("employee")).willReturn(account);
+        assertThat(codeOf(() -> withMail.login(new AuthRequests.Login("employee", "wrong1234")))).isEqualTo("423 ACCOUNT_LOCKED");
+        verify(userMapper).updateLoginFailure(eq(7L), eq(10), eq(true), any());
+        verify(lockMail).sendAccountLocked("employee@example.com");
+
+        UserAccount locked = UserFixtures.account(7L, "employee", UserAccount.ROLE_USER, UserAccount.LOCKED);
+        locked.setLockTypeCode(UserAccount.LOCK_AUTO_FAIL);
+        locked.setLoginFailCount(10);
+        given(userMapper.selectByLoginId("employee")).willReturn(locked);
+        assertThat(codeOf(() -> withMail.login(new AuthRequests.Login("employee", "wrong1234")))).isEqualTo("423 ACCOUNT_LOCKED");
+        assertThat(codeOf(() -> withMail.login(new AuthRequests.Login("employee", PASSWORD)))).isEqualTo("423 ACCOUNT_LOCKED");
+        verify(lockMail).sendAccountLocked(anyString());
+    }
+
+    // 관리자는 10회째에도 잠기지 않으므로(429 30분) 알림을 보내지 않는다. 9회째 이하 실패에도 보내지 않는다.
+    @Test
+    void 관리자_10회_실패와_잠기기_전_실패에는_알림_메일이_없다() {
+        com.baeksuescape.user.service.email.EmailCodeSender lockMail = mock(com.baeksuescape.user.service.email.EmailCodeSender.class);
+        AuthService withMail = serviceWithLockMail(lockMail);
+        UserAccount admin = UserFixtures.account(1L, "admin01", UserAccount.ROLE_ADMIN, UserAccount.ACTIVE);
+        admin.setLoginFailCount(9);
+        given(userMapper.selectByLoginId("admin01")).willReturn(admin);
+        assertThat(codeOf(() -> withMail.login(new AuthRequests.Login("admin01", "wrong1234")))).isEqualTo("429 LOGIN_TEMPORARILY_BLOCKED");
+
+        UserAccount member = UserFixtures.user(7L, "employee");
+        member.setLoginFailCount(7);
+        given(userMapper.selectByLoginId("employee")).willReturn(member);
+        assertThat(codeOf(() -> withMail.login(new AuthRequests.Login("employee", "wrong1234")))).isEqualTo("401 LOGIN_FAILED");
+        verify(lockMail, never()).sendAccountLocked(anyString());
+    }
+
+    // 알림 발송이 실패해도 로그인 응답(423)과 잠금은 그대로고, 시스템 로그에 주소 없는 WARN만 더한다.
+    @Test
+    void 잠금_알림_발송이_실패해도_423과_잠금은_그대로다() {
+        com.baeksuescape.user.service.email.EmailCodeSender lockMail = mock(com.baeksuescape.user.service.email.EmailCodeSender.class);
+        willThrow(AuthErrors.emailSendFailed()).given(lockMail).sendAccountLocked(anyString());
+        AuthService withMail = serviceWithLockMail(lockMail);
+        UserAccount account = UserFixtures.user(7L, "employee");
+        account.setLoginFailCount(9);
+        given(userMapper.selectByLoginId("employee")).willReturn(account);
+
+        assertThat(codeOf(() -> withMail.login(new AuthRequests.Login("employee", "wrong1234")))).isEqualTo("423 ACCOUNT_LOCKED");
+        verify(userMapper).updateLoginFailure(eq(7L), eq(10), eq(true), any());
+        assertThat(SystemLogAssertions.lines(systemLogMapper)).containsExactly(
+                "WARN|로그인 실패 10/10회 (em***)|7",
+                "WARN|로그인 10회 실패로 계정 자동 잠금 (em***)|7",
+                "WARN|잠금 알림 메일 발송 실패 (em***)|7");
+        SystemLogAssertions.assertNoPersonalData(systemLogMapper, "employee@example.com", "@");
+    }
+
     // FP-80 시스템 로그 저장이 실패해도 로그인은 성공한다(별도 트랜잭션, 예외를 삼키고 앱 로그에 경고만).
     @Test
     void 시스템_로그_저장이_실패해도_로그인은_성공한다() {
