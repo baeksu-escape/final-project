@@ -1,7 +1,23 @@
 import { Card, CompareBar } from '../../../common/components/index.js'
 import { MIN_PEER_COUNT, ageBandLabel } from '../utils/peerLabels.js'
 
-const FIELDS = [{ key: 'totalAssetAmount', label: '총자산' }, { key: 'annualIncomeAmount', label: '연소득' }, { key: 'totalDebtAmount', label: '총부채' }]
+// 항목 제목 옆 라인 아이콘(24 격자) — 총자산 지갑 · 연소득 오름 추세 · 총부채 카드. 장식이라 스크린리더에서 숨긴다
+const FIELDS = [
+  { key: 'totalAssetAmount', label: '총자산', icon: <><rect x="3" y="6" width="18" height="13" rx="3" /><path d="M3 9h13a2 2 0 0 1 2 2v1M16 13.5h2" /></> },
+  { key: 'annualIncomeAmount', label: '연소득', icon: <path d="M3 17l6-6 4 4 8-8M15 7h6v6" /> },
+  { key: 'totalDebtAmount', label: '총부채', icon: <><rect x="3" y="5" width="18" height="14" rx="3" /><path d="M3 10h18M7 15h4" /></> },
+]
+
+function FieldTitle({ field }) {
+  return (
+    <span className="ad-peer__label">
+      <span className={`ad-peer__icon ad-peer__icon--${field.key}`} aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{field.icon}</svg>
+      </span>
+      {field.label}
+    </span>
+  )
+}
 
 // 인원은 따로 보여 주지 않는다 — 서버 memberCount는 그룹 전체 인원이고 평균은 금액마다 입력한 회원(assetMemberCount 등)으로 내서,
 // 둘을 같이 쓰면 "12명"과 "5명 미만"이 함께 보이는 모순이 생긴다. 금액별 부족은 줄마다 안내한다.
@@ -20,7 +36,8 @@ export default function AssetDebtPeerComparison({ values, peer, workerLabel }) {
       <p className="ad-hint">{peer?.peerFailed ? '직군·연령대 평균을 불러오지 못했어요.' : averageSummary}</p>
       <span className="ad-peer__scope">{workerLabel} · {ageName}</span>
     </div>
-    <div className="ad-peer__items">{FIELDS.map(({ key, label }) => {
+    <div className="ad-peer__items">{FIELDS.map((field) => {
+      const { key, label } = field
       const myValue = values?.[key]
       const valid = Number.isSafeInteger(myValue) && myValue >= 0
       // N-15-3 표본 부족·형식 오류 안내를 평균 종류별로 구체적으로 쓴다. 조회 실패는 기존 문구 그대로다.
@@ -35,7 +52,7 @@ export default function AssetDebtPeerComparison({ values, peer, workerLabel }) {
       ]
       return <CompareBar
         key={key}
-        label={label}
+        label={<FieldTitle field={field} />}
         myValue={valid ? myValue : null}
         myUnavailableText={myValue == null ? '내 값이 미입력입니다.' : '값을 확인해 주세요.'}
         averages={averages}
