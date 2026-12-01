@@ -99,6 +99,13 @@
 .sim-metrics dt { color: var(--mut); font-size: 13px; font-weight: 600; }
 .sim-metrics dd { margin: 0; color: var(--fg); font-size: clamp(22px, 2.4vw, 30px); font-weight: 800; letter-spacing: -0.03em; white-space: nowrap; }
 .sim-metrics__sub { color: var(--mut); font-size: 12.5px; }
+/* N-18-5 금융 이력 영향 · 대안 데이터 영향 — 2칸, 이름 왼쪽·점수 오른쪽 */
+.sim-impacts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-3); margin: var(--sp-3) 0 0; }
+.sim-impacts > div { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-2); padding: var(--sp-3) var(--sp-5); border-radius: var(--r); background: var(--panel2); }
+.sim-impacts dt { color: var(--mut); font-size: 13px; font-weight: 600; }
+.sim-impacts dd { margin: 0; color: var(--fg); font-size: 17px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sim-impacts dd.sim-pos { color: var(--mint); }
+.sim-impacts dd.sim-neg { color: var(--bad); }
 
 /* 감점 요인 카드 — 회색 면 3칸 */
 .sim-deduction-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; list-style: none; padding: 0; margin: 0; }
@@ -109,7 +116,7 @@
 .sim-product-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
 
 @media (max-width: 960px) {
-  .sim-deduction-grid, .sim-metrics { grid-template-columns: 1fr; }
+  .sim-deduction-grid, .sim-metrics, .sim-impacts { grid-template-columns: 1fr; }
   .sim-product-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .sim-outlook__grade { position: static; }
 }

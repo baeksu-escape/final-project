@@ -1,6 +1,6 @@
 import { MoneyInput } from '../../../common/components/index.js'
 import { SLIDER_FIELDS, formatSigned } from '../adapters/simulationAdapter.js'
-import { SENTENCE_LINES } from './sentenceLines.js'
+import { SENTENCE_LINES, eokManText } from './sentenceLines.js'
 
 // N-18-2·N-18-3 문장형 조건 — "간편결제를 한 달에 [10건] 쓰고, 최근 1년 연체가 [0회]라면, 점수는 753점이 돼요."
 // 값 칩을 누르면 바로 아래에 조절 칸(−/+·빠른 선택 또는 금액 칸)이 열린다. 한 번에 한 줄만 열린다.
@@ -9,13 +9,7 @@ const FIELD = Object.fromEntries(SLIDER_FIELDS.map((field) => [field.key, field]
 const MONEY_LABELS = { cardLimitAmount: '카드 한도', cardMonthlyUsage: '월 카드 사용액', loanBalance: '대출 잔액', privateLenderBalance: '대부업 대출 잔액' }
 
 // 금액 칩 글자 — 만 원 단위로 짧게(1억 2,000만 원, 300만 원), 1만 원 미만은 원 그대로
-function moneyText(value) {
-  if (!Number.isSafeInteger(value)) return '선택하기'
-  if (value < 10_000) return `${value.toLocaleString('ko-KR')}원`
-  const eok = Math.floor(value / 100_000_000)
-  const man = Math.round((value % 100_000_000) / 10_000)
-  return `${eok ? `${eok}억${man ? ' ' : ''}` : ''}${man ? `${man.toLocaleString('ko-KR')}만` : ''} 원`
-}
+const moneyText = (value) => (Number.isSafeInteger(value) ? eokManText(value) : '선택하기')
 // 값 뒤 말 — 조사("이고,"·"라면,")는 값에 붙여 "1회이고,", 나머지("쓰고,")는 띄어 "10건 쓰고,"
 const glue = (text) => (/^(이고|라면)/.test(text) ? text : ` ${text}`)
 const countText = (key, value) => (Number.isInteger(value) ? `${value}${FIELD[key].unit}` : '선택하기')

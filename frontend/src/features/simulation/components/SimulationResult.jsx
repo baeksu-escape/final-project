@@ -1,17 +1,15 @@
 import { Card } from '../../../common/components/index.js'
 import { GRADE_BOUNDARIES, GRADE_LABELS } from '../../../common/config/grades.js'
 import GlossaryTip from '../../ai/components/GlossaryTip.jsx'
+import { formatSigned } from '../adapters/simulationAdapter.js'
+import { eokManText } from './sentenceLines.js'
 
 const gradeText = (code) => GRADE_LABELS[code] ?? '—'
 const rateText = (value) => (value == null ? '—' : `연 ${value.toFixed(1)}%`)
 // 한도 — "1억 3,100만 원"처럼 억·만 단위로
-function limitText(value) {
-  if (value == null) return '—'
-  const eok = Math.floor(value / 100_000_000)
-  const man = Math.round((value % 100_000_000) / 10_000)
-  if (!eok && !man) return `${Math.round(value).toLocaleString('ko-KR')}원`
-  return `${eok ? `${eok}억${man ? ' ' : ''}` : ''}${man ? `${man.toLocaleString('ko-KR')}만` : ''} 원`
-}
+const limitText = (value) => (value == null ? '—' : eokManText(value))
+// 영향 점수 색 — 올리면 초록, 내리면 빨강, 0·없음은 기본
+const impactTone = (value) => (value > 0 ? 'sim-pos' : value < 0 ? 'sim-neg' : undefined)
 // 부도 확률은 0~1 값으로 받고 화면에서만 %로 바꾼다.
 const probText = (value) => (value == null ? '—' : `${(value * 100).toFixed(value * 100 < 1 ? 2 : 1)}%`)
 const pct = (score) => `${Math.min(100, Math.max(0, (score / 1000) * 100))}%`
@@ -23,8 +21,9 @@ function Change({ diff, text, better }) {
   return <span className={better ? 'sim-pos' : 'sim-neg'}>{text}</span>
 }
 
-// N-18-9 이 점수가 되면 달라지는 것 — 0~1000 점수 막대(지금·예상 위치, 등급 경계 눈금)와 예상 금리·한도·부도 확률.
-// 계산 전·바꾼 값 없음이면 지금 값만, 계산 결과가 있으면 예상 값과 지금 대비 변화를 보여 준다. 숫자는 서버 응답 그대로다.
+// N-18-9 이 점수가 되면 달라지는 것 — 0~1000 점수 막대(지금·예상 위치, 등급 경계 눈금)와 예상 금리·한도·부도 확률,
+// N-18-5 금융 이력 영향·대안 데이터 영향(둘로 나눠 보여 준다). 숫자는 서버 응답 그대로다.
+// 계산 전·바꾼 값 없음이면 지금 값만, 바꾼 조건이 아직 계산되지 않았으면(stale) 지금 값과 "계산 전" 안내를 보여 준다.
 export default function SimulationResult({ currentScore, currentGradeCode, initialMetrics, result, stale }) {
   const now = result?.current ?? { score: currentScore, gradeCode: currentGradeCode, ...(initialMetrics ?? {}) }
   const next = result && !stale ? result.changed : null
@@ -77,7 +76,13 @@ export default function SimulationResult({ currentScore, currentGradeCode, initi
         </div>
       </dl>
       {/* 안내 줄 자리는 항상 차지하고, 이전 조건 기준일 때만 보이게 한다(카드가 흔들리지 않게). */}
-      <p className={stale ? 'sim-warn' : 'sim-warn sim-reserve'}>위 결과는 이전 조건 기준입니다. 다시 계산되면 바뀝니다.</p>
+      {/* N-18-5 금융 이력 영향 · 대안 데이터 영향 — 계산 결과가 지금 조건 기준일 때만 숫자, 그 밖에는 "계산 전" */}
+      <dl className="sim-impacts">
+        <div><dt>금융 이력 영향</dt><dd className={impactTone(next && result.financialImpact)}>{next && result.financialImpact != null ? `${formatSigned(result.financialImpact)}점` : '계산 전'}</dd></div>
+        <div><dt>대안 데이터 영향</dt><dd className={impactTone(next && result.alternativeImpact)}>{next && result.alternativeImpact != null ? `${formatSigned(result.alternativeImpact)}점` : '계산 전'}</dd></div>
+      </dl>
+      {/* 안내 줄 자리는 항상 차지한다. 바꾼 조건이 아직 계산되지 않았을 때(계산 중·실패·입력 확인)만 보인다 */}
+      <p className={stale ? 'sim-warn' : 'sim-warn sim-reserve'}>바꾼 조건은 아직 계산되지 않았어요. 위 숫자는 지금 기준이에요.</p>
     </Card>
   )
 }

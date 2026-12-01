@@ -16,5 +16,16 @@ export const SENTENCE_LINES = [
 // 처음 문장에 보이는 줄(사진 시안 기준) — 그 밖의 줄은 [조건 더하기]로 붙이거나, 값이 내 현재 값과 다르면 저절로 보인다
 export const DEFAULT_LINE_IDS = ['easyPayMonthlyCount', 'delinquencyCount']
 
+// 금액을 "1억 3,100만 원"처럼 억·만 단위로(문장 칩·예상 한도 공통). 만 원 단위로 반올림한 뒤 나눠야
+// 199,999,999원이 "1억 10,000만 원"이 아니라 "2억 원"이 된다(PR #FP-317 리뷰). 1만 원 미만은 원 그대로.
+export function eokManText(value) {
+  if (!Number.isFinite(value)) return '—'
+  if (Math.abs(value) < 10_000) return `${Math.round(value).toLocaleString('ko-KR')}원`
+  const totalMan = Math.round(value / 10_000)
+  const eok = Math.floor(totalMan / 10_000)
+  const man = totalMan % 10_000
+  return `${eok ? `${eok}억${man ? ' ' : ''}` : ''}${man ? `${man.toLocaleString('ko-KR')}만` : ''} 원`
+}
+
 // 입력 키 → 그 키를 맡은 줄 번호
 export const lineIdOf = (key) => SENTENCE_LINES.find((line) => line.keys.includes(key))?.id

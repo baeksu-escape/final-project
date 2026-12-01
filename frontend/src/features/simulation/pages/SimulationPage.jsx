@@ -11,6 +11,7 @@ import DeductionList from '../components/DeductionList.jsx'
 import SentenceBuilder from '../components/SentenceBuilder.jsx'
 import SimulationResult from '../components/SimulationResult.jsx'
 import { DEFAULT_LINE_IDS, SENTENCE_LINES, lineIdOf } from '../components/sentenceLines.js'
+import GlossaryTip from '../../ai/components/GlossaryTip.jsx'
 import '../styles/simulation.css'
 
 // N-18-4 값을 바꾸고 이만큼 멈추면 자동으로 계산한다(금액을 칠 때마다 요청하지 않게). 계산 함수·검사는 useSimulation 그대로다.
@@ -33,13 +34,15 @@ export default function SimulationPage() {
 
   useEffect(() => () => clearTimeout(focusTimer.current), [])
 
-  // N-18-4 자동 계산 — 계산할 수 있는 새 조건(검사 통과·마지막 계산과 다름)이면 잠시 뒤 기존 calculate를 부른다. 그 사이 또 바뀌면 다시 기다린다.
+  // N-18-4 자동 계산 — 계산할 수 있는 새 조건(검사 통과·마지막 계산과 다름)이고 대기(idle) 상태일 때만 잠시 뒤 기존 calculate를 부른다.
+  // 실패(error)하면 applied가 그대로라 canCalculate가 다시 true가 되므로, status로 막지 않으면 같은 실패 요청이 끝없이 반복된다(PR 리뷰).
+  // 실패 뒤에는 [다시 계산]을 누르거나 값을 바꾸면(change가 status를 idle로) 다시 계산한다.
   const valuesKey = JSON.stringify(sim.values ?? null)
   useEffect(() => {
-    if (!sim.canCalculate) return undefined
+    if (!sim.canCalculate || sim.status !== 'idle') return undefined
     const timer = setTimeout(() => calculateRef.current(), AUTO_CALC_DELAY_MS)
     return () => clearTimeout(timer)
-  }, [valuesKey, sim.canCalculate])
+  }, [valuesKey, sim.canCalculate, sim.status])
 
   if (sim.loading) return <p role="status">시뮬레이터 값을 불러오는 중입니다.</p>
   if (sim.error) return <Notice type="warn">{sim.error} <Button onClick={sim.reload}>다시 시도</Button></Notice>
@@ -53,19 +56,24 @@ export default function SimulationPage() {
   // N-18 문제가 있는 항목만 해당 줄 아래에 오류를 보여 준다.
   const inputErrors = getInputErrors(values, sim.baseline)
   const unchanged = sameInputs(values, sim.baseline)
-  // 문장 끝 점수 — 바꾼 값이 없으면 지금 점수, 계산 결과가 지금 입력 기준이면 예상 점수, 계산 중이면 이전 숫자를 흐리게
+  // 지금 입력이 계산된 결과가 있는지(바꾼 값이 없으면 지금 점수 그대로라 계산된 것으로 본다)
+  const computed = Boolean(sim.result) && sameInputs(values, sim.applied)
+  const pending = !unchanged && !computed && (sim.status === 'calculating' || (sim.canCalculate && sim.status === 'idle'))
+  // 문장 끝 점수 — 바꾼 값이 없으면 지금 점수, 계산됐으면 예상 점수, 계산 중이면 이전 숫자를 흐리게,
+  // 계산되지 않은 조건(실패·입력 확인·빈 값)은 이전 점수를 결과처럼 보이지 않게 "—"(PR 리뷰)
   const outcome = {
-    score: unchanged || !sim.result ? sim.currentScore : sim.result.changed.score,
-    delta: unchanged || !sim.result || stale ? null : sim.result.delta,
-    pending: !unchanged && (sim.status === 'calculating' || (sim.canCalculate && sim.status === 'idle')),
+    score: unchanged ? sim.currentScore : computed ? sim.result.changed.score : pending ? (sim.result?.changed.score ?? sim.currentScore) : null,
+    delta: computed && !unchanged ? sim.result.delta : null,
+    pending,
   }
 
   // 보여 줄 줄 — 처음 줄 + 붙인 줄 + 내 현재 값과 다른 값이 있는 줄(되돌리기 전까지 사라지지 않게), 정의 순서대로
   const changedIds = SENTENCE_LINES.filter((line) => line.keys.some((key) => values[key] !== sim.baseline?.[key])).map((line) => line.id)
   const shownIds = new Set([...DEFAULT_LINE_IDS, ...addedIds, ...changedIds])
   const lines = SENTENCE_LINES.filter((line) => shownIds.has(line.id))
-  // 가장 많이 깎은 요인(첫 줄 안내)
-  const top = sim.deductions?.[0]
+  // 맨 위 "지금 내 점수" 아래 안내 — 지금 조건 기준(아직 계산 전)일 때만 보인다. 계산 뒤 감점 요인은 바꿔 본 조건 기준이라
+  // "지금 내 점수"와 맞지 않는다(PR 리뷰). 시뮬레이터에서 바꿀 수 없는 요인이면 "바꿔 보세요"라고 하지 않는다.
+  const top = sim.result ? null : sim.deductions?.[0]
 
   // N-18-9 예시 값을 넣고 그 줄을 문장에 붙여 강조한다. 계산은 자동으로 이어진다.
   const handleFill = (example) => {
@@ -97,8 +105,9 @@ export default function SimulationPage() {
         <p className="sim-hint">점수·금리·한도는 더미 데이터예요. 여기서 계산한 점수는 저장되지 않고 내 실제 점수에도 영향을 주지 않아요.</p>
         {sim.currentScore === null ? <Notice type="warn">저장된 대안 점수가 없어 예상 점수를 계산할 수 없습니다.</Notice> : (
           <div className="sim-hero__now">
-            <p>지금 내 점수는 <b className="num">{sim.currentScore}</b>점이에요.</p>
-            {top && <p className="sim-hint">먼저 점수를 가장 많이 깎은 요인부터 바꿔 보세요 · {top.label} <span className="sim-neg num">{top.shapScore}점</span></p>}
+            {/* N-30-2 '대안 신용 점수' 툴팁 — 결과 카드 제목에 있던 ?를 이 줄로 옮겼다 */}
+            <p>지금 내 점수<GlossaryTip term="대안 신용 점수" />는 <b className="num">{sim.currentScore}</b>점이에요.</p>
+            {top && <p className="sim-hint">{top.editable ? '먼저 점수를 가장 많이 깎은 요인부터 바꿔 보세요' : '점수를 가장 많이 깎은 요인'} · {top.label} <span className="sim-neg num">{top.shapScore}점</span></p>}
           </div>
         )}
         <SentenceBuilder lines={lines} values={values} baseline={sim.baseline} inputErrors={inputErrors} openId={openId} focusIds={focusIds}
@@ -108,7 +117,7 @@ export default function SimulationPage() {
         )}
       </section>
 
-      <SimulationResult currentScore={sim.currentScore} currentGradeCode={sim.currentGradeCode} initialMetrics={sim.initialMetrics} result={sim.result} stale={stale} />
+      <SimulationResult currentScore={sim.currentScore} currentGradeCode={sim.currentGradeCode} initialMetrics={sim.initialMetrics} result={sim.result} stale={!unchanged && !computed} />
 
       <DeductionList deductions={sim.deductions} onFill={handleFill} />
 
