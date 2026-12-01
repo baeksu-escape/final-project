@@ -34,8 +34,9 @@ public final class ChatDtos {
     public record MessagePage(Long roomId, List<Message> messages, boolean hasMore) {
     }
 
-    // CHAT-05 관리자 문의 목록 한 줄. unreadCount: 관리자들이 아직 읽지 않은 회원 메시지 수
-    public record RoomSummary(Long roomId, String nickname, String lastMessage, LocalDateTime lastMessageAt, int unreadCount) {
+    // CHAT-05 관리자 문의 목록 한 줄. unreadCount: 관리자들이 아직 읽지 않은 회원 메시지 수, locked: 방 주인 계정이 잠겨 있음
+    public record RoomSummary(Long roomId, String nickname, String lastMessage, LocalDateTime lastMessageAt, int unreadCount,
+            boolean locked) {
     }
 
     // CHAT-05 문의 목록 한 쪽(최근 메시지 순). page는 1부터

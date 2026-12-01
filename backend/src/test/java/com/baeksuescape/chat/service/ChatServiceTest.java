@@ -31,6 +31,7 @@ import com.baeksuescape.chat.dto.ChatDtos;
 import com.baeksuescape.chat.dto.ChatMessageRow;
 import com.baeksuescape.chat.dto.ChatMessageSavedEvent;
 import com.baeksuescape.chat.dto.ChatRoomRow;
+import com.baeksuescape.chat.dto.ChatRoomSummaryRow;
 import com.baeksuescape.chat.mapper.ChatMapper;
 import com.baeksuescape.global.exception.ApiException;
 
@@ -180,10 +181,53 @@ class ChatServiceTest {
 
     @Test
     void 문의_목록의_쪽과_크기는_범위_안으로_맞춘다() {
-        ChatDtos.RoomPage page = service.rooms(0, 500);
+        ChatDtos.RoomPage page = service.rooms(0, 500, null);
 
         assertEquals(1, page.page());
         assertEquals(50, page.size());
-        verify(mapper).selectRooms(0, 50);
+        verify(mapper).selectRooms(0, 50, null);
+        verify(mapper).countRooms(null);
+    }
+
+    @Test
+    void 검색어는_앞뒤_공백을_지우고_특수문자를_글자_그대로_찾는_패턴이_된다() {
+        service.rooms(1, 20, "  a%_\\b  ");
+
+        verify(mapper).selectRooms(0, 20, "%a\\%\\_\\\\b%");
+        verify(mapper).countRooms("%a\\%\\_\\\\b%");
+    }
+
+    @Test
+    void 공백뿐인_검색어는_전체_목록() {
+        service.rooms(1, 20, "   ");
+
+        verify(mapper).selectRooms(0, 20, null);
+    }
+
+    @Test
+    void 검색어가_20자를_넘으면_400() {
+        ApiException e = assertThrows(ApiException.class, () -> service.rooms(1, 20, "가".repeat(21)));
+
+        assertEquals("INVALID_INPUT", e.getCode());
+        verifyNoInteractions(mapper);
+    }
+
+    @Test
+    void 문의_목록은_잠긴_계정의_방만_locked로_표시한다() {
+        given(mapper.selectRooms(0, 20, null)).willReturn(List.of(summary(1L, "LOCKED"), summary(2L, "ACTIVE"),
+                summary(3L, "WITHDRAWN")));
+
+        List<ChatDtos.RoomSummary> items = service.rooms(1, 20, null).items();
+
+        assertTrue(items.get(0).locked());
+        assertFalse(items.get(1).locked());
+        assertFalse(items.get(2).locked());
+    }
+
+    private static ChatRoomSummaryRow summary(long roomId, String status) {
+        ChatRoomSummaryRow row = new ChatRoomSummaryRow();
+        row.setRoomId(roomId);
+        row.setOwnerStatusCode(status);
+        return row;
     }
 }

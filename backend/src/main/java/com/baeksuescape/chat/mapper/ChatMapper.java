@@ -47,8 +47,10 @@ public interface ChatMapper {
     // 관리자가 아직 읽지 않은 회원 메시지 수(모든 방)
     int countAdminUnread();
 
-    int countRooms();
+    // nicknameLike가 있으면 닉네임이 맞는 방만 센다(탈퇴 회원 제외). null이면 전체
+    int countRooms(@Param("nicknameLike") String nicknameLike);
 
-    // N-07-3 문의 목록: 마지막 메시지가 최근인 방부터
-    List<ChatRoomSummaryRow> selectRooms(@Param("offset") int offset, @Param("limit") int limit);
+    // N-07-3 문의 목록: 마지막 메시지가 최근인 방부터. nicknameLike 조건은 countRooms와 같다.
+    List<ChatRoomSummaryRow> selectRooms(@Param("offset") int offset, @Param("limit") int limit,
+            @Param("nicknameLike") String nicknameLike);
 }

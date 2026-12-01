@@ -361,7 +361,7 @@
 | CHAT-02 | `POST /api/members/me/chat/messages` | N-07-1 문의 보내기(`content` 500자, 첫 전송 때 방 생성) 🆕 11/30 | `CHAT_ROOM`, `CHAT_MESSAGE` | USER | ✅ 🆕 11/30 |
 | CHAT-03 | `POST /api/members/me/chat/read` | N-07-5 읽음 처리(`lastMessageId`) 🆕 11/30 | `CHAT_ROOM` | USER | ✅ 🆕 11/30 |
 | CHAT-04 | `GET /api/members/me/chat/unread-count` | N-07-5 안 읽은 답장 수 🆕 11/30 | `CHAT_ROOM`, `CHAT_MESSAGE` | USER | ✅ 🆕 11/30 |
-| CHAT-05 | `GET /api/admin/chat/rooms?page&size` | N-07-3 문의 목록(최근 메시지 순, `size` 기본 20·최대 50) 🆕 11/30 | `CHAT_ROOM`, `CHAT_MESSAGE`, `APP_USER` | ADMIN | ✅ 🆕 11/30 |
+| CHAT-05 | `GET /api/admin/chat/rooms?page&size&q` | N-07-3 문의 목록(최근 메시지 순, `size` 기본 20·최대 50) 🆕 11/30. 닉네임 검색 `q`(선택, 20자까지)와 잠긴 회원 여부 `locked` 🆕 12/01 | `CHAT_ROOM`, `CHAT_MESSAGE`, `APP_USER` | ADMIN | ✅ 🆕 11/30 |
 | CHAT-06 | `GET /api/admin/chat/rooms/{roomId}/messages?afterId&beforeId` | N-07-2 한 문의의 대화 보기 🆕 11/30 | `CHAT_ROOM`, `CHAT_MESSAGE` | ADMIN | ✅ 🆕 11/30 |
 | CHAT-07 | `POST /api/admin/chat/rooms/{roomId}/messages` | N-07-4 답장(탈퇴 회원 409 `MEMBER_WITHDRAWN`) 🆕 11/30 | `CHAT_ROOM`, `CHAT_MESSAGE` | ADMIN | ✅ 🆕 11/30 |
 | CHAT-08 | `POST /api/admin/chat/rooms/{roomId}/read` | N-07-5 읽음 처리(관리자끼리 함께 씀) 🆕 11/30 | `CHAT_ROOM` | ADMIN | ✅ 🆕 11/30 |

@@ -28,10 +28,11 @@ public class AdminChatController {
         this.chatService = chatService;
     }
 
-    // CHAT-05 N-07-3 문의 목록(page는 1부터, 기본 20개, 최근 메시지 순)
+    // CHAT-05 N-07-3 문의 목록(page는 1부터, 기본 20개, 최근 메시지 순). q는 닉네임 검색어
     @GetMapping("/rooms")
-    public ChatDtos.RoomPage rooms(@RequestParam(defaultValue = "1") int page, @RequestParam(defaultValue = "20") int size) {
-        return chatService.rooms(page, size);
+    public ChatDtos.RoomPage rooms(@RequestParam(defaultValue = "1") int page, @RequestParam(defaultValue = "20") int size,
+            @RequestParam(required = false) String q) {
+        return chatService.rooms(page, size, q);
     }
 
     // CHAT-06 N-07-2 한 문의의 대화 보기

@@ -11,6 +11,7 @@ import lombok.Setter;
 public class ChatRoomSummaryRow {
     private Long roomId;
     private String nickname;
+    private String ownerStatusCode;
     private String lastMessage;
     private LocalDateTime lastMessageAt;
     private int unreadCount;

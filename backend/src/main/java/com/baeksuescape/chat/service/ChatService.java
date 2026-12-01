@@ -18,6 +18,7 @@ import com.baeksuescape.chat.dto.ChatMessageSavedEvent;
 import com.baeksuescape.chat.dto.ChatRoomRow;
 import com.baeksuescape.chat.mapper.ChatMapper;
 import com.baeksuescape.global.exception.ApiException;
+import com.baeksuescape.global.exception.ErrorResponse.FieldErrorItem;
 
 // FP-287 N-07 1:1 채팅 — 회원당 방 하나이고 글자만 주고받는다. 어느 관리자든 답장할 수 있고 읽은 위치는 관리자끼리 함께 쓴다.
 // 메시지 본문에는 개인정보가 섞일 수 있어 로그에 남기지 않는다.
@@ -27,6 +28,9 @@ public class ChatService {
     public static final String SENDER_USER = "USER";
     public static final String SENDER_ADMIN = "ADMIN";
     static final String WITHDRAWN = "WITHDRAWN";
+    static final String LOCKED = "LOCKED";
+    // 닉네임 검색어의 최대 글자 수(프론트 chatConstants.js SEARCH_MAX와 같음)
+    static final int SEARCH_MAX = 20;
     // 한 번에 주는 메시지 수
     static final int MESSAGE_PAGE_SIZE = 50;
     public static final int DEFAULT_ROOM_PAGE_SIZE = 20;
@@ -70,15 +74,16 @@ public class ChatService {
         return new ChatDtos.UnreadCount(chatMapper.countUserUnread(userId));
     }
 
-    // N-07-3 관리자 문의 목록 한 쪽(최근 메시지 순)
-    public ChatDtos.RoomPage rooms(int page, int size) {
+    // N-07-3 관리자 문의 목록 한 쪽(최근 메시지 순). q가 있으면 닉네임에 그 글자가 든 회원만 보여 준다.
+    public ChatDtos.RoomPage rooms(int page, int size, String q) {
         int safePage = Math.max(page, 1);
         int safeSize = size < 1 ? DEFAULT_ROOM_PAGE_SIZE : Math.min(size, MAX_ROOM_PAGE_SIZE);
-        List<ChatDtos.RoomSummary> items = chatMapper.selectRooms((safePage - 1) * safeSize, safeSize).stream()
+        String nicknameLike = toNicknameLike(q);
+        List<ChatDtos.RoomSummary> items = chatMapper.selectRooms((safePage - 1) * safeSize, safeSize, nicknameLike).stream()
                 .map(row -> new ChatDtos.RoomSummary(row.getRoomId(), row.getNickname(), row.getLastMessage(),
-                        row.getLastMessageAt(), row.getUnreadCount()))
+                        row.getLastMessageAt(), row.getUnreadCount(), LOCKED.equals(row.getOwnerStatusCode())))
                 .toList();
-        return new ChatDtos.RoomPage(items, safePage, safeSize, chatMapper.countRooms());
+        return new ChatDtos.RoomPage(items, safePage, safeSize, chatMapper.countRooms(nicknameLike));
     }
 
     // N-07-2 관리자가 한 방의 대화 보기
@@ -107,6 +112,17 @@ public class ChatService {
     // N-07-5 관리자의 안 읽은 문의 메시지 수
     public ChatDtos.UnreadCount adminUnreadCount() {
         return new ChatDtos.UnreadCount(chatMapper.countAdminUnread());
+    }
+
+    // 검색어를 LIKE 패턴으로 바꾼다. 비어 있으면 null(전체). %·_·\는 글자 그대로 찾는다.
+    private static String toNicknameLike(String q) {
+        if (q == null || q.isBlank()) return null;
+        String text = q.strip();
+        if (text.length() > SEARCH_MAX) {
+            String message = "검색어는 " + SEARCH_MAX + "자까지 쓸 수 있습니다.";
+            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_INPUT", message, List.of(new FieldErrorItem("q", message)));
+        }
+        return "%" + text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
     }
 
     // 방을 만든다. 같은 회원의 첫 메시지가 동시에 들어와 다른 요청이 먼저 만들었으면 그 방을 쓴다.

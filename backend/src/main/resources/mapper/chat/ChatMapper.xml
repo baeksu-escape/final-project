@@ -93,14 +93,26 @@
          WHERE M.SENDER_TYPE_CODE = 'USER'
     </select>
 
+    <!-- 닉네임 검색 조건. 탈퇴 회원은 화면에 닉네임이 보이지 않아 검색에서 뺀다. 대소문자 구분 없음(계정 검색과 같은 방식). -->
+    <sql id="nicknameFilter">
+        <if test="nicknameLike != null">
+         WHERE U.ACCOUNT_STATUS_CODE &lt;&gt; 'WITHDRAWN'
+           AND LOWER(U.NICKNAME) LIKE LOWER(#{nicknameLike}) ESCAPE '\'
+        </if>
+    </sql>
+
     <select id="countRooms" resultType="int">
-        SELECT COUNT(*) FROM CHAT_ROOM
+        SELECT COUNT(*)
+          FROM CHAT_ROOM R
+          JOIN APP_USER U ON U.USER_ID = R.USER_ID
+        <include refid="nicknameFilter"/>
     </select>
 
     <!-- 탈퇴 회원은 '탈퇴한 회원'으로 표시한다(BoardMapper의 작성자 표시와 같은 규칙). -->
     <select id="selectRooms" resultType="com.baeksuescape.chat.dto.ChatRoomSummaryRow">
         SELECT R.ROOM_ID AS roomId,
                CASE WHEN U.ACCOUNT_STATUS_CODE = 'WITHDRAWN' THEN '탈퇴한 회원' ELSE U.NICKNAME END AS nickname,
+               U.ACCOUNT_STATUS_CODE AS ownerStatusCode,
                M.CONTENT AS lastMessage,
                R.LAST_MESSAGE_AT AS lastMessageAt,
                (SELECT COUNT(*) FROM CHAT_MESSAGE N
@@ -110,6 +122,7 @@
           JOIN APP_USER U ON U.USER_ID = R.USER_ID
           JOIN (SELECT ROOM_ID, MAX(MESSAGE_ID) AS LAST_MESSAGE_ID FROM CHAT_MESSAGE GROUP BY ROOM_ID) L ON L.ROOM_ID = R.ROOM_ID
           JOIN CHAT_MESSAGE M ON M.MESSAGE_ID = L.LAST_MESSAGE_ID
+        <include refid="nicknameFilter"/>
          ORDER BY R.LAST_MESSAGE_AT DESC, R.ROOM_ID DESC
         OFFSET #{offset} ROWS FETCH NEXT #{limit} ROWS ONLY
     </select>

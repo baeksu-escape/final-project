@@ -9,6 +9,9 @@ export const CONTENT_MAX = 500
 
 export const SENDER = Object.freeze({ USER: 'USER', ADMIN: 'ADMIN' })
 
+// 관리자 문의 목록의 닉네임 검색어 최대 글자 수 — 서버 ChatService.SEARCH_MAX와 같다.
+export const SEARCH_MAX = 20
+
 // 한 번에 받는 메시지 수(서버와 같음)와 관리자 문의 목록 한 쪽의 방 수
 export const MESSAGE_PAGE_SIZE = 50
 export const ROOM_PAGE_SIZE = 20

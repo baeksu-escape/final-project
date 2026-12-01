@@ -1,8 +1,8 @@
 import { ApiError } from '../../../common/api/ApiError.js'
 import { ROLES } from '../../../common/config/roles.js'
 import { registerMockHandlers } from '../../../common/mocks/mockHandlers.js'
-import { findMockAccount, requireAccountByToken } from '../../auth/mocks/authMockHandlers.js'
-import { CONTENT_MAX, MESSAGE_PAGE_SIZE, ROOM_PAGE_SIZE, SENDER } from '../chatConstants.js'
+import { findMockAccount, findMockAccountByUserId, requireAccountByToken } from '../../auth/mocks/authMockHandlers.js'
+import { CONTENT_MAX, MESSAGE_PAGE_SIZE, ROOM_PAGE_SIZE, SEARCH_MAX, SENDER } from '../chatConstants.js'
 
 // N-07 1:1 채팅 mock — 서버(ChatService)와 같은 규칙·응답 모양으로 흉내 낸다. 값은 브라우저 메모리에만 있어
 // 새로고침하면 처음으로 돌아가고, 다른 창과 함께 쓰지 않는다.
@@ -89,7 +89,9 @@ function createRoom(account) {
 
 const roomOf = (account) => rooms.find((item) => item.userId === account.user.userId)
 
-// 관리자 화면 확인용 시연 문의 한 건
+// 관리자 화면 확인용 시연 문의. 잠긴 데모 계정의 문의는 잠기기 전에 보낸 것으로 본다("잠긴 회원" 표시 확인용).
+const lockedAccount = findMockAccount('locked')
+if (lockedAccount) addMessage(createRoom(lockedAccount), SENDER.USER, '로그인이 자꾸 실패하는데 확인해 주세요.')
 const demoAccount = findMockAccount('self')
 if (demoAccount) addMessage(createRoom(demoAccount), SENDER.USER, '점수가 산출되지 않는 이유가 궁금합니다.')
 
@@ -114,8 +116,16 @@ registerMockHandlers({
     requireRole(token, ROLES.ADMIN)
     const page = Number(query.get('page')) || 1
     const size = Number(query.get('size')) || ROOM_PAGE_SIZE
+    const keyword = String(query.get('q') ?? '').trim().toLowerCase()
+    if (keyword.length > SEARCH_MAX) {
+      const message = `검색어는 ${SEARCH_MAX}자까지 쓸 수 있습니다.`
+      fail(400, 'INVALID_INPUT', message, [{ field: 'q', message }])
+    }
+    // 서버처럼 검색 중에는 탈퇴 회원(findMockAccountByUserId가 못 찾음)을 뺀다
+    const matches = (room) =>
+      !keyword || (findMockAccountByUserId(room.userId) != null && room.nickname.toLowerCase().includes(keyword))
     const sorted = rooms
-      .filter((room) => room.messages.length > 0)
+      .filter((room) => room.messages.length > 0 && matches(room))
       .sort((a, b) => b.messages.at(-1).messageId - a.messages.at(-1).messageId)
     const items = sorted.slice((page - 1) * size, page * size).map((room) => ({
       roomId: room.roomId,
@@ -123,6 +133,7 @@ registerMockHandlers({
       lastMessage: room.messages.at(-1).content,
       lastMessageAt: room.messages.at(-1).createdAt,
       unreadCount: unreadOf(room, 'adminRead', SENDER.USER),
+      locked: findMockAccountByUserId(room.userId)?.locked === true,
     }))
     return { items, page, size, totalCount: sorted.length }
   },

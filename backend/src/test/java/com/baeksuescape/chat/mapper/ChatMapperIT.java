@@ -130,18 +130,33 @@ class ChatMapperIT {
     @Test
     @DisplayName("문의 목록은 마지막 메시지가 최근인 방부터 닉네임·마지막 글·안 읽은 수를 준다")
     void rooms() {
-        int before = mapper.countRooms();
+        int before = mapper.countRooms(null);
         add("USER", "첫 글");
         add("USER", "마지막 글");
         mapper.touchRoom(roomId, FUTURE.plusDays(1));
 
-        ChatRoomSummaryRow top = mapper.selectRooms(0, 1).get(0);
+        ChatRoomSummaryRow top = mapper.selectRooms(0, 1, null).get(0);
 
         assertEquals(roomId, top.getRoomId());
         assertEquals("마지막 글", top.getLastMessage());
         assertEquals(2, top.getUnreadCount());
         assertEquals(FUTURE.plusDays(1), top.getLastMessageAt());
         assertNotNull(top.getNickname());
-        assertEquals(before, mapper.countRooms(), "방은 setUp에서 만든 것까지 센다");
+        assertEquals("ACTIVE", top.getOwnerStatusCode());
+        assertEquals(before, mapper.countRooms(null), "방은 setUp에서 만든 것까지 센다");
+    }
+
+    @Test
+    @DisplayName("닉네임 일부로 대소문자 구분 없이 찾고, 특수문자는 글자 그대로 본다")
+    void searchByNickname() {
+        add("USER", "문의");
+        mapper.touchRoom(roomId, FUTURE.plusDays(1));
+        // 다른 회원과 겹치지 않는 닉네임으로 바꾼다(롤백된다)
+        jdbc.update("UPDATE APP_USER SET NICKNAME = 'Zq9_검색' WHERE USER_ID = ?", userId);
+
+        assertEquals(roomId, mapper.selectRooms(0, 20, "%zQ9\\_%").get(0).getRoomId());
+        assertEquals(1, mapper.countRooms("%zQ9\\_%"));
+        assertEquals(0, mapper.countRooms("%Zq9\\%%"), "%는 와일드카드가 아니다");
+        assertTrue(mapper.selectRooms(0, 20, "%없는닉네임zz%").isEmpty());
     }
 }

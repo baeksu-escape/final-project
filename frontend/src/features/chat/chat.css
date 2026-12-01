@@ -82,8 +82,28 @@
 }
 
 /* 입력 칸 라벨 높이만큼 내려 입력 칸과 나란히 둔다 */
-.chat-form > .button {
-  margin-top: var(--sp-6);
+.chat-form > .button,
+.chat-search__actions {
+  margin-top: calc(var(--sp-6) + var(--sp-1));
+}
+
+/* 문의 목록 닉네임 검색 — [전체 보기]는 [검색] 위(라벨 줄)에 겹쳐 두어, 나타나도 아래 배치가 밀리지 않는다 */
+.chat-search__actions {
+  position: relative;
+}
+
+.chat-search__reset {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + var(--sp-1));
+  white-space: nowrap;
+}
+
+.chat-search__reset > .button {
+  min-height: 24px;
+  padding: 0 var(--sp-2);
+  border-radius: var(--r-sm);
+  font-size: var(--fs-xs);
 }
 
 .chat-admin {

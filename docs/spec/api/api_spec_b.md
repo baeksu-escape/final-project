@@ -589,7 +589,7 @@ C팀 SIM-02 `POST /api/members/me/credit-care-recalculate`가 부른다(11/19 �
 | CHAT-02 | `POST /api/members/me/chat/messages` | `{ content }` | 메시지 1건 | N-07-1 |
 | CHAT-03 | `POST /api/members/me/chat/read` | `{ lastMessageId }` | `{}` | N-07-5 |
 | CHAT-04 | `GET /api/members/me/chat/unread-count` | — | `{ unreadCount }` | N-07-5 |
-| CHAT-05 | `GET /api/admin/chat/rooms?page&size` | `page` 1부터, `size` 기본 20·최대 50 | 문의 목록 | N-07-3 |
+| CHAT-05 | `GET /api/admin/chat/rooms?page&size&q` | `page` 1부터, `size` 기본 20·최대 50, `q` 닉네임 검색어(선택) 🆕 12/01 | 문의 목록 | N-07-3 |
 | CHAT-06 | `GET /api/admin/chat/rooms/{roomId}/messages?afterId&beforeId` | CHAT-01과 같음 | 메시지 묶음 | N-07-2 |
 | CHAT-07 | `POST /api/admin/chat/rooms/{roomId}/messages` | `{ content }` | 메시지 1건 | N-07-4 |
 | CHAT-08 | `POST /api/admin/chat/rooms/{roomId}/read` | `{ lastMessageId }` | `{}` | N-07-5 |
@@ -606,7 +606,10 @@ C팀 SIM-02 `POST /api/members/me/credit-care-recalculate`가 부른다(11/19 �
 - `senderType`은 `USER`·`ADMIN`. 어느 관리자인지는 보내지 않는다.
 - `content`는 공백만 있으면 안 되고 500자까지다. 앞뒤 공백은 지우고 저장한다.
 
-**문의 목록** `{ items: [{ roomId, nickname, lastMessage, lastMessageAt, unreadCount }], page, size, totalCount }` — 마지막 메시지가 최근인 순. 탈퇴 회원의 `nickname`은 "탈퇴한 회원".
+**문의 목록** `{ items: [{ roomId, nickname, lastMessage, lastMessageAt, unreadCount, locked }], page, size, totalCount }` — 마지막 메시지가 최근인 순. 탈퇴 회원의 `nickname`은 "탈퇴한 회원".
+
+- 🆕 12/01 `q`(선택)는 닉네임 검색어다. 앞뒤 공백을 지우고 닉네임 일부가 맞는 방만 준다(대소문자 구분 없음, `%`·`_`는 글자 그대로). 비어 있으면 전체이고, 검색 중에는 탈퇴 회원을 뺀다. `totalCount`는 검색 결과 수다. 20자를 넘으면 400 `INVALID_INPUT`(`q`).
+- 🆕 12/01 `locked`는 방 주인 계정이 잠겨 있으면 `true`다(잠금 종류는 구분하지 않는다). 계정 상태 코드는 보내지 않는다.
 
 | HTTP | code | 언제 |
 |---|---|---|

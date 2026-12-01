@@ -148,8 +148,8 @@ class ChatApiContractTest {
 
     @Test
     void 문의_목록() throws Exception {
-        given(chatService.rooms(1, 20)).willReturn(new ChatDtos.RoomPage(
-                List.of(new ChatDtos.RoomSummary(3L, "닉네임", "마지막 글", AT, 1)), 1, 20, 1));
+        given(chatService.rooms(1, 20, null)).willReturn(new ChatDtos.RoomPage(
+                List.of(new ChatDtos.RoomSummary(3L, "닉네임", "마지막 글", AT, 1, true)), 1, 20, 1));
 
         mvc.perform(asAdmin(get("/api/admin/chat/rooms")))
                 .andExpect(status().isOk())
@@ -157,7 +157,19 @@ class ChatApiContractTest {
                 .andExpect(jsonPath("$.items[0].nickname").value("닉네임"))
                 .andExpect(jsonPath("$.items[0].lastMessage").value("마지막 글"))
                 .andExpect(jsonPath("$.items[0].unreadCount").value(1))
+                .andExpect(jsonPath("$.items[0].locked").value(true))
                 .andExpect(jsonPath("$.totalCount").value(1));
+    }
+
+    @Test
+    void 문의_목록_닉네임_검색어를_넘긴다() throws Exception {
+        given(chatService.rooms(1, 20, "닉")).willReturn(new ChatDtos.RoomPage(List.of(), 1, 20, 0));
+
+        mvc.perform(asAdmin(get("/api/admin/chat/rooms").param("q", "닉")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalCount").value(0));
+
+        verify(chatService).rooms(1, 20, "닉");
     }
 
     @Test

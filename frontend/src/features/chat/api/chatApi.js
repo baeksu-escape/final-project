@@ -35,9 +35,10 @@ export function adminConversation(roomId) {
   return conversation(`${ADMIN}/rooms/${roomId}`)
 }
 
-// CHAT-05 N-07-3 문의 목록 → { items: [{ roomId, nickname, lastMessage, lastMessageAt, unreadCount }], page, size, totalCount }
-export function fetchRooms(page = 1) {
-  return apiGet(withQuery(`${ADMIN}/rooms`, { page, size: ROOM_PAGE_SIZE }))
+// CHAT-05 N-07-3 문의 목록 → { items: [{ roomId, nickname, lastMessage, lastMessageAt, unreadCount, locked }], page, size, totalCount }
+// q: 닉네임 검색어(없으면 전체)
+export function fetchRooms(page = 1, q = '') {
+  return apiGet(withQuery(`${ADMIN}/rooms`, { page, size: ROOM_PAGE_SIZE, q: q || null }))
 }
 
 // CHAT-04·09 N-07-5 안 읽은 메시지 수 → { unreadCount }
