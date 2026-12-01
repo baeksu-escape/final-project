@@ -117,7 +117,8 @@ export default function SimulationPage() {
         )}
       </section>
 
-      <SimulationResult currentScore={sim.currentScore} currentGradeCode={sim.currentGradeCode} initialMetrics={sim.initialMetrics} result={sim.result} stale={!unchanged && !computed} />
+      {/* N-18-9 바꾼 값이 없으면 이전 계산 결과를 넘기지 않는다 — 처음 값으로 직접 되돌렸을 때 이전 조건의 결과가 카드에 남지 않게 */}
+      <SimulationResult currentScore={sim.currentScore} currentGradeCode={sim.currentGradeCode} initialMetrics={sim.initialMetrics} result={unchanged ? null : sim.result} stale={!unchanged && !computed} />
 
       <DeductionList deductions={sim.deductions} onFill={handleFill} />
 
