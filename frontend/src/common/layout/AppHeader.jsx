@@ -4,6 +4,7 @@ import { useAuth } from '../auth/useAuth.js'
 import ThemeToggle from '../components/ThemeToggle.jsx'
 import { ADMIN_NAV_GROUPS, NAV_GROUPS, PATHS, findAdminNavGroup, findNavGroup } from '../config/navigation.js'
 import { ROLE_LABELS, isAdmin } from '../config/roles.js'
+import InquiryHeaderLink from '../../features/chat/components/InquiryHeaderLink.jsx'
 import MegaNav from './MegaNav.jsx'
 import { ADMIN_PATHS } from '../../features/admin/adminConstants.js'
 import NotificationBell from '../../features/notification/components/NotificationBell.jsx'
@@ -48,6 +49,8 @@ export default function AppHeader() {
                 <NavLink to={PATHS.MY_PAGE} className="app-header__text-btn">마이페이지</NavLink>
               </>
             )}
+            {/* N-07-5 1:1 문의(FP-287) — 회원은 문의 화면, 관리자는 문의 목록으로 간다. 안 읽은 메시지 수를 함께 보여 준다. */}
+            <InquiryHeaderLink admin={admin} />
             <ThemeToggle />
             <button type="button" className="app-header__text-btn app-header__text-btn--line" onClick={handleLogout}>로그아웃</button>
           </div>
