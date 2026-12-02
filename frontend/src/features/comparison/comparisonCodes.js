@@ -3,9 +3,6 @@ import { AGE_BAND_LABELS } from '../admin/adminStatsCodes.js'
 
 // FP-253 N-13-4 비교 분석 '내 위치' 화면 코드값과 표시 함수. groupType 문자열은 서버(RPT-05)와 같다.
 
-// 위치 막대 양 끝이 나타내는 평균과의 점수 차이. 이보다 크게 벗어나면 막대 끝에 찍고 글자로 실제 차이를 보여 준다.
-export const POSITION_RANGE = 150
-
 const GROUP_TAGS = Object.freeze({
   WORKER_TYPE: '직군 안에서',
   AGE_BAND: '연령대 안에서',
@@ -30,10 +27,4 @@ export const formatNumber = (value) => String(Math.round(value * 10) / 10)
 export function diffText(diff) {
   if (diff === 0) return '평균과 같음'
   return `평균보다 ${formatNumber(Math.abs(diff))}점 ${diff > 0 ? '높음' : '낮음'}`
-}
-
-// 막대 위 내 위치(0~100%) — 평균이 늘 가운데(50%)이고 점수 차이만큼 옮긴다.
-// 상위 %로 찍으면 점수가 몰린 집단에서 평균보다 높은데 평균 왼쪽에 찍힐 수 있어 점수 차이를 쓴다(11/23 동주).
-export function positionPct(diff) {
-  return Math.min(100, Math.max(0, 50 + (diff / POSITION_RANGE) * 50))
 }

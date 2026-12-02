@@ -18,6 +18,12 @@ function formatDistribution(distribution) {
   }).join(' · ')
 }
 
+// 증감 표시용 클래스 — 올라가면 is-up, 내려가면 is-down(값이 없거나 같으면 없음). 색은 쓰는 화면 CSS가 정한다(12/01 비교 분석).
+function changeClass(from, to) {
+  if (from === null || from === undefined || to === null || to === undefined || from === to) return ''
+  return to > from ? ' is-up' : ' is-down'
+}
+
 // N-26-4 직군별·연령대별 통계 표 — 그룹마다 인원, 평균 점수·Standard 이상 비율(기존 → 대안), 상승폭, 대안 등급 분포.
 // groups: ADM-03 응답의 groups(0명 그룹도 고정 순서로 온다). 값마다 계산 인원이 5명 미만이면 서버가 null로 보내 '—'로 보인다.
 export default function AdminStatsTable({ groupBy, groups }) {
@@ -50,8 +56,8 @@ export default function AdminStatsTable({ groupBy, groups }) {
                 {group.memberCount}명 ({group.tradScoredMemberCount}명)
               </td>
               <td className="is-num num">{formatTradToAlt(group.avgTradScore, group.avgAltScore, formatScore)}</td>
-              <td className="is-num num">{formatUplift(group.avgScoreUplift)}</td>
-              <td className="is-num num">
+              <td className={`is-num num${changeClass(0, group.avgScoreUplift)}`}>{formatUplift(group.avgScoreUplift)}</td>
+              <td className={`is-num num${changeClass(group.tradStandardOrAboveRatePct, group.standardOrAboveRatePct)}`}>
                 {formatTradToAlt(group.tradStandardOrAboveRatePct, group.standardOrAboveRatePct, formatPct)}
               </td>
               <td>{formatDistribution(group.gradeDistribution)}</td>

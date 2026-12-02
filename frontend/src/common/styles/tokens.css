@@ -80,18 +80,19 @@
 }
 
 :root[data-theme='dark'] {
+  /* 12/01 다크 대비 보정 — 바탕(#101113) → 카드(panel) → 안쪽 칸(panel2)이 한 단계씩 밝게, 선(line)·흐린 글자(mut·mut2)·옅은 면(ok-bg·warn-bg·sel)을 조금 더 또렷하게 */
   color-scheme: dark;
   --bg: #101113;
   --panel: #1c1d21;
-  --panel2: #25262b;
+  --panel2: #272a31;
   --inp: #1c1d21;
-  --line: #2c2e34;
-  --line2: #3d4047;
-  --sel: #1d2d4d;
+  --line: #383b44;
+  --line2: #4c505a;
+  --sel: #213459;
   --fg: #f2f4f6;
   --fg2: #d6d9de;
-  --mut: #a5aab3;
-  --mut2: #8a909a;
+  --mut: #b0b5be;
+  --mut2: #969ca6;
   --mint: #2fcf8e;
   --vio: #5b93ff;
   --vio2: #86afff;
@@ -107,10 +108,10 @@
   --note-bg: #16213a;
   --note-line: #26375e;
   --note-fg: #b9ceff;
-  --warn-bg: #2a2111;
+  --warn-bg: #33280f;
   --warn-line: #5a4419;
   --warn-fg: #fbd99a;
-  --ok-bg: #0f2a20;
+  --ok-bg: #123326;
   --ok-line: #1c5540;
   --ok-fg: #a5ecd0;
   --overlay: #000000a6;

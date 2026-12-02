@@ -37,7 +37,32 @@
   margin: 0;
 }
 
+/* 요약 상자 — 위아래 여백을 카드 여백과 맞추고 글자는 15px·줄간격 1.75로 읽기 편하게(12/01) */
+.ai-summary-card .panel-sunk {
+  padding: var(--sp-4) var(--sp-5);
+}
+
 .ai-summary-card__text {
   margin: 0;
+  font-size: var(--fs-md);
   line-height: 1.75;
+  word-break: keep-all;
+}
+
+/* 요약 문장 속 강조 — 점수는 파랑, +n점·좋음은 mint, -n점·주의는 bad. 숫자 폭 고정 */
+.ai-summary-card__mark {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.ai-summary-card__mark.is-key {
+  color: var(--pri);
+}
+
+.ai-summary-card__mark.is-up {
+  color: var(--mint);
+}
+
+.ai-summary-card__mark.is-down {
+  color: var(--bad);
 }

@@ -38,10 +38,21 @@ spring.mail.properties.mail.smtp.starttls.required=true
 spring.mail.properties.mail.smtp.connectiontimeout=5000
 spring.mail.properties.mail.smtp.timeout=5000
 spring.mail.properties.mail.smtp.writetimeout=5000
-# 소셜 로그인: DEV(개발용 가짜 제공자) | REAL(실제 OAuth, 아직 지원하지 않음)
+# 소셜 로그인: DEV(개발용 가짜 제공자) | REAL(실제 OAuth — Google·카카오·네이버, FP-291)
 avenue.auth.social.mode=DEV
-# 간편 로그인을 마친 뒤 돌려보낼 프론트 콜백 주소
+# 간편 로그인을 마친 뒤 돌려보낼 프론트 콜백 주소. REAL에서는 이 값이 세 제공자의 redirect_uri이므로 각 콘솔에 같은 주소를 등록한다
+# (Google 「승인된 리디렉션 URI」, 카카오 「카카오 로그인 > Redirect URI」, 네이버 「API 설정 > Callback URL」)
 avenue.auth.social.callback-url=http://localhost:5173/oauth/callback
+# FP-291 Google OAuth 클라이언트 ID·시크릿 — 값은 이 파일에 쓰지 않고 환경변수로만 넣는다. 이 두 줄은 그대로 복사한다
+# 환경변수가 없으면 빈 값이 되어 서버는 그대로 켜지고, REAL에서 Google 버튼만 "쓸 수 없음" 안내로 돌아온다(DEV에서는 쓰지 않음)
+avenue.auth.social.google.client-id=${AVENUE_SOCIAL_GOOGLE_CLIENT_ID:}
+avenue.auth.social.google.client-secret=${AVENUE_SOCIAL_GOOGLE_CLIENT_SECRET:}
+# FP-291 카카오(REST API 키·Client Secret — 콘솔 「보안」에서 Client Secret을 켠다)·네이버(Client ID·Client Secret). 위와 같이 환경변수로만 넣고 네 줄은 그대로 복사한다
+# 카카오는 비즈 앱이 아니면 이메일을 주지 않아 가입 화면에서 이메일을 직접 입력·인증한다(닉네임은 닉네임 칸 초안)
+avenue.auth.social.kakao.client-id=${AVENUE_SOCIAL_KAKAO_CLIENT_ID:}
+avenue.auth.social.kakao.client-secret=${AVENUE_SOCIAL_KAKAO_CLIENT_SECRET:}
+avenue.auth.social.naver.client-id=${AVENUE_SOCIAL_NAVER_CLIENT_ID:}
+avenue.auth.social.naver.client-secret=${AVENUE_SOCIAL_NAVER_CLIENT_SECRET:}
 # 다른 팀 경로를 인증 없이 임시로 열어 둔다(쉼표로 구분). 빼려면 인증 담당에게 말한다(backend/README.md).
 avenue.auth.temporary-open-paths=/api/finance/**,/api/diagnosis/**,/api/simulation/**
 

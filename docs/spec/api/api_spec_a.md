@@ -3,6 +3,9 @@
 > A팀(우찬·경환) API의 요청·응답 상세다. 관리: A팀. 작성 규칙은 [README](README.md) 3장, 전체 목록과 ID는 [API 정의서](api_definition.md)에 있다.
 >
 > - **원본:** 우찬 님 「A팀 API 명세 — 반영 요청(11/16)」. develop `bfe6b94`(PR #50·#52·#53 병합 후)의 실제 Spring Controller·DTO에서 뽑은 내용이다. 🆕 11/18 이 파일로 옮겼다(그 전에는 정의서에 요약만 있었다). 그 뒤 코드가 바뀌면 A팀이 이 파일을 고친다.
+> - 🆕 최근 변경 (12/01, FP-291 리뷰): 연결 키 30분(AUTH-05·06), AUTH-06 소셜 가입 중 동시 연결 409 `SOCIAL_ALREADY_LINKED`(가입 전체 되돌림), 시작 주소 같은 IP 1분 30회 초과면 콜백 `error=social_busy`
+> - 🆕 최근 변경 (12/01, FP-291 3차): 간편 로그인 REAL 모드에 카카오·네이버 추가(Google과 같은 state·nonce·502 규칙). AUTH-04 응답 `profile.nickname` 추가(카카오 닉네임, 이메일은 `null`일 수 있음)
+> - 🆕 최근 변경 (12/01, FP-291): 간편 로그인 REAL 모드(Google) — 시작 주소가 Google로 보내고, AUTH-04 요청에 `state`·`nonce` 추가(REAL 필수, 2차: 시작한 브라우저만 교환 — 로그인 CSRF 막기, 시작 주소 `?nonce=`), 새 오류 400 `INVALID_SOCIAL_STATE`·`SOCIAL_PROVIDER_NOT_CONFIGURED`, 502 `SOCIAL_PROVIDER_FAILED`, REAL 응답 `devMode: false`(AUTH-04·05)
 > - 🆕 최근 변경 (12/01, FP-295 보안 보강): AUTH-07 같은 이메일 60초 재요청 대기 429 `CODE_SEND_COOLDOWN`, SMTP 모드 서비스 전체 하루 인증 메일 상한 503 `EMAIL_DAILY_LIMIT`(AUTH-07, AUTH-01 관리자 인증번호, ADM-ME-1 재확인 번호, 잠금 알림은 보내지 않고 WARN)
 > - 🆕 최근 변경 (12/01, FP-295): 인증 메일 발송 실패 503 `EMAIL_SEND_FAILED`(AUTH-07, AUTH-01 관리자 인증번호, ADM-ME-1 재확인 번호 — 인증 기록·하루 발송 횟수 남지 않음). AUTH-01·05 일반 회원이 10회째로 잠기면 본인 이메일로 잠금 알림 메일 1회(실패해도 423 그대로)
 > - 🆕 최근 변경 (11/30, FP-297): 잠금 종류(`lockTypeCode` `AUTO_FAIL`·`ADMIN`, DDL C21). AUTH-01·04·05 잠긴 계정은 비밀번호와 상관없이 423, 관리자가 잠근 회원 423 `ACCOUNT_LOCKED_BY_ADMIN`, 관리자 계정은 10회째부터 잠그지 않고 30분 429. AUTH-08(재설정)·10 관리자가 잠근 회원 423, 찾기 이름은 빈 값·50자만 400(가입 형식 안 봄, AUTH-09도). ADM-06 관리자 계정 잠금 409 `CANNOT_LOCK_ADMIN`, ADM-05·06·08 `lockTypeCode` 추가. 보완: AUTH-10 지금과 같은 비밀번호 400 `SAME_PASSWORD`(MEM-04와 같음), 관리자 계정은 잠그는 SQL에서도 잠기지 않음
@@ -46,9 +49,9 @@
 | AUTH-01 | `POST /api/auth/login` | `{ loginId, password }` | 일반: `{ accessToken, user }`<br>관리자: `{ twoFactorRequired: true, challengeToken, maskedEmail }` | 없음 | ✅ (관리자 응답 추가) 🆕 11/26 FP-258 틀리면 401, 5회째 실패하면 5분 동안 비밀번호와 상관없이 429 `LOGIN_TEMPORARILY_BLOCKED`(남은 분 문구, 제한 중 횟수 그대로), 누적 10회째 잠금 423. 잠긴 계정은 틀리면 401·맞으면 423 그대로. 🆕 11/27 잠긴 관리자가 맞으면 423 `ADMIN_ACCOUNT_LOCKED`(비밀번호 찾기 안내 없음). 🆕 11/30 FP-297 잠긴 계정은 **비밀번호와 상관없이 423**(횟수 안 셈): 10회 실패 `ACCOUNT_LOCKED`, 관리자가 잠근 회원 `ACCOUNT_LOCKED_BY_ADMIN`, 관리자 `ADMIN_ACCOUNT_LOCKED`. 관리자 계정은 10회째와 그 뒤 실패마다 잠그지 않고 30분 429 `LOGIN_TEMPORARILY_BLOCKED`. 🆕 12/01 FP-295 일반 회원이 10회째로 잠기는 순간 한 번 본인 이메일로 잠금 알림 메일(잠금 커밋 뒤, 비밀번호 찾기로 풀 수 있다는 안내). 발송이 실패해도 423·잠금은 그대로이고 시스템 로그 WARN만(AUTH-05 연결도 같음). 관리자 인증번호 발송 실패는 503 `EMAIL_SEND_FAILED`. 🆕 12/01 FP-295 보안 보강 SMTP 모드에서 서비스 전체 하루 인증 메일 상한(기본 300통)이면 관리자 인증번호도 503 `EMAIL_DAILY_LIMIT`(1분 재전송 규칙은 그대로), 잠금 알림 메일은 보내지 않고 시스템 로그 WARN만 |
 | AUTH-02 | `POST /api/auth/logout` | — | `{}` | ACCESS | ✅ |
 | AUTH-03 | `GET /api/auth/me` | — | `{ user }` | ACCESS | ✅ |
-| AUTH-04 | `POST /api/auth/social/exchange` | `{ code }` | `{ result: LINKED \| LINK_REQUIRED, accessToken, user, linkKey, provider, profile, devMode }` | 없음 | ✅ 🆕 11/30 FP-297 연결된 계정이 잠겼으면 AUTH-01과 같은 잠금 종류별 423 |
+| AUTH-04 | `POST /api/auth/social/exchange` | `{ code, state, nonce }` 🆕 12/01 (`state`·`nonce`는 REAL만) | `{ result: LINKED \| LINK_REQUIRED, accessToken, user, linkKey, provider, profile, devMode }` | 없음 | ✅ 🆕 11/30 FP-297 연결된 계정이 잠겼으면 AUTH-01과 같은 잠금 종류별 423. 🆕 12/01 FP-291 3차: REAL 제공자 Google·카카오·네이버(같은 state·nonce 규칙). 응답 `profile`에 `nickname` 추가 — 카카오는 실명 대신 닉네임만(가입 화면 닉네임 칸 초안), 이메일은 비즈 앱이 아니면 `null`(가입 화면에서 직접 입력·인증). 네이버는 `name`·`email` |
 | AUTH-05 | `POST /api/auth/social/link` | `{ linkKey, loginId, password }` | `{ accessToken, user }` | 없음 | ✅ 🆕 11/30 FP-297 아이디·비밀번호 확인은 AUTH-01과 같은 규칙(잠긴 계정 늘 423, 관리자 30분 제한). 관리자가 잠근 회원은 423 `ACCOUNT_LOCKED_BY_ADMIN` — 콜백·계정 연결 화면 모두 관리자 문의 안내(PR #205 검수) |
-| AUTH-06 | `POST /api/auth/signup` | `{ loginId, name, nickname, phone, email, password, birthYear, ageGroup, agreeTerms, agreePrivacy, agreeMarketing, emailVerificationToken, socialLinkKey, phoneVerificationToken }` 🆕 11/27 | `{ userId }` | 없음 | ✅ (🆕 11/18 `phoneVerificationToken` 필수, 아래 설명) |
+| AUTH-06 | `POST /api/auth/signup` | `{ loginId, name, nickname, phone, email, password, birthYear, ageGroup, agreeTerms, agreePrivacy, agreeMarketing, emailVerificationToken, socialLinkKey, phoneVerificationToken }` 🆕 11/27 | `{ userId }` | 없음 | ✅ (🆕 11/18 `phoneVerificationToken` 필수, 아래 설명) 🆕 12/01 FP-291 리뷰: `socialLinkKey`(간편 로그인 연결 키)는 30분(이전 10분) — 지나면 400 `SOCIAL_LINK_EXPIRED`. 가입 중 같은 소셜 계정이 다른 계정에 먼저 연결되면(동시 요청) 409 `SOCIAL_ALREADY_LINKED`이고 가입 전체가 되돌아간다(계정·동의·인증 토큰 사용) |
 | AUTH-07 | `POST /api/auth/email/send` | `{ email, purpose, loginId }` | `{ expiresInSeconds }` | 없음 | ✅ 🆕 11/26 `purpose`에 `FIND_ID`(가입 여부와 상관없이 보냄). 🆕 11/27 이메일 형식은 `SIGNUP`·`CHANGE_EMAIL`만 새 규칙, `FIND_ID`·`RESET_PASSWORD`는 기본 형식(@·점·100자)만 본다(기존 이메일 허용). 🆕 12/01 FP-295 SMTP 모드는 목적별 제목의 UTF-8 HTML 메일(코드·유효 시간·무시 안내, 이름·아이디 없음), 발송 실패 503 `EMAIL_SEND_FAILED`(인증 기록·하루 횟수 남지 않음). 🆕 12/01 FP-295 보안 보강 같은 이메일은 60초에 한 번(목적 무관, `avenue.auth.email.resend-wait-seconds`) — 더 빨리 부르면 429 `CODE_SEND_COOLDOWN`(문구 끝 "N초 뒤"가 남은 초, 하루 횟수 안 씀). SMTP 모드에서 서비스 전체 오늘 인증 메일이 상한(기본 300통, `avenue.auth.email.daily-global-limit`) 이상이면 503 `EMAIL_DAILY_LIMIT` |
 | AUTH-08 | `POST /api/auth/email/verify` | `{ email, code, purpose, loginId, name }` 🆕 11/26 | `{ verificationToken }` | 없음 | ✅ 🆕 11/26 `RESET_PASSWORD`는 아이디·이메일·이름이 같은 계정만(아니면 404), `FIND_ID`는 계정을 보지 않음. 🆕 11/26 2차 `RESET_PASSWORD`는 이름 형식(가입과 같은 규칙)을 코드보다 먼저 보고 틀리면 400 `INVALID_INPUT`(`name` 칸). 🆕 11/30 FP-297 이름은 가입 형식을 보지 않고 빈 값·50자 초과만 400, 찾은 회원이 관리자가 잠근 계정이면 423 `ACCOUNT_LOCKED_BY_ADMIN`(코드는 확인 처리 안 함) |
 | AUTH-09 | `POST /api/auth/find-id` | `{ method, name, phone, email, verificationToken }` 🆕 11/26 | `{ maskedLoginId, loginId }` 🆕 11/26 | 없음 | ✅ (관리자 계정은 찾지 않음) 🆕 11/26 FP-258 `method` `PHONE`이면 `phone` + AUTH-15 토큰, `EMAIL`이면 `email` + AUTH-08 토큰(둘 다 목적 `FIND_ID`). 방법이 틀리면 400 `INVALID_INPUT`(`method` 칸), 토큰이 없으면 가입과 같은 400(휴대폰 `phone` 칸·이메일 `EMAIL_VERIFICATION_REQUIRED`). 이름이 같은 일반 회원이 없으면 404(토큰은 쓰지 않은 채 남음). 🆕 11/26 2차 이름 형식이 틀리면 맨 먼저 400 `INVALID_INPUT`(`name` 칸). 🆕 11/30 FP-297 이름은 가입 형식을 보지 않고 빈 값·50자 초과만 400, 같은지는 저장된 이름과 비교 |
@@ -61,6 +64,50 @@
 | AUTH-16 🆕 11/27 | `POST /api/auth/login-id/check` | `{ loginId }` | `{ available }` | 없음 | ✅ (FP-258 12차, 🆕 11/27 13차-1 정의서 행 추가) |
 
 - `user` = `{ userId, name, role, jobType, hasScore }`
+- 🆕 12/01 **간편 로그인 REAL 모드**(FP-291, Google·🆕 3차 카카오·네이버. `avenue.auth.social.mode=REAL`, 기본은 DEV)
+  - 시작 주소 `GET /oauth2/authorization/{provider}`(302):
+    - 🆕 12/01 FP-291 리뷰: 같은 IP가 1분에 30회를 넘게 부르면(DEV·REAL) state·코드 없이 콜백 `?error=social_busy`로 보낸다(JSON 429 아님, 기본값이라 팀원 설정 없음).
+    - DEV는 지금처럼 프론트 콜백 `?code=`로 보낸다.
+    - REAL은 서버가 state(10분, 1회용, 시작한 제공자와 묶음)를 만들어 Google 인증 주소로 보낸다(`response_type=code`, `client_id`, `redirect_uri`=`avenue.auth.social.callback-url`, `scope=openid email profile`, `state`).
+    - Google은 프론트 콜백 `?code=…&state=…`으로 돌려보낸다.
+    - 콜백 `error` 값:
+
+      | 값 | 뜻 |
+      |---|---|
+      | `invalid_provider` | 모르는 제공자 |
+      | `social_provider_not_configured` | 그 제공자 키 없음(🆕 3차: 카카오·네이버도 키가 있으면 쓴다) |
+      | `social_busy` | state가 1만 건 쌓임, 🆕 12/01 같은 IP 1분 30회 초과(FP-291 리뷰) |
+      | `access_denied` | 사용자가 제공자 화면에서 취소 |
+      | `social_nonce_missing` | 🆕 12/01 2차: REAL 시작에 `nonce`가 없거나 16~128자가 아님 |
+
+  - 🆕 12/01 2차 **로그인 CSRF 막기**:
+    - 프론트는 시작할 때 32바이트 무작위 값(Base64URL 43자)을 만들어 sessionStorage(`avenue.socialLoginNonce`)에 둔다. 시작 주소에는 `?nonce=`로 붙인다.
+    - 서버는 원문 대신 SHA-256만 state와 묶어 둔다.
+    - AUTH-04에서 `nonce`가 없거나 다르면 400 `INVALID_SOCIAL_STATE`(state 문제와 같은 거절)이고 Google을 부르지 않는다. 그 state는 이미 쓰인 것으로 끝난다.
+    - 콜백 화면은 값을 쓰고 나면(성공·실패 모두) sessionStorage에서 지운다.
+    - DEV는 `nonce`를 보지 않는다(state를 보지 않는 것과 같은 기준). 로그·`toString`에는 `***`로 가린다.
+
+  - AUTH-04 REAL 순서:
+    1. state를 확인한다(실패하면 Google을 부르지 않고 400 `INVALID_SOCIAL_STATE`).
+    2. 키를 확인한다(400 `SOCIAL_PROVIDER_NOT_CONFIGURED`).
+    3. `code`가 비었으면 400 `INVALID_SOCIAL_CODE`다.
+    4. Google 토큰 주소에서 code를 교환한다(같은 `redirect_uri`).
+    5. 사용자 정보 `sub`·`email`·`email_verified`·`name`을 받는다. 실패·시간 초과(연결 3초·읽기 5초)·잘못된 응답은 502 `SOCIAL_PROVIDER_FAILED`다.
+    6. 기존 처리로 넘긴다(연결 계정 로그인, 처음이면 `LINK_REQUIRED`, 관리자 403, 잠김은 종류별 423, 탈퇴 회원은 다시 연결).
+  - `profile.email`은 `email_verified=true`일 때만 채우고, 아니면 `null`(가입 화면에 미리 채우지 않음)이다. `devMode`는 `false`다. `USER_SOCIAL_ACCOUNT.PROVIDER_USER_ID`에는 Google `sub`를 저장한다.
+  - state는 한 번 쓰면(실패해도) 다시 쓸 수 없다. client secret·code·액세스 토큰은 로그·오류 문구·응답에 남기지 않는다.
+  - 🆕 12/01 3차 **카카오·네이버**(같은 시작·state·nonce·교환 순서, 같은 콜백 주소 `avenue.auth.social.callback-url`):
+
+    | | 카카오 | 네이버 |
+    |---|---|---|
+    | 인증 주소 | `https://kauth.kakao.com/oauth/authorize` (`response_type=code`, `client_id`(REST API 키), `redirect_uri`, `state`, scope 없음) | `https://nid.naver.com/oauth2.0/authorize` (`response_type=code`, `client_id`, `redirect_uri`, `state`) |
+    | 토큰 | `POST https://kauth.kakao.com/oauth/token` (`client_secret` 포함) | `POST https://nid.naver.com/oauth2.0/token` (`state` 함께 전송, 오류도 200 + `error` → 502) |
+    | 사용자 | `GET https://kapi.kakao.com/v2/user/me` | `GET https://openapi.naver.com/v1/nid/me` (`resultcode`가 `00`이 아니면 502) |
+    | `PROVIDER_USER_ID` | 숫자 `id`를 문자열로 | `response.id` |
+    | `profile` | `name: null`, `nickname`(닉네임 칸 초안), `email`은 유효·인증된 주소일 때만(비즈 앱이 아니면 `null`) | `name`·`email`, `nickname: null` |
+
+    - 키: `avenue.auth.social.{kakao|naver}.client-id`·`client-secret`(환경변수 `AVENUE_SOCIAL_KAKAO_CLIENT_ID` 등). 없으면 그 제공자만 `social_provider_not_configured`.
+    - 카카오 이메일이 없으면 가입 화면 이메일 칸이 비고 "카카오 계정에서는 이메일을 받지 못했어요…" 안내가 나오며, 기존 이메일 인증(AUTH-07·08)을 거친다.
 - AUTH-11·12의 토큰 필드 이름은 `token`이다(AUTH-01은 `accessToken`). 화면은 둘 다 받는다.
 - 관리자 [다시 보내기]는 별도 경로 없이 AUTH-01을 다시 부른다(1분에 1번, 넘으면 429).
 - 🆕 11/18 **AUTH-06 가입 검사**(칸 오류는 모두 400 `INVALID_INPUT` + `fieldErrors`)
@@ -184,6 +231,7 @@
 | 400 | `ADMIN_CHALLENGE_INVALID`, `PASSWORD_SETUP_INVALID` | 관리자 1회용 토큰 만료·재사용 |
 | 400 | `ACCESS_REASON_REQUIRED` | ADM-08 사유 없음 |
 | 400 | `INVALID_SOCIAL_CODE`, `SOCIAL_LINK_EXPIRED` | 간편 로그인 코드·연결 키 문제 |
+| 400 | `INVALID_SOCIAL_STATE`, `SOCIAL_PROVIDER_NOT_CONFIGURED` 🆕 12/01 | AUTH-04 REAL: state 없음·틀림·재사용·만료 — "간편 로그인을 처음부터 다시 시도해 주세요." / 시작 뒤 그 제공자 키가 빠짐 (FP-291) |
 | 401 | `UNAUTHORIZED`, `LOGIN_FAILED` | 토큰 없음·만료·탈퇴 / 로그인 실패 |
 | 401 | `ACCOUNT_LOCKED` | 잠긴 계정의 기존 토큰 |
 | 401 | `STEP_UP_REQUIRED` | 재확인 토큰 없음·만료 |
@@ -198,7 +246,7 @@
 | 409 | ~~`JOB_TYPE_LOCKED`~~ | 11/28부터 쓰지 않는다 — 저장했거나 평가가 있는 회원도 직군을 바꿀 수 있다(MEM-05, FP-298). (이전: "입력을 저장한 뒤에는 직군을 바꿀 수 없습니다.") 🆕 11/28 |
 | 409 | `CONSENT_REQUIRED` | 동의 없이 불러오기 |
 | 409 | `CREDIT_PROFILE_IMPORTED` | 같은 기준일에 불러온 신용 정보가 있어 직접 입력 저장 불가 |
-| 409 | `SOCIAL_ALREADY_LINKED` | 이미 연결된 간편 로그인 |
+| 409 | `SOCIAL_ALREADY_LINKED` | 이미 연결된 간편 로그인 — AUTH-05 연결, 🆕 12/01 AUTH-06 소셜 가입 중 같은 소셜 계정이 먼저 연결됨(동시 요청, 가입 전체 되돌림) (FP-291 리뷰) |
 | 409 | `CANNOT_CHANGE_SELF`, `ACCOUNT_WITHDRAWN`, `ADMIN_EMAIL_UNAVAILABLE` | 본인 잠금, 탈퇴 계정 잠금, 관리자 업무 이메일 복호화 불가 |
 | 409 | `CANNOT_LOCK_ADMIN` 🆕 11/30 | 관리자 계정 잠금 시도(ADM-06, FP-297) — "관리자 계정은 잠글 수 없습니다." |
 | 423 | `ACCOUNT_LOCKED` | 잠긴 계정 로그인 시도(누적 10회 실패 자동 잠금 포함) 🆕 11/26 — "잠긴 계정입니다. 비밀번호 찾기에서 이메일 인증 후 비밀번호를 재설정하면 풀립니다." 🆕 11/30 비밀번호와 상관없이 423 |
@@ -210,6 +258,7 @@
 | 429 | `CODE_SEND_DAILY_LIMIT` 🆕 11/27 | 같은 이메일·휴대폰 인증코드 하루 10회 초과(AUTH-07·14) |
 | 429 | `CODE_SEND_COOLDOWN` 🆕 12/01 | 같은 이메일로 재요청 대기 시간(기본 60초) 안에 인증코드를 다시 요청(AUTH-07, 목적 무관, 관리자 번호 제외) — "인증코드는 1분에 한 번 받을 수 있습니다. N초 뒤 다시 시도해 주세요." 화면은 문구 끝 N초 동안 [인증코드 받기]를 막는다. 하루 발송 횟수는 쓰지 않는다 (FP-295) |
 | 503 | `ALT_DATA_SOURCE_UNAVAILABLE` | 기관 응답 파일 폴더 없음 |
+| 502 | `SOCIAL_PROVIDER_FAILED` 🆕 12/01 | AUTH-04 REAL: 제공자(Google·카카오·네이버) 토큰·사용자 정보 요청 실패(제공자 오류·시간 초과·잘못된 응답, 네이버의 200 + `error` 응답 포함) — "간편 로그인에 실패했습니다. 다시 시도해 주세요." (FP-291). 501 `SOCIAL_MODE_NOT_SUPPORTED`는 더 쓰지 않는다 |
 | 503 | `EMAIL_SEND_FAILED` 🆕 12/01 | 인증 메일을 보내지 못함(SMTP 모드의 메일 서버 오류·시간 초과) — AUTH-07 인증코드, AUTH-01 관리자 2단계 인증번호(다시 보내기 포함), ADM 재확인 번호 발송. "인증 메일을 보내지 못했습니다. 잠시 후 다시 시도해 주세요." 그 요청의 인증 기록·하루 발송 횟수는 되돌려 남지 않는다. 문구·로그에 받는 주소 없음 (FP-295) |
 | 503 | `EMAIL_DAILY_LIMIT` 🆕 12/01 | SMTP 모드에서 서비스 전체 오늘(한국 시간 0시부터) 인증 메일이 상한(기본 300통) 이상 — AUTH-07 인증코드, AUTH-01 관리자 2단계 인증번호, ADM 재확인 번호 발송. "오늘 인증 메일 발송량이 많아 잠시 보낼 수 없습니다. 내일 다시 시도해 주세요." 시스템 로그 WARN 한 줄(주소 없음). 동시 요청으로 몇 통 넘을 수 있다. LOG·FIXED 모드는 보지 않는다 (FP-295) |
 
