@@ -1,4 +1,5 @@
 import { useRef } from 'react'
+import logoLockupDark from '../../assets/logo-lockup-dark.png'
 import { Link } from 'react-router-dom'
 import { getHomePath } from '../auth/accessRules.js'
 import { useAuth } from '../auth/useAuth.js'
@@ -70,7 +71,8 @@ export default function LandingCinema() {
           <div className="cinema__intro">
             <p className="cinema__eyebrow">연령·직군별 대안 신용평가</p>
             <h1 id="cinema-title" className="cinema__title">성실한 기록이<br />신용이 되는 곳</h1>
-            <p className="cinema__brand">Avenue</p>
+            {/* 사진 위라 테마와 상관없이 밝은 글자의 가로형 로고 */}
+            <p className="cinema__brand"><img className="cinema__lockup" src={logoLockupDark} alt="Avenue — 당신의 신용점수의 길이 되어드리겠습니다." /></p>
             <Link to={signedIn ? getHomePath(user) : PATHS.LOGIN} className="cinema__start">{signedIn ? '내 홈으로' : '시작하기'}</Link>
           </div>
           {(HERO_PHOTOS.back || HERO_PHOTOS.hand) && <p className="cinema__credit">이 화면의 사진은 AI로 생성한 이미지입니다</p>}

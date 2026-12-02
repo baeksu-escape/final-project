@@ -69,7 +69,7 @@ export default function AssetDebtRatios({ result, statusKey }) {
       <div className="ad-overall__text">
         <h2>건전성 진단</h2>
         <p>{OVERALL_MESSAGES[messageKey] ?? OVERALL_MESSAGES.unavailable}</p>
-        {incomplete && <p className="ad-hint">일부 비율은 계산할 수 없습니다. 확인 가능한 지표의 위험·주의 단계는 그대로 표시합니다.</p>}
+        {incomplete && <p className="ad-hint">계산할 수 없는 지표는 빼고 보여 드려요.</p>}
       </div>
       <Chip>종합 {waiting?.chip ?? LABELS[overall] ?? '계산 불가'}</Chip>
     </section>

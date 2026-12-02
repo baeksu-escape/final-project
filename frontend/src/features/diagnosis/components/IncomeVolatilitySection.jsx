@@ -165,24 +165,28 @@ function IncomeTrendCard({ months, stats, deficitMonths, fixedExpenseRatio }) {
   const prev = latest ? all[all.indexOf(latest) - 1] : null
   const changePct = latest && Number.isFinite(prev?.incomeAmount) && prev.incomeAmount > 0
     ? ((latest.incomeAmount - prev.incomeAmount) / prev.incomeAmount) * 100 : null
+  // 전월 대비 증감액(원) — 비율(%)만 보이면 금액으로 읽혀 헷갈려서 같이 보여 준다(12/02)
+  const changeAmount = changePct === null ? null : latest.incomeAmount - prev.incomeAmount
   const amounts = incomes.map((row) => row.incomeAmount)
   const average = amounts.length ? amounts.reduce((sum, v) => sum + v, 0) / amounts.length : null
   const recentDirection = stats?.recentThreeVsAnnualAverageAmount
-  const changeClass = changePct > 0 ? 'iv-change iv-change--up' : changePct < 0 ? 'iv-change iv-change--down' : 'iv-change'
+  const changeDir = changePct > 0 ? 'iv-delta--up' : changePct < 0 ? 'iv-delta--down' : ''
+  const monthOnly = (value) => formatMonth(value).replace(/^\d+년 /, '')
 
   return (
     <section className="card iv-trend" aria-labelledby="iv-trend-title">
       <div className="iv-trend__head">
         <div className="iv-trend__headline">
-          <h3 id="iv-trend-title">최근 {period}개월 소득 추이</h3>
-          <p className="iv-trend__amount">
-            <strong>{formatWon(latest?.incomeAmount)}</strong>
-            {changePct != null && (
-              <span className={changeClass}>
-                {changePct > 0 ? '▲ +' : changePct < 0 ? '▼ ' : ''}{changePct.toFixed(1)}%<small>전월 대비</small>
-              </span>
-            )}
-          </p>
+          <h3 id="iv-trend-title">내 최근 {period}개월 소득 추이</h3>
+          {/* 가장 최근 달 소득 → 바로 아래에 지난달보다 얼마(원)·몇 %가 달라졌는지를 크게. 비율(%)만 보이면 금액으로 읽혀 헷갈린다(12/02) */}
+          {changePct != null && (
+            <p className={`iv-delta ${changeDir}`}>
+              <b>{changeAmount > 0 ? '▲ ' : changeAmount < 0 ? '▼ ' : ''}{formatWon(Math.abs(changeAmount))}</b>
+              <span>({changePct > 0 ? '+' : ''}{changePct.toFixed(1)}%)</span>
+              <small>지난달({monthOnly(prev.baseMonth)}) {formatWon(prev.incomeAmount)}보다 {changeAmount > 0 ? '늘었어요' : changeAmount < 0 ? '줄었어요' : '같아요'}</small>
+            </p>
+          )}
+          {changePct == null && latest && <p className="iv-delta"><b>{formatWon(latest.incomeAmount)}</b><small>{monthOnly(latest.baseMonth)} 소득 · 비교할 지난달 소득이 없어요</small></p>}
         </div>
         <div className="iv-trend__filters">
           <SegmentedControl label="그래프 모양" options={VIEW_OPTIONS} value={view} onChange={setView} />

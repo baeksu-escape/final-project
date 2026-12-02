@@ -22,9 +22,28 @@ export function eokManText(value) {
   if (!Number.isFinite(value)) return '—'
   if (Math.abs(value) < 10_000) return `${Math.round(value).toLocaleString('ko-KR')}원`
   const totalMan = Math.round(value / 10_000)
-  const eok = Math.floor(totalMan / 10_000)
-  const man = totalMan % 10_000
-  return `${eok ? `${eok}억${man ? ' ' : ''}` : ''}${man ? `${man.toLocaleString('ko-KR')}만` : ''} 원`
+  // 1조 = 1억만(100,000,000만). 조·억·만 순으로 0이 아닌 단위만 이어 붙인다(12/02 조 단위 추가 — "10000억"이 아니라 "1조")
+  const jo = Math.floor(totalMan / 100_000_000)
+  const rest = totalMan % 100_000_000
+  const eok = Math.floor(rest / 10_000)
+  const man = rest % 10_000
+  const parts = [jo && `${jo.toLocaleString('ko-KR')}조`, eok && `${eok.toLocaleString('ko-KR')}억`, man && `${man.toLocaleString('ko-KR')}만`].filter(Boolean)
+  return `${parts.join(' ')} 원`
+}
+
+// 입력한 금액을 반올림 없이 그대로 — 조·억·만·원 중 0이 아닌 단위만("9,999억 9,999만 9,999원", "8만 8,888원").
+// 문장 속 칩처럼 사용자가 친 값이 그대로 보여야 하는 곳에 쓴다(eokManText는 만 원 단위로 반올림하는 요약용).
+export function exactWonText(value) {
+  if (!Number.isFinite(value)) return '—'
+  const n = Math.max(0, Math.trunc(value))
+  const jo = Math.floor(n / 1_000_000_000_000)
+  const eok = Math.floor((n % 1_000_000_000_000) / 100_000_000)
+  const man = Math.floor((n % 100_000_000) / 10_000)
+  const won = n % 10_000
+  const parts = [jo && `${jo.toLocaleString('ko-KR')}조`, eok && `${eok.toLocaleString('ko-KR')}억`, man && `${man.toLocaleString('ko-KR')}만`, won && `${won.toLocaleString('ko-KR')}`].filter(Boolean)
+  if (!parts.length) return '0원'
+  // 끝 단위가 원 숫자면 "원"만 붙이고, 아니면 " 원"(예: "1억 원")
+  return won ? `${parts.join(' ')}원` : `${parts.join(' ')} 원`
 }
 
 // 입력 키 → 그 키를 맡은 줄 번호

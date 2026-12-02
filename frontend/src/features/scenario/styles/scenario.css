@@ -4,7 +4,7 @@
 .sc-heading { display: grid; gap: var(--sp-2); }
 .sc-heading h1 { margin: 0; }
 .sc-heading p { margin: 0; color: var(--mut); }
-.sc-hint { margin: 0; color: var(--mut); font-size: 12.5px; line-height: 1.5; }
+.sc-hint { margin: 0; color: var(--mut); font-size: var(--fs-sm); line-height: var(--lh-text); }
 .sc-neg { color: var(--bad); }
 .sc-pos { color: var(--mint); }
 .sc-mut { color: var(--mut); }
@@ -23,6 +23,11 @@
 .sc-preset__icon { display: inline-grid; flex: none; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--panel2); color: var(--fg2); }
 .sc-preset[aria-pressed="true"] .sc-preset__icon { background: color-mix(in srgb, var(--pri) 14%, var(--panel)); color: var(--pri); }
 .sc-preset__icon svg { width: 18px; height: 18px; }
+/* 상황마다 연한 파스텔 원 + 한 톤 진한 아이콘 — 소득 감소 파랑, 금리 상승 앰버, 지출 증가 코랄, 일 끊김 슬레이트 */
+.sc-preset--income-down .sc-preset__icon { background: color-mix(in srgb, var(--pri) 13%, var(--panel)); color: var(--pri); }
+.sc-preset--rate-up .sc-preset__icon { background: color-mix(in srgb, var(--warn) 15%, var(--panel)); color: var(--warn); }
+.sc-preset--expense-up .sc-preset__icon { background: color-mix(in srgb, var(--bad) 12%, var(--panel)); color: var(--bad); }
+.sc-preset--job-loss .sc-preset__icon { background: color-mix(in srgb, var(--fg2) 12%, var(--panel)); color: var(--fg2); }
 .sc-preset__text { display: grid; gap: 2px; min-width: 0; }
 .sc-preset__text b { font-size: 14.5px; font-weight: 700; }
 .sc-preset__text small { color: var(--mut); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -32,10 +37,15 @@
 .sc-layout { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 5fr); gap: var(--sp-4); align-items: stretch; }
 .sc-controls, .sc-result { position: relative; }
 /* 제목 줄 오른쪽 — 초기화 버튼, 결과 기준 배지 */
-.sc-reset { position: absolute; top: 28px; right: 28px; display: inline-flex; align-items: center; gap: 4px; padding: 4px 6px; border: 0; border-radius: var(--r-sm);
-  background: transparent; color: var(--fg2); font: inherit; font-size: 13px; cursor: pointer; }
+.sc-reset { position: absolute; top: 24px; right: 24px; display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 14px; border: 1px solid var(--line2); border-radius: 999px;
+  background: var(--panel); color: var(--fg); font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; transition: background .15s, border-color .15s, color .15s; }
 .sc-reset svg { width: 15px; height: 15px; }
-.sc-reset:hover { background: var(--panel2); color: var(--fg); }
+.sc-reset:hover { border-color: var(--pri); background: var(--sel); color: var(--pri); }
+.sc-reset:active { background: color-mix(in srgb, var(--pri) 16%, var(--panel)); }
+.sc-reset:focus-visible { outline: 3px solid color-mix(in srgb, var(--pri) 40%, transparent); outline-offset: 2px; }
+/* 대출 금리·월 소득·월 지출 중 '그대로'가 아닌 값이 있으면 파랑 톤으로 또렷하게 */
+.sc-reset.is-dirty { border-color: color-mix(in srgb, var(--pri) 40%, transparent); background: var(--sel); color: var(--pri); font-weight: 700; }
+.sc-reset.is-dirty:hover { border-color: var(--pri); background: var(--pri); color: var(--pri-fg); }
 .sc-result__basis { position: absolute; top: 28px; right: 28px; padding: 3px 10px; border-radius: 999px; background: var(--panel2); color: var(--mut); font-size: 12px; font-weight: 600; }
 
 /* 직접 조절하기 — 항목마다 이름 줄 → 입력(스텝퍼·금액 칸) → 칩/안내. 항목 사이 구분선 */
@@ -140,24 +150,8 @@
 .sc-assumptions[open] .sc-assumptions__toggle::after { content: ' ▴'; }
 .sc-assumptions ul { margin: var(--sp-1) 0 0; padding-left: 1.2em; }
 
-/* 예측 결과 요약(예측 조건 카드 안, 조건과 버튼 사이) — 두 칸에 이름(작게) 위, 큰 금액 아래. 플러스 초록·마이너스 빨강, 달 이름은 진하게 */
-.sc-forecast { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-3); transition: opacity .2s; }
-.sc-forecast.is-stale { opacity: .55; }
-/* 조건 + 결과 한 문장(12/01) — 두 칸 위 가로 전체, 옅은 파랑 면 한 줄. 선택 값은 진하게, 금액은 플러스 초록·마이너스 빨강 */
-.sc-forecast__sentence { grid-column: 1 / -1; margin: 0; padding: var(--sp-3) var(--sp-4); border-radius: var(--r); background: color-mix(in srgb, var(--pri) 6%, var(--panel));
-  color: var(--fg2); font-size: 14px; line-height: 1.6; font-variant-numeric: tabular-nums; }
-.sc-forecast__sentence b { color: var(--fg); font-weight: 700; }
-.sc-forecast__sentence .sc-forecast__em { font-weight: 800; }
-.sc-forecast__sentence .sc-pos { color: var(--mint); }
-.sc-forecast__sentence .sc-neg { color: var(--bad); }
-.sc-forecast__item { display: grid; gap: var(--sp-1); padding: var(--sp-4) var(--sp-5); border-radius: var(--r); background: var(--panel2); }
-.sc-forecast__item > span { display: flex; align-items: center; gap: var(--sp-2); color: var(--fg2); font-size: 13px; font-weight: 600; }
-.sc-forecast__month { padding: 1px 8px; border-radius: 999px; background: var(--panel); color: var(--fg); font-size: 12.5px; font-weight: 800; }
-.sc-forecast__value { font: 800 26px/1.2 var(--f-d); letter-spacing: -0.02em; color: var(--fg); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.sc-forecast__value small { margin-left: 2px; font-size: 15px; font-weight: 700; }
-/* 큰 금액의 기본 글자색(--fg)보다 뒤에 둬야 빨강·초록이 이긴다 */
-.sc-forecast__value.sc-pos { color: var(--mint); }
-.sc-forecast__value.sc-neg, .sc-result__big.sc-neg { color: var(--bad); }
+/* 큰 금액의 기본 글자색(--fg)보다 뒤에 둬야 빨강이 이긴다 */
+.sc-result__big.sc-neg { color: var(--bad); }
 
 @media (max-width: 960px) {
   .sc-layout { grid-template-columns: 1fr; }
@@ -165,8 +159,6 @@
 }
 @media (max-width: 480px) {
   .sc-result__big { font-size: 34px; }
-  .sc-reset, .sc-result__basis { top: 22px; right: 20px; }
+  .sc-reset, .sc-result__basis { top: 18px; right: 18px; }
   .sc-table th, .sc-table td { padding-inline: 4px; font-size: 12.5px; }
-  .sc-forecast { grid-template-columns: 1fr; }
-  .sc-forecast__value { font-size: 22px; }
 }

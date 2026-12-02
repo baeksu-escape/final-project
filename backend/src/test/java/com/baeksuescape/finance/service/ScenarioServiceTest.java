@@ -259,7 +259,12 @@ class ScenarioServiceTest {
         assertEquals("incomePct", assertThrows(ApiException.class,
                 () -> service.recalculate(USER_ID, req(null, -101.0, null))).getFieldErrors().get(0).field());
         assertEquals("expensePct", assertThrows(ApiException.class,
-                () -> service.recalculate(USER_ID, req(null, null, -51.0))).getFieldErrors().get(0).field());
+                () -> service.recalculate(USER_ID, req(null, null, -101.0))).getFieldErrors().get(0).field());
+        // 12/02 상한을 +1000%로 넓혔다 — 경계(+1000)를 넘으면 막는다
+        assertEquals("incomePct", assertThrows(ApiException.class,
+                () -> service.recalculate(USER_ID, req(null, 1000.1, null))).getFieldErrors().get(0).field());
+        assertEquals("expensePct", assertThrows(ApiException.class,
+                () -> service.recalculate(USER_ID, req(null, null, 1000.1))).getFieldErrors().get(0).field());
         verifyNoInteractions(incomeVolatilityService, incomeMapper, scenarioMapper);
     }
 

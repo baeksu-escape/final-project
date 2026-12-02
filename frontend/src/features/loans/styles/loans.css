@@ -16,11 +16,11 @@
 .loan-card__body { display: grid; flex: 1; align-content: start; gap: 12px; padding: 20px; }
 .loan-card__body p { margin: 0; line-height: 1.65; }
 .loan-card__body > p:first-child, .loan-detail-banner p, .loan-detail-description p { white-space: pre-line; }
-.loan-card__numbers { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 14px; border-radius: 12px; background: var(--panel2); font-size: 13px; }
+.loan-card__numbers { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 14px; border-radius: 12px; background: var(--panel2); font-size: var(--fs-sm); }
 .loan-card__numbers b, .loan-card__numbers strong { font-size: 15px; }
 .loan-card__numbers span { display: grid; gap: 5px; }
-.loan-hint { font-size: 13px; }
-.loan-score { color: var(--bad); font-size: 13px; }
+.loan-hint { color: var(--mut); font-size: var(--fs-sm); }
+.loan-score { color: var(--bad); font-size: var(--fs-sm); font-weight: 700; }
 .loan-score--met { color: var(--mint); }
 /* 상세 보기·즐겨찾기 — 같은 높이(button--sm)로 나란히, 사이 8px */
 .loan-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }

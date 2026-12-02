@@ -25,7 +25,7 @@ function Pill({ cx, text }) {
 }
 
 export default function CashFlowChart({ actualMonths, forecastMonths, monthlyExpenseAmount }) {
-  // 고른 달(칸 번호). null이면 강조·말풍선 없음
+  // 고른 막대 { i: 칸 번호, kind: 'income' | 'expense' }. null이면 강조·말풍선 없음
   const [hi, setHi] = useState(null)
   const bars = [...actualMonths.map((row) => ({ ...row, forecast: false })), ...forecastMonths.map((row) => ({ ...row, forecast: true }))]
   const n = Math.max(bars.length, 1)
@@ -41,9 +41,12 @@ export default function CashFlowChart({ actualMonths, forecastMonths, monthlyExp
   const y = (v) => Y1 - (Math.min(v, ymax) / ymax) * (Y1 - Y0)
   const xMid = (i) => barStart + i * step + step / 2
   const ticks = [0, 1, 2, 3].map((k) => (ymax * k) / 3)
-  const hiRow = hi == null ? null : bars[hi]
+  const hiRow = hi == null ? null : bars[hi.i]
   // 소득 막대의 가로 중앙(left + incomeW / 2) — 말풍선·꼬리 기준점
   const incomeCenter = (i) => xMid(i) - (hasExpense ? (expenseW + 2) / 2 : 0)
+  // 지출 막대의 가로 중앙 — 소득 막대 오른쪽에 붙어 있다
+  const expenseCenter = (i) => incomeCenter(i) + incomeW / 2 + 2 + expenseW / 2
+  const isDeficit = (row) => hasExpense && row.incomeAmount != null && row.incomeAmount < monthlyExpenseAmount
 
   const splitX = barStart + actualMonths.length * step
   const label = `최근 ${actualMonths.length}개월 소득과 앞으로 ${forecastMonths.length}개월 예측 소득, 월 지출 ${won(monthlyExpenseAmount)}원`
@@ -64,7 +67,7 @@ export default function CashFlowChart({ actualMonths, forecastMonths, monthlyExp
         const left = xMid(i) - (incomeW + (hasExpense ? expenseW + 2 : 0)) / 2
         const deficit = hasExpense && row.incomeAmount != null && row.incomeAmount < monthlyExpenseAmount
         const tone = row.forecast ? ' cf-chart__bar--forecast' : ''
-        const incomeClass = `cf-chart__bar${i === hi ? ' cf-chart__bar--on' : ''}${deficit ? ' cf-chart__bar--deficit' : ''}${tone}`
+        const incomeClass = `cf-chart__bar${hi?.i === i && hi.kind === 'income' ? ' cf-chart__bar--on' : ''}${deficit ? ' cf-chart__bar--deficit' : ''}${tone}`
         return (
           // --i: 막대가 왼쪽부터 차례로 올라오는 순번(애니메이션 지연, chartBubble.css)
           <g key={row.baseMonth} className="diag-bars" style={{ '--i': i }}>
@@ -78,7 +81,7 @@ export default function CashFlowChart({ actualMonths, forecastMonths, monthlyExp
             )}
             {hasExpense && (
               <path d={topRoundedBar(left + incomeW + 2, y(monthlyExpenseAmount), expenseW, Y1 - y(monthlyExpenseAmount), BAR_RADIUS)}
-                className={`cf-chart__expense${tone}`} />
+                className={`cf-chart__expense${hi?.i === i && hi.kind === 'expense' ? ' cf-chart__expense--on' : ''}${tone}`} />
             )}
           </g>
         )
@@ -89,19 +92,33 @@ export default function CashFlowChart({ actualMonths, forecastMonths, monthlyExp
       {/* 실제·예측 모든 달의 라벨을 빠짐없이 그린다. 달이 많으면(18개 초과, 예: 12+12개월) 글자를 줄여 옆 라벨과 닿지 않게 한다 */}
       {bars.map((row, i) => (
         <text key={`l-${row.baseMonth}`} x={xMid(i)} y={Y1 + 22} textAnchor="middle"
-          className={`cf-chart__axis${n > 18 ? ' cf-chart__axis--dense' : ''}${i === hi ? ' cf-chart__axis--on' : ''}`}>{monthLabel(row.baseMonth)}</text>
+          className={`cf-chart__axis${n > 18 ? ' cf-chart__axis--dense' : ''}${hi?.i === i ? ' cf-chart__axis--on' : ''}`}>{monthLabel(row.baseMonth)}</text>
       ))}
-      {/* 달마다 칸 전체를 덮는 투명 영역 — 올리기·누르기·키보드 포커스로 그 달을 고른다 */}
-      {bars.map((row, i) => (
-        <rect key={`h-${row.baseMonth}`} x={barStart + i * step} y={Y0} width={step} height={Y1 - Y0} className="diag-chart-hit"
-          tabIndex={0} aria-label={`${monthLabel(row.baseMonth)} 소득 ${row.incomeAmount == null ? '없음' : `${won(row.incomeAmount)}원`}${row.forecast ? '(예측)' : ''}`}
-          onMouseEnter={() => setHi(i)} onMouseLeave={() => setHi(null)} onClick={() => setHi(i)} onFocus={() => setHi(i)} onBlur={() => setHi(null)} />
-      ))}
+      {/* 막대마다 따로 고른다 — 칸을 소득 쪽·지출 쪽으로 나눠 투명 영역을 덮고, 올리기·누르기·키보드 포커스로 그 막대를 고른다 */}
+      {bars.map((row, i) => {
+        const slot = barStart + i * step
+        const cut = hasExpense ? incomeCenter(i) + incomeW / 2 + 1 : slot + step
+        const pick = (kind) => ({ onMouseEnter: () => setHi({ i, kind }), onMouseLeave: () => setHi(null), onClick: () => setHi({ i, kind }), onFocus: () => setHi({ i, kind }), onBlur: () => setHi(null) })
+        return (
+          <g key={`h-${row.baseMonth}`}>
+            <rect x={slot} y={Y0} width={cut - slot} height={Y1 - Y0} className="diag-chart-hit" tabIndex={0}
+              aria-label={`${monthLabel(row.baseMonth)} 소득 ${row.incomeAmount == null ? '없음' : `${won(row.incomeAmount)}원`}${isDeficit(row) ? ' (부족한 달)' : ''}${row.forecast ? '(예측)' : ''}`} {...pick('income')} />
+            {hasExpense && (
+              <rect x={cut} y={Y0} width={slot + step - cut} height={Y1 - Y0} className="diag-chart-hit" tabIndex={0}
+                aria-label={`${monthLabel(row.baseMonth)} 지출 ${won(monthlyExpenseAmount)}원${row.forecast ? '(예측)' : ''}`} {...pick('expense')} />
+            )}
+          </g>
+        )
+      })}
     </svg>
-      {/* 말풍선 기준점은 소득 막대 가로 중앙, 소득·지출 중 높은 막대 위 */}
-      {Number.isFinite(hiRow?.incomeAmount) && (
-        <ChartBubble min={(X0 / W) * 100} max={(X1 / W) * 100} x={(incomeCenter(hi) / W) * 100} y={((y(Math.max(hiRow.incomeAmount, hasExpense ? monthlyExpenseAmount : 0)) - 8) / H) * 100}
-          text={`${won(hiRow.incomeAmount)}원`} />
+      {/* 말풍선은 고른 막대 위에 — 소득은 파랑, 부족한 달은 빨강, 지출은 진한 회색 */}
+      {hi && hi.kind === 'income' && Number.isFinite(hiRow?.incomeAmount) && (
+        <ChartBubble min={(X0 / W) * 100} max={(X1 / W) * 100} x={(incomeCenter(hi.i) / W) * 100} y={((y(hiRow.incomeAmount) - 8) / H) * 100}
+          text={`${won(hiRow.incomeAmount)}원`} tone={isDeficit(hiRow) ? 'bad' : undefined} />
+      )}
+      {hi && hi.kind === 'expense' && hasExpense && (
+        <ChartBubble min={(X0 / W) * 100} max={(X1 / W) * 100} x={(expenseCenter(hi.i) / W) * 100} y={((y(monthlyExpenseAmount) - 8) / H) * 100}
+          text={`${won(monthlyExpenseAmount)}원`} tone="gray" />
       )}
     </div>
   )

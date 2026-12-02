@@ -265,8 +265,8 @@ function handleMemberScenarioRecalculate({ body, token }) {
     return value
   }
   const ratePctPoint = readPct('ratePctPoint', -5, 10, '금리 변화는 -5~+10%p 사이로 입력해 주세요.')
-  const incomePct = readPct('incomePct', -100, 100, '소득 변화는 -100~+100% 사이로 입력해 주세요.')
-  const expensePct = readPct('expensePct', -50, 100, '지출 변화는 -50~+100% 사이로 입력해 주세요.')
+  const incomePct = readPct('incomePct', -100, 1000, '소득 변화는 -100~+1000% 사이로 입력해 주세요.')
+  const expensePct = readPct('expensePct', -100, 1000, '지출 변화는 -100~+1000% 사이로 입력해 주세요.')
 
   const b = SAMPLE_SCENARIO_BASE
   // 월 이자 변화 = Σ 변동금리 잔액 × (max(금리 + 변화, 0) − 금리) ÷ 100 ÷ 12. 대출마다 금리는 0% 아래로 내려가지 않고,

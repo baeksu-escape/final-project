@@ -5,11 +5,11 @@ import { getLoanProducts, pickDiverseRecommendations } from '../../loans/api/loa
 import LoanProductRow from '../../loans/components/LoanProductRow.jsx'
 import { getGroupComparison } from '../api/groupComparisonApi.js'
 import { getScorePercentile } from '../api/scorePercentileApi.js'
-import { diffText, formatNumber } from '../comparisonCodes.js'
+import { formatNumber } from '../comparisonCodes.js'
 import { peerSummary } from '../peerData.js'
 
 // 한눈에(홈) 우측 상단 '또래·직군 비교' 축소형 — 상세(비교 분석 화면의 또래 비교 카드)에서 핵심만 남겼다(12/02).
-// 위: 한 줄 요약 · 내 집단 평균과 내 위치 · 전체/직군/연령대 평균 3줄(인원·차이 중복·모델 각주는 상세에만). 아래: '내 점수 맞춤 대출상품'.
+// 위: 내 점수(가장 크게)·상위 n%·집단 평균과의 차이 한 줄·내 집단 평균(작게). 아래: '내 점수 맞춤 대출상품'.
 // 데이터는 상세와 같다: 내 집단 평균·상위 n%·직군·연령대 평균은 RPT-05, 전체 평균은 ADM-04(실패해도 나머지는 보여 주고 '—').
 const score = (value) => (value === null || value === undefined ? '—' : `${value.toFixed(1)}점`)
 
@@ -49,43 +49,28 @@ export default function PeerCompareMini() {
 }
 
 function PeerBody({ position, overallAvg }) {
-  const { name, cell, hidden, avg, gap, myScore, minGroupSize, rows } = peerSummary(position, overallAvg)
+  const { name, cell, hidden, avg, gap, myScore, minGroupSize } = peerSummary(position, overallAvg)
 
   return (
     <>
-      <div className="peer-mini__head">
+      {/* 위 블록(은은한 파랑 면): 내 집단 배지 → 내 점수(가장 크게)·상위 n% → 차이 한 줄 → 내 집단 평균 줄. 집단 평균을 내 점수로 착각하지 않게 평균은 이름을 붙여 작게 둔다 */}
+      <section className="peer-mini__block" aria-label="내 점수와 집단 평균">
+        <p className="peer-mini__group">내 집단 · {name}</p>
+        <div className="peer-mini__hero">
+          <div className="peer-mini__my">
+            <p className="hint">내 점수</p>
+            <p className="peer-mini__score num">{myScore}<small>점</small></p>
+          </div>
+          {!hidden && <p className="peer-mini__rank num">상위 {formatNumber(cell.topPct)}%</p>}
+        </div>
         <p className="peer-mini__headline">
           {hidden ? `${name} 표본이 적어 비교 값을 숨겨요`
             : gap === 0 ? `${name} 평균과 같아요`
               : <>{name} 평균보다 <b className={`num ${gap > 0 ? 'peer-mini__up' : 'peer-mini__down'}`}>{formatNumber(Math.abs(gap))}점</b> {gap > 0 ? '높아요' : '낮아요'}</>}
         </p>
-        <p className="hint num">내 점수 {myScore}점 기준{hidden && ` · ${minGroupSize}명부터 표시`}</p>
-      </div>
-      {/* 비교 분석 화면의 또래 비교 카드와 같은 모양을 줄인 것(12/02): 옅은 파랑 박스 | 머리 줄 + 평균 3줄과 차이 알약(내 집단 평균 기준) */}
-      <div className="peer-mini__body">
-        <div className="peer-mini__me">
-          <p className="hint">내 집단 · {name}</p>
-          <p className="peer-mini__score num">{score(avg)}</p>
-          <div className="peer-mini__mine num">
-            <span>내 점수 <b>{myScore}점</b></span>
-            {!hidden && <span><b className="peer-mini__top">상위 {formatNumber(cell.topPct)}%</b> · {diffText(cell.diffFromAvg)}</span>}
-          </div>
-        </div>
-        <div className="peer-mini__cmp">
-          <p className="peer-mini__cmp-head"><span>비교 대상 평균</span><span>차이 (내 집단 평균 기준)</span></p>
-          <ul className="peer-mini__list">
-            {rows.map(({ label, base, diff }) => (
-              <li key={label}>
-                <span className="peer-mini__name"><b>{label}</b><small className="num">{score(base)}</small></span>
-                <b className={`peer-mini__diff num${diff > 0 ? ' is-up' : diff < 0 ? ' is-down' : ''}`} title={`내 집단 평균 − ${label}`}>
-                  {diff === null ? '—' : diff === 0 ? '같음' : `${diff > 0 ? '+' : '−'}${Math.abs(diff).toFixed(1)}점`}
-                </b>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </div>
-      <p className="hint peer-mini__foot">합성 데이터로 만든 참고 값이에요. 자세한 비교는 비교 분석에서 볼 수 있어요.</p>
+        <div className="peer-mini__avg"><span>내 집단 평균</span><b className="num">{score(avg)}</b></div>
+        <p className="hint peer-mini__foot">{hidden ? `${minGroupSize}명부터 표시돼요. ` : ''}합성 데이터 기준 참고 값이에요.</p>
+      </section>
       <LoanPicks score={myScore} workerTypeCode={position.workerTypeCode} />
     </>
   )

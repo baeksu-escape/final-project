@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import BannerArt from '../../../common/components/BannerArt.jsx'
 import Button from '../../../common/components/Button.jsx'
 import Notice from '../../../common/components/Notice.jsx'
 import { JOB_TYPE_LABELS } from '../../../common/config/jobTypes.js'
@@ -74,6 +75,7 @@ export default function CreditReportPage() {
           <h1 className="page-head__title">신용 리포트</h1>
           <p className="page-head__lead">{JOB_TYPE_LABELS[report.workerTypeCode] ?? report.workerTypeCode} 기준 · 마지막 산출 {date}</p>
         </div>
+        <BannerArt kind="report" />
       </div>
       {report.gradeStatusCode === 'NOT_SCORABLE' ? (
         <Notice type="warn">

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../../../common/auth/useAuth.js'
 import { Button, Card, MoneyInput, Notice } from '../../../common/components/index.js'
+import BannerArt from '../../../common/components/BannerArt.jsx'
 import { JOB_TYPE_LABELS } from '../../../common/config/jobTypes.js'
 import { PATHS } from '../../../common/config/navigation.js'
 import { calculateAssetDebtPreview, getAssetDebtData } from '../api/financeApi.js'
@@ -34,9 +35,9 @@ function formatPctSmall(diffPct) {
 
 // 재무 상태 안내 배너 — 계산 결과의 종합 단계(overallRisk)를 말로 옮긴다. 판단은 하지 않는다.
 const BANNER_COPY = {
-  safe: { title: '현재 재무 상태는 안정적인 편이에요', desc: '상환 부담률·자산 대비 부채·순자산 대비 부채가 모두 안전 범위예요.' },
-  caution: { title: '주의가 필요한 지표가 있어요', desc: '주의 단계인 지표를 위에서 확인하고, 시나리오로 상환 부담이 어떻게 달라지는지 비교해 보세요.' },
-  danger: { title: '부채 부담을 먼저 점검해 보세요', desc: '위험 단계인 지표가 있어요. 시나리오로 상환액·부채를 바꿨을 때를 비교해 보세요.' },
+  safe: { title: '현재 재무 상태는 안정적인 편이에요', desc: '세 지표가 모두 안전 범위예요.' },
+  caution: { title: '주의가 필요한 지표가 있어요', desc: '주의 지표를 확인하고 시나리오로 비교해 보세요.' },
+  danger: { title: '부채 부담을 먼저 점검해 보세요', desc: '위험 지표가 있어요. 시나리오로 상환액·부채를 바꿔 비교해 보세요.' },
   unavailable: { title: '아직 판단할 수 있는 지표가 부족해요', desc: '총자산·연소득·총부채를 입력하면 건전성 단계를 바로 보여 드려요.' },
   // 계산 결과(result)가 없을 때 — "입력해 주세요"와 구분한다
   invalid: { title: '금액 형식을 확인해 주세요', desc: '잘못된 금액으로는 건전성을 계산하지 않아요. 내 재무 상태의 입력 칸을 확인해 주세요.' },
@@ -121,7 +122,7 @@ export default function AssetDebtPage() {
   })
 
   return <div className="ad-page">
-    <header className="ad-heading"><h1>자산·부채 건전성</h1><p>{workerLabel} 기준으로 부채 부담을 살펴봅니다. 숫자를 바꾸면 바로 다시 계산하며 저장된 값에는 반영되지 않습니다.</p></header>
+    <header className="ad-heading"><h1>자산·부채 건전성</h1><p>{workerLabel} 기준으로 부채 부담을 살펴봅니다. 숫자를 바꾸면 바로 다시 계산하며 저장된 값에는 반영되지 않습니다.</p><BannerArt kind="assetDebt" /></header>
     <div className="ad-top-grid">
       {/* 왼쪽: 내 재무 상태 → 보유 대출 */}
       <div className="ad-side">
