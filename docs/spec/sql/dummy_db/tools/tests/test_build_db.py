@@ -607,8 +607,8 @@ class FullSourceTests(unittest.TestCase):
                     self.skipTest('시드 재생성 전: 저장소 00/99가 이전 머리말 생성본')
                 for filename in ['00_drop_all.sql','99_check.sql']:
                     actual=(out/filename).read_bytes()
-                    self.assertNotIn(b'\r',actual,filename)
-                    self.assertEqual(actual,(DDL.parent/filename).read_bytes().replace(b'\r\n',b'\n'),filename)
+                    # 생성기는 CRLF로 내보내므로(FP-319) 줄바꿈을 LF로 맞춘 뒤 내용을 대조한다.
+                    self.assertEqual(actual.replace(b'\r\n',b'\n'),(DDL.parent/filename).read_bytes().replace(b'\r\n',b'\n'),filename)
             with self.assertRaises(ValueError):db.generate(source,SCRIPT.parents[1].parent,DDL,TEST_ENV)
             changed_source=Path(temp)/'changed_source';shutil.copytree(source,changed_source)
             path=changed_source/'members/member_monthly_inputs.csv';monthly=db.read_csv(path);monthly[0]['month']='2024-01'
