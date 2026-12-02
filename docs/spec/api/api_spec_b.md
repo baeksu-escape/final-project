@@ -188,7 +188,7 @@
 
 | 필드 | DB | 관련 기능 |
 |---|---|---|
-| `traditional.*`, `alternative.*` | `TRAD_*`, `ALT_*` | N-12-6 점수·등급 비교 표시, N-12-7 부도 확률 표시 |
+| `traditional.*`, `alternative.*` | `TRAD_*`, `ALT_*` | N-12-6 점수·등급 비교 표시(N-12-7 부도 확률 표시는 12/02 삭제 — 리포트에는 표시하지 않는다) |
 | `comparison.scoreDiff` | `ALT_SCORE − TRAD_SCORE` (기존 점수가 없으면 null) | N-12-3 점수 차이·등급 변화 계산 |
 | `comparison.gradeChanged` | 두 등급이 다른지 | N-12-3 |
 | `gradeBands` | `SCORE_GRADE_BAND` (이 평가의 `CUTOFF_VERSION`) | N-12-6 반원 게이지 눈금. **과거 평가도 그때의 구간으로** 보여 준다 |

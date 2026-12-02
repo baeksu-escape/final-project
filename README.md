@@ -7,12 +7,12 @@
 | `docs/ai/` | AI (작업 전) | 기능 명세, 확정·미정 사항, 웹 채팅용 붙여넣기 |
 | `docs/spec/` | 사람·AI | 팀이 합의한 API 명세([docs/spec/api/](docs/spec/api/README.md): 정의서·팀별 명세서), 피처 정의서, DB 스크립트 |
 | `docs/logs/` | 사람·AI | 작업 로그와 검수 |
-| `docs/guide/` | 사람 | 바이브 코딩 팀 가이드 (PDF) |
+| `docs/guide/` | 사람 | 바이브 코딩 팀 가이드(PDF)를 두는 폴더. 지금은 PDF가 저장소에 없다(받은 사람이 이 폴더에 넣어 쓴다) |
 
 ## 데이터 위치
 | 위치 | 누가 읽나 | 내용 |
 |------|-----------|------|
-| [docs/spec/sql/](docs/spec/sql/README.md) | 사람·AI | 서비스 DB 구성·합성 데이터 사용 안내. 기준 DDL은 Oracle 21c·48개 테이블이며, 최초 적재·기존 DB 변경·실험용 초기화의 실행 순서를 구분 |
+| [docs/spec/sql/](docs/spec/sql/README.md) | 사람·AI | 서비스 DB 구성·합성 데이터 사용 안내. 기준 DDL은 Oracle 21c·50개 테이블이며, 최초 적재·기존 DB 변경·실험용 초기화의 실행 순서를 구분 |
 | [docs/spec/sql/dummy_db/](docs/spec/sql/dummy_db/README.md) | 사람·AI | 서비스 시연용 더미 회원 시드·기관 응답·생성 도구. DDL 적용 후 빈 시드 대상에는 `run_seed_only.sql`, 실험용 전체 초기화에만 `run_all.sql` 사용 |
 | `fastapi_server/data_generation/` | B조·AI | 합성 데이터 생성 코드(현재 버전은 `fastapi_server/data/README.md`). 필드 정의 기준은 `data_generation/docs/DATA_DICTIONARY.csv` |
 | `fastapi_server/data/` | B조 | 학습용 데이터. **Git 제외**, 공유 드라이브에서 받아 `fastapi_server/data/training/` 안에 압축 해제. 버전·폴더 구조는 `fastapi_server/data/README.md` |
@@ -81,11 +81,11 @@ docker compose --profile search down   # 검색 서버(FP-305)까지 켰다면 �
 - 포트는 이 PC에서만 열리고, STS·가상환경·Vite(8080·8000·5173)와 번호가 달라 같이 켜 둬도 된다.
 - 컨테이너도 `application.properties`가 가리키는 DB에 기록한다. **공용 DB를 가리키면 로그인·점수 산출이 공용 DB에 남으니** 개인 시험은 로컬 DB로 한다.
 - OpenAI 키는 Windows 환경 변수 `OPENAI_API_KEY`를 넘긴다(없을 때만 `.env` 값). 둘 다 없으면 AI 기능만 꺼진다.
-- 간편 로그인은 개발용 모드(실제 카카오·네이버 연동 없이 일회용 코드)라 Docker에서도 따로 등록할 것이 없다. 끝나면 `http://localhost:18888/oauth/callback`으로 돌아온다.
+- 간편 로그인은 `application.properties`의 `avenue.auth.social.mode`를 따른다. 기본(`DEV`)은 가짜 제공자(일회용 코드)라 Docker에서도 따로 등록할 것이 없다. 실제 Google·카카오·네이버로 로그인하려면(`REAL`) 제공자 콘솔에 `http://localhost:18888/oauth/callback`을 등록하고 `.env`에 키를 넣는다([DOCKER.md](DOCKER.md) 6장). 끝나면 `http://localhost:18888/oauth/callback`으로 돌아온다.
 - 모든 접속이 한 주소로 보여서 로그인 반복 시도 제한(FP-258)을 모든 사용자가 함께 쓴다(`frontend/nginx.conf` 주석).
 - 🆕 11/30 FP-305 검색 서버(Elasticsearch)는 **기본으로 켜지지 않는다**(메모리 약 1.1GB). 라운지 검색을 Elasticsearch로 하려면 `docker compose --profile search up -d --build`, 늘 켜려면 맨 위 `.env`에 `COMPOSE_PROFILES=search`(배포·시연 PC). 켰으면 backend는 검색 서버가 준비된 뒤 켜지고, 안 켰거나 검색 서버가 실패해도 backend는 켜지고 검색은 기존 방식이다(이때 시작 로그의 "Elasticsearch를 준비하지 못했습니다" 경고는 정상). 자세한 것은 [elasticsearch/README.md](elasticsearch/README.md), 시연 전에는 그 문서 「6. 시연할 때」를 확인한다
 
-처음이라면 `docs/guide/`의 가이드 PDF 앞쪽 **한 장 요약**부터 읽어 주세요.
+처음이라면 위 「실행 환경 공통 설정」과 서버별 README부터 읽어 주세요. 팀 가이드 PDF를 받았다면 `docs/guide/`에 두고 앞쪽 **한 장 요약**을 먼저 봅니다.
 
 ---
 
@@ -95,7 +95,7 @@ docker compose --profile search down   # 검색 서버(FP-305)까지 켰다면 �
 **각자 기능 브랜치 (`feature-조/기능`) → `develop` 브랜치 → `main` 브랜치**
 
 - 각자 자기 조의 기능 브랜치에서 작업한다.
-  - 브랜치 이름 형식: `feature-A/기능명`, `feature-B/기능명`, `feature-C/기능명` (예: `feature-A/auth`)
+  - 브랜치 이름 형식: `feature-A/기능명`, `feature-B/기능명`, `feature-C/기능명` (예: `feature-A/auth`). Jira 키가 있으면 앞에 붙인다 (예: `feature-B/FP-287-admin-chat`)
 - **연관된 기능 단위가 완성되면 `develop`에 머지한다.**
   - 예) 회원 인증(`feature-A/auth`): 로그인 및 회원가입 페이지 작업 (commit/push) → 백엔드 API 작업 (commit/push) → 프론트·백엔드 연동 및 테스트 완료 → **PR 생성 후 `develop` 브랜치로 머지**
 - `develop`이 안정화되면 `main`에 최종 머지한다.
