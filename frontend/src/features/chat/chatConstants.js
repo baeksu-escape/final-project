@@ -24,6 +24,11 @@ export const FALLBACK_POLL_MS = 5000
 export const UNREAD_POLL_MS = 30000
 // 서버가 인증 실패로 닫을 때의 코드. 이 코드면 다시 연결하지 않는다.
 export const AUTH_FAILED_CODE = 4401
+// 한 계정의 연결 수(5개)를 넘어 서버가 가장 오래된 연결을 닫을 때의 코드. 다시 연결하지 않고 폴링한다.
+export const TOO_MANY_CONNECTIONS_CODE = 4409
+
+// 회원이 1분에 보낼 수 있는 메시지 수(시연용 값) — 서버 ChatService.USER_SEND_LIMIT와 같다. mock에서 쓴다.
+export const USER_SEND_LIMIT = 5
 
 // 화면에서 읽음 처리한 뒤 헤더·목록의 안 읽은 개수를 다시 불러오게 하는 이벤트 이름
 export const CHAT_READ_EVENT = 'avenue:chat-read'

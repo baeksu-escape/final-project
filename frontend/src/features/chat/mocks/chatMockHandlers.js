@@ -2,7 +2,7 @@ import { ApiError } from '../../../common/api/ApiError.js'
 import { ROLES } from '../../../common/config/roles.js'
 import { registerMockHandlers } from '../../../common/mocks/mockHandlers.js'
 import { findMockAccount, findMockAccountByUserId, requireAccountByToken } from '../../auth/mocks/authMockHandlers.js'
-import { CONTENT_MAX, MESSAGE_PAGE_SIZE, ROOM_PAGE_SIZE, SEARCH_MAX, SENDER } from '../chatConstants.js'
+import { CONTENT_MAX, MESSAGE_PAGE_SIZE, ROOM_PAGE_SIZE, SEARCH_MAX, SENDER, USER_SEND_LIMIT } from '../chatConstants.js'
 
 // N-07 1:1 채팅 mock — 서버(ChatService)와 같은 규칙·응답 모양으로 흉내 낸다. 값은 브라우저 메모리에만 있어
 // 새로고침하면 처음으로 돌아가고, 다른 창과 함께 쓰지 않는다.
@@ -33,6 +33,12 @@ function addMessage(room, senderType, rawContent) {
   const content = String(rawContent ?? '').trim()
   const invalid = !content ? '메시지를 입력해 주세요.' : content.length > CONTENT_MAX ? `메시지는 ${CONTENT_MAX}자까지 쓸 수 있습니다.` : ''
   if (invalid) fail(400, 'INVALID_INPUT', invalid, [{ field: 'content', message: invalid }])
+  // 서버처럼 회원 글은 최근 1분에 USER_SEND_LIMIT건까지만(시연용 값)
+  const since = Date.now() - 60_000
+  const recent = room.messages.filter((item) => item.senderType === SENDER.USER && new Date(item.createdAt).getTime() > since)
+  if (senderType === SENDER.USER && recent.length >= USER_SEND_LIMIT) {
+    fail(429, 'CHAT_SEND_LIMIT', `시연용 제한: 메시지는 1분에 ${USER_SEND_LIMIT}건까지 보낼 수 있습니다. 잠시 후 다시 보내 주세요.`)
+  }
   const message = { messageId: nextMessageId++, senderType, content, createdAt: nowText() }
   room.messages.push(message)
   return { ...message }

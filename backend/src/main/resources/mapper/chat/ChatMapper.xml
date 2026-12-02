@@ -41,6 +41,15 @@
         VALUES (#{roomId}, #{senderUserId}, #{senderTypeCode}, #{content}, #{createdAt})
     </insert>
 
+    <!-- 보내기 횟수 제한용: 이 방에서 회원이 기준 시각 뒤에 보낸 글 수. 방 번호 인덱스로 찾는다. -->
+    <select id="countUserMessagesSince" resultType="int">
+        SELECT COUNT(*)
+          FROM CHAT_MESSAGE
+         WHERE ROOM_ID = #{roomId}
+           AND SENDER_TYPE_CODE = 'USER'
+           AND CREATED_AT &gt; #{since}
+    </select>
+
     <select id="selectMessagesAfter" resultType="com.baeksuescape.chat.dto.ChatMessageRow">
         <include refid="messageSelect"/>
          WHERE ROOM_ID = #{roomId}

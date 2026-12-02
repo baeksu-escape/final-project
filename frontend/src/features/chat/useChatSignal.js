@@ -1,7 +1,13 @@
 import { useEffect, useState } from 'react'
 import { API_BASE_URL, USE_MOCK } from '../../common/config/env.js'
 import { tokenStorage } from '../../common/auth/tokenStorage.js'
-import { AUTH_FAILED_CODE, CHAT_SIGNAL_EVENT, FALLBACK_POLL_MS, RECONNECT_DELAYS } from './chatConstants.js'
+import {
+  AUTH_FAILED_CODE,
+  CHAT_SIGNAL_EVENT,
+  FALLBACK_POLL_MS,
+  RECONNECT_DELAYS,
+  TOO_MANY_CONNECTIONS_CODE,
+} from './chatConstants.js'
 
 // API 주소(비어 있으면 지금 화면 주소)의 http를 ws로 바꾼 웹소켓 주소
 function socketUrl() {
@@ -46,6 +52,8 @@ export function useChatSignal() {
         setConnected(false)
         // 인증 실패는 다시 해도 같다. 폴링 요청이 401을 받으면 공통 처리로 로그아웃된다.
         if (event.code === AUTH_FAILED_CODE) return
+        // 연결 수를 넘어 밀려난 탭이 다시 연결하면 다른 탭을 밀어내므로, 폴링만 한다.
+        if (event.code === TOO_MANY_CONNECTIONS_CODE) return
         timer = window.setTimeout(connect, RECONNECT_DELAYS[Math.min(attempt, RECONNECT_DELAYS.length - 1)])
         attempt += 1
       }
