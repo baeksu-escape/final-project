@@ -6,7 +6,7 @@
 
 | 상황 | 실행 |
 |---|---|
-| 처음 준비(빈 계정) | [setup_new_db.sql](../setup_new_db.sql) 하나를 F5로 실행(DDL → 시드 → 99_check) |
+| 처음 준비(빈 계정) | [setup_empty_db.sql](../setup_empty_db.sql) 하나를 F5로 실행(DDL → 시드 → 99_check). 기존 표·데이터가 있으면 중간에 멈춘다. `run_all.sql`은 기존 표를 지우고 다시 만든다 |
 | 최신 표가 있고 시드 대상만 비어 있음 | `run_seed_only.sql`만 (DDL 재실행 금지) |
 | 데이터가 있는 DB의 구조 변경 | 해당 ALTER SQL만 ([sql/README.md](../README.md)) |
 | 버려도 되는 실험 DB 전체 초기화 | `run_all.sql` (**기존 데이터 삭제**) |
