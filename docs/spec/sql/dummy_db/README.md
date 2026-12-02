@@ -6,7 +6,7 @@
 
 ## 상황에 맞는 실행 파일 선택
 
-- **일반적인 최초 준비:** 원본 `avenue_ddl.sql`로 테이블 생성 → 같은 스키마에서 `run_seed_only.sql`로 빈 시드 대상 테이블에 적재(FS-DRAFT 피처 39개·FS-V1 피처 38개 포함) → `99_check.sql` 결과 확인.
+- **일반적인 최초 준비:** 원본 `avenue_ddl.sql`로 테이블 생성 → 같은 스키마에서 `run_seed_only.sql`로 빈 시드 대상 테이블에 적재(FS-DRAFT 피처 39개·FS-V1 피처 38개, 금융 용어 21·질문 버튼 4·기준금리 34행 포함) → `99_check.sql` 결과 확인.
 - **최신 테이블이 이미 있고 시드 대상만 비어 있음:** DDL을 다시 실행하지 않고 `run_seed_only.sql`만 실행한다. 기존 기준 데이터는 유지한다.
 - **데이터가 있는 DB의 구조 변경:** 해당 ALTER SQL만 적용한다. 이번 자산·대출 상태 변경은 아래 O-15 안내를 따른다. 기존 데이터 보정은 별도다.
 - **기존 DB의 상권 표 제거:** `../drop_unused_market_tables.sql`로 상권 전용 표 5개만 별도로 삭제한다. 최신 초기화 묶음은 이 5개 표를 만들거나 지우지 않는다.
@@ -79,7 +79,7 @@ python -I -X utf8 docs/spec/sql/dummy_db/tools/build_db.py <service_dummy 폴더
    python -I -X utf8 docs/spec/sql/dummy_db/tools/build_db.py <service_dummy 폴더> docs/spec/sql/dummy_db --env-file "$env:USERPROFILE\avenue-secrets\avenue_dev.env"
    ```
 
-5. **커밋할 파일:** 이 폴더의 `00_drop_all.sql`, `01_create_tables.sql`, `10_seed_*.sql`~`26_seed_*.sql`, `99_check.sql`, `run_all.sql`(시드 적재용으로 바뀜), `run_seed_only.sql`, `seed_report.json`, `README.md`. env 파일은 절대 커밋하지 않는다.
+5. **커밋할 파일:** 이 폴더의 `00_drop_all.sql`, `01_create_tables.sql`, `10_seed_*.sql`~`29_seed_*.sql`, `99_check.sql`, `run_all.sql`(시드 적재용으로 바뀜), `run_seed_only.sql`, `seed_report.json`, `README.md`. env 파일은 절대 커밋하지 않는다.
 6. **키가 바뀌면** 4번을 다시 실행해 시드 전체를 새로 만들고 커밋한다. 이전 키로 만든 암호문·HMAC은 새 키로 복호화·검색되지 않는다. Spring도 같은 env 값을 써야 한다.
 
 **시연 계정(N-01-5):** 사용자는 직군별로 회원 ID 정렬 후 첫 회원 1명씩 3명이고, 관리자 1명을 새 행으로 추가해 모두 4개다. 네 계정은 같은 비밀번호를 쓴다.

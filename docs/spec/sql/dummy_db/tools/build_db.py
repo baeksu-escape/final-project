@@ -919,8 +919,22 @@ def bundle_files(ddl_bytes, tables, all_rows, generated, missing):
         seed_files.append(feature_seed_name)
         feature_seed_count+=count
     if 'DIM_FEATURE' not in seed_tables: seed_tables.append('DIM_FEATURE')
+    # 기준 데이터 SQL 세 개(금융 용어·질문 버튼·기준금리)는 저장소 루트 원본을 바이트 그대로 복사한다. 행 수는 원본 본문을 세어 확인한다.
+    reference_seeds=[('add_glossary_term.sql','27_seed_glossary_term.sql','GLOSSARY_TERM',r"^[ \t]*(?:UNION ALL[ \t]+)?SELECT '",21),
+                     ('add_chatbot_preset_question.sql','28_seed_chatbot_preset_question.sql','CHATBOT_PRESET_QUESTION',r"^[ \t]*(?:UNION ALL[ \t]+)?SELECT \d+\b",4),
+                     ('add_policy_rate_bok_base_rate.sql','29_seed_policy_rate.sql','FACT_POLICY_RATE',r"SELECT DATE '",34)]
+    reference_expected={}
+    for source_name,reference_name,table_name,row_pattern,rows_expected in reference_seeds:
+        reference_seed=(Path(__file__).resolve().parents[2]/source_name).read_bytes()
+        count=len(re.findall(row_pattern,reference_seed.decode('utf-8'),re.MULTILINE))
+        if count!=rows_expected: raise ValueError(f'{table_name} 기준 데이터는 {rows_expected}행이어야 합니다')
+        files[reference_name]=reference_seed
+        seed_files.append(reference_name)
+        seed_tables.append(table_name)
+        reference_expected[table_name]=count
     expected_rows={name:len(all_rows[name]) for name in tables}
     expected_rows['DIM_FEATURE']=feature_seed_count
+    expected_rows.update(reference_expected)
     names=', '.join("'"+t+"'" for t in tables)
     check=header+f"SELECT {len(tables)} AS EXPECTED_TABLES, COUNT(*) AS ACTUAL_TABLES FROM USER_TABLES WHERE TABLE_NAME IN ({names});\n\n"
     check+='\nUNION ALL\n'.join(f"SELECT '{name}' AS TABLE_NAME, {expected_rows[name]} AS EXPECTED, (SELECT COUNT(*) FROM {name}) AS ACTUAL FROM DUAL" for name in tables)+';\n'
