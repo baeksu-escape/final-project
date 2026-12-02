@@ -10,7 +10,7 @@
 
 빈 Oracle 계정에서 [setup_new_db.sql](setup_new_db.sql) 하나를 SQL Developer에서 열어 F5로 실행한다. 이 파일이 표 50개와 기준 데이터를 만들고, 더미 시드를 적재한 뒤 `99_check.sql`로 행 수를 보여 준다. `docs/spec/sql/` 폴더 구조를 그대로 둔다. 암호화 키는 SQL 실행에 필요 없고 backend를 켤 때만 필요하다.
 
-**B. (선택) 모델 0.3으로 점수 내기:** 선택 절차는 [README_DETAIL.md](README_DETAIL.md#b-선택-실제-모델-03로-점수를-내려는-경우)의 「B. (선택) 실제 모델 0.3로 점수를 내려는 경우」 절을 본다.
+**B. (선택) 모델 0.3으로 점수 내기:** 선택 절차는 [README_DETAIL.md](README_DETAIL.md)의 「B. (선택) 실제 모델 0.3로 점수를 내려는 경우」 절을 본다.
 
 ## 기존 DB 변경
 

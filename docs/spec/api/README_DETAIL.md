@@ -1,6 +1,6 @@
-# API 문서 — 상세
+> 짧은 안내는 [README.md](README.md)를 본다. 이 파일은 develop 원문 전문과 그 뒤의 정정 내용이다.
 
-> 짧은 안내는 [README.md](README.md)를 본다. 이 파일은 README에서 옮겨 둔 상세 내용이다.
+# API 문서
 
 React → Spring(`/api/**`) → FastAPI(`/v1/**`) 사이의 API를 적는 문서 모음이다. 2026-11-18에 공유 링크로만 보던 정의서·B팀 명세서를 이 폴더로 옮겼다. **이제 이 폴더의 파일이 원본이다.**
 
