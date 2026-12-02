@@ -52,8 +52,15 @@ class MarketSchemaTests(unittest.TestCase):
             for line in self.ddl.decode('utf-8-sig').splitlines()
         )
         self.assertEqual(sum(map(len, self.base_rows.values())), ddl_insert_count)
-        self.assertEqual(report['rows']['DIM_FEATURE'], 77)   # FS-DRAFT 39 + FS-V1 38
-        self.assertEqual(report['rows']['LOAN_PRODUCT_FEATURE'], 34)
+        self.assertEqual(report['rows']['DIM_FEATURE'], 77)  # FS-DRAFT 39 + FS-V1 38
+        feature_count = sum(len(copy[4]) for copy in db.LOAN_COPY.values())
+        feature_seed = (DB_DIR / '24_seed_loan_product_feature.sql').read_text(encoding='utf-8')
+        feature_insert_count = sum(
+            line.lstrip().upper().startswith('INSERT INTO LOAN_PRODUCT_FEATURE ')
+            for line in feature_seed.splitlines()
+        )
+        self.assertEqual(feature_insert_count, feature_count)
+        self.assertEqual(report['rows']['LOAN_PRODUCT_FEATURE'], feature_count)
 
     def test_published_cleanup_and_checks_match_schema(self):
         """배포된 정리·검사 SQL이 제거된 표를 참조하지 않고 50개 표를 다룬다."""
