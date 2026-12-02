@@ -1,4 +1,4 @@
-> 짧은 안내는 [README.md](README.md)를 본다. 이 파일은 develop 원문 전문과 그 뒤의 정정 내용이다.
+> 짧은 안내는 [README.md](README.md)를 본다. 이 파일은 상세 내용 전문이다.
 
 # 서비스 DB DDL v0.3.2 더미 시드 — 별도 개발 스키마 권장
 
@@ -8,7 +8,7 @@
 
 ## 상황에 맞는 실행 파일 선택
 
-- **일반적인 최초 준비:** 원본 `avenue_ddl.sql`로 테이블 생성 → 같은 스키마에서 `run_seed_only.sql`로 빈 시드 대상 테이블에 적재(FS-DRAFT 피처 39개·FS-V1 피처 38개 포함) → `99_check.sql` 결과 확인.
+- **일반적인 최초 준비:** `docs/spec/sql/setup_new_db.sql` 하나를 F5로 실행한다. 그 파일이 원본 `avenue_ddl.sql`로 테이블을 만들고, `dummy_db/run_seed_only.sql`로 빈 시드 대상 테이블에 적재(FS-DRAFT 피처 39개·FS-V1 피처 38개 포함)한 뒤 `99_check.sql`로 결과를 보여 준다.
 - **최신 테이블이 이미 있고 시드 대상만 비어 있음:** DDL을 다시 실행하지 않고 `run_seed_only.sql`만 실행한다. 기존 기준 데이터는 유지한다.
 - **데이터가 있는 DB의 구조 변경:** 해당 ALTER SQL만 적용한다. 이번 자산·대출 상태 변경은 아래 O-15 안내를 따른다. 기존 데이터 보정은 별도다.
 - **기존 DB의 상권 표 제거:** `../drop_unused_market_tables.sql`로 상권 전용 표 5개만 별도로 삭제한다. 최신 초기화 묶음은 이 5개 표를 만들거나 지우지 않는다.
@@ -21,7 +21,7 @@
 
 `external_api/`는 INP-03(대안 데이터 불러오기)이 2차 mock 서버 전까지 읽는 기관 응답 더미(v3.6.1 형식, 회원 400명 전원)이며 형식은 `external_api/README.md`를 따른다.
 
-**11/30 시드 값 변경(N-05·N-12-2):** 시연 회원에도 학습 데이터 v3.7.0의 소득·지출 생성 규칙(지출 상한 제거, 소득 하한, 지출 비율 ×0.85·상한 0.9)을 적용하고 29세 이하의 총자산에 0.5를 곱했다(교육용 가정, `service_dummy_anchors.json`의 `young_asset_scale`). 바뀐 파일은 12(소득 49행)·14(총자산 242행)·15(지출 400행)·18(간편결제 2,182행)·19(사회보험 195행)와 `external_api/`의 간편결제·공공보험 응답이다. 행 수·ID, 계정·암호문·비밀번호, 대출·동의·신용 프로필은 그대로라 팀 키로 다시 만들지 않았다(5개 파일에는 암호화 값이 없다). **이미 시드를 적재한 DB**는 `../update_seed_user_input_v37.sql`을 실행한다. `build_db.py`로 전체를 다시 만들 때는 `21_seed_score_band_offer.sql`이 3행이 아니라 12행으로 나오는 문제(등급 구간 버전 4개 × 3)가 있어 그 파일과 `99_check.sql`·`seed_report.json`의 차이를 확인한 뒤 커밋한다.
+**11/30 시드 값 변경(N-05·N-12-2):** 시연 회원에도 학습 데이터 v3.7.0의 소득·지출 생성 규칙(지출 상한 제거, 소득 하한, 지출 비율 ×0.85·상한 0.9)을 적용하고 29세 이하의 총자산에 0.5를 곱했다(교육용 가정, `service_dummy_anchors.json`의 `young_asset_scale`). 바뀐 파일은 12(소득 49행)·14(총자산 242행)·15(지출 400행)·18(간편결제 2,182행)·19(사회보험 195행)와 `external_api/`의 간편결제·공공보험 응답이다. 행 수·ID, 계정·암호문·비밀번호, 대출·동의·신용 프로필은 그대로라 팀 키로 다시 만들지 않았다(5개 파일에는 암호화 값이 없다). **이미 시드를 적재한 DB**는 `../update_seed_user_input_v37.sql`을 실행한다. `build_db.py`는 활성 등급 구간 버전(`CUT-0.4`)의 3행만 `21_seed_score_band_offer.sql`에 쓴다(12/02 수정. 이전 생성기는 폐기 버전까지 넣어 12행을 냈다).
 
 ## 대출 없음 선택과 자산 미입력 (N-05-3·4·8, O-15 A안)
 
@@ -81,7 +81,7 @@ python -I -X utf8 docs/spec/sql/dummy_db/tools/build_db.py <service_dummy 폴더
    python -I -X utf8 docs/spec/sql/dummy_db/tools/build_db.py <service_dummy 폴더> docs/spec/sql/dummy_db --env-file "$env:USERPROFILE\avenue-secrets\avenue_dev.env"
    ```
 
-5. **커밋할 파일:** 이 폴더의 `00_drop_all.sql`, `01_create_tables.sql`, `10_seed_*.sql`~`26_seed_*.sql`, `99_check.sql`, `run_all.sql`(시드 적재용으로 바뀜), `run_seed_only.sql`, `seed_report.json`, `README.md`. env 파일은 절대 커밋하지 않는다.
+5. **커밋할 파일:** 이 폴더의 `00_drop_all.sql`, `01_create_tables.sql`, `10_seed_*.sql`~`29_seed_*.sql`, `99_check.sql`, `run_all.sql`(시드 적재용으로 바뀜), `run_seed_only.sql`, `seed_report.json`, `README.md`. env 파일은 절대 커밋하지 않는다.
 6. **키가 바뀌면** 4번을 다시 실행해 시드 전체를 새로 만들고 커밋한다. 이전 키로 만든 암호문·HMAC은 새 키로 복호화·검색되지 않는다. Spring도 같은 env 값을 써야 한다.
 
 **시연 계정(N-01-5):** 사용자는 직군별로 회원 ID 정렬 후 첫 회원 1명씩 3명이고, 관리자 1명을 새 행으로 추가해 모두 4개다. 네 계정은 같은 비밀번호를 쓴다.
@@ -111,7 +111,7 @@ python -I -X utf8 docs/spec/sql/dummy_db/tools/build_db.py <service_dummy 폴더
 | 통신·간편결제·사회보험 | 시작 동의 회원만 IMPORTED로 매핑하고 해당 회원의 Y 동의 ID 연결. 응답 전원 OK여도 미동의 회원 제외. 회원/월별 키·관측 상태·금액·납부 상태 대조 |
 | `USER_CREDIT_PROFILE` | 기존 신용평가사 값 유지. 신규 대출 건수·현금서비스 개월·대부업 잔액은 동의된 회원 원장에서 파생 |
 | 상품·대상 직군·특징·점수대 안내 | 기존 상품 17개를 유지하며 상품명·소개·설명·상환 방식·자격 문장·서류·특징은 `build_db.py`의 `LOAN_COPY` 표(상품 코드별 시연용 문구)로 채운다. `REQUIRED_DOCUMENTS`는 서류를 '·'로 이어 한 칸에 두므로 서류 이름에 '·'를 쓰지 않는다. 특징은 상품마다 1~3행이다. 평균 금리는 더미 최소·최대의 중간값으로 실제 통계 평균이 아님 |
-| 기준 코드·모델 등록 | 받은 DDL 안 기준 INSERT 25행을 그대로 사용, 중복 생성하지 않음 |
+| 기준 코드·모델 등록 | 받은 DDL 안 기준 INSERT 40행을 그대로 사용, 중복 생성하지 않음 |
 | 평가·게시판·신고·운영 로그·통계 | `ASSESSMENT`, `ASSESSMENT_FACTOR` 등은 빈 테이블. 게시글·게시글 로그·시스템 로그는 시연 원천이 없고, `FACT_HFS_WORKER_STAT` 등 공공통계는 담당자가 적재한다. N-24 상권은 정적 JSON을 사용하므로 관련 표 5개를 제거했으며 DB 적재 대상이 아니다 |
 
 탈퇴 회원은 시드에 없다. 탈퇴 시 `WITHDRAWN`과 탈퇴 시각을 기록하고 개인정보를 표시값으로 바꾼다. `wd_` 아이디와 `탈퇴` 닉네임 접두어는 예약한다. 불러온 6개 표의 행은 동의 ID가 필수이며 직접 입력은 NULL이다(W3). 동의는 최대 1년이고 만료·철회·탈퇴 시 해당 동의로 불러온 행을 삭제한다.
@@ -134,9 +134,9 @@ python -I -X utf8 docs/spec/sql/dummy_db/tools/build_db.py <service_dummy 폴더
 
 ## 검사·적재
 
-생성기는 받은 DDL에서 타입·문자 길이·숫자 자릿수·NOT NULL·CHECK(Oracle NULL/UNKNOWN 포함)·PK·UNIQUE·복합 FK·조건부 UNIQUE INDEX를 읽어 검사한다. 모든 행 검증과 원천 대조가 끝나야 파일을 쓴다. SQL*Plus 2,499자 줄 제한도 생성 SQL에 적용한다. 당시 DDL v0.3.2는 11/12 범영 님이 Oracle 적재를 확인했으며 시드는 11/13 경환이 `run_all.sql`로 적재해 `99_check.sql`의 표 51개·표별 행 수 일치를 확인했다. 이는 상권 표 제거 전 기록이며, 현재 47개 표 개정본의 실제 Oracle 적재·삭제는 아직 확인하지 않았다.
+생성기는 받은 DDL에서 타입·문자 길이·숫자 자릿수·NOT NULL·CHECK(Oracle NULL/UNKNOWN 포함)·PK·UNIQUE·복합 FK·조건부 UNIQUE INDEX를 읽어 검사한다. 모든 행 검증과 원천 대조가 끝나야 파일을 쓴다. SQL*Plus 2,499자 줄 제한도 생성 SQL에 적용한다. 당시 DDL v0.3.2는 11/12 범영 님이 Oracle 적재를 확인했으며 시드는 11/13 경환이 `run_all.sql`로 적재해 `99_check.sql`의 표 51개·표별 행 수 일치를 확인했다. 이는 상권 표 제거 전 기록이며, 현재 50개 표 개정본의 실제 Oracle 적재·삭제는 아직 확인하지 않았다.
 
-성공한 출력의 `run_all.sql`은 `00_drop_all.sql` → 받은 DDL(내장 기준 INSERT 포함) → 회원·상품 시드 → FS-DRAFT·FS-V1 피처 시드 → `99_check.sql`을 실행한다. SQL Developer F5 또는 SQL*Plus `@run_all.sql`을 사용한다. `WHENEVER SQLERROR/OSERROR EXIT FAILURE ROLLBACK`이 있으나 **DDL과 이미 COMMIT한 데이터는 오류 후 ROLLBACK으로 되돌아오지 않는다.** 반드시 새 개발 스키마에서 실행한다.
+성공한 출력의 `run_all.sql`은 `00_drop_all.sql` → 받은 DDL(내장 기준 INSERT 포함) → 회원·상품 시드 → FS-DRAFT·FS-V1 피처 시드 → 용어·질문 버튼·정책금리 시드(27~29) → `99_check.sql`을 실행한다. SQL Developer F5 또는 SQL*Plus `@run_all.sql`을 사용한다. `WHENEVER SQLERROR/OSERROR EXIT FAILURE ROLLBACK`이 있으나 **DDL과 이미 COMMIT한 데이터는 오류 후 ROLLBACK으로 되돌아오지 않는다.** 반드시 새 개발 스키마에서 실행한다.
 
 **최초 시드 적재:** 확정 `docs/spec/sql/avenue_ddl.sql`을 먼저 실행한 뒤 같은 스키마에서 `run_seed_only.sql`을 실행한다. DDL에 내장된 기준 데이터는 유지한다. 일반 시드 대상과 `DIM_FEATURE`가 모두 존재하고 비어 있는지 실행 전에 검사하며, 하나라도 없거나 기존 행이 있으면 중단한다. 따라서 피처 시드가 일부 적용됐거나 `ASSESSMENT_FACTOR`가 피처 행을 참조하는 DB에서는 중단되며, 피처 시드 SQL을 재실행하지 않는다. 이 검사는 동시 쓰기를 잠그지 않으므로 적재 중 다른 작업이 같은 테이블에 쓰지 않아야 한다. 기존 행의 병합·삭제·재적재는 지원하지 않는다. 시드 파일의 중간 COMMIT과 IDENTITY 변경 때문에 적재 도중 오류가 나면 전체 롤백할 수 없다. `99_check.sql`은 비교 결과를 출력하므로 직접 확인한다. 생성기 재실행 시 이 실행 파일도 함께 생성한다.
 
@@ -153,10 +153,3 @@ python -B -m unittest discover -s docs/spec/sql/dummy_db/tools/tests -v
 전체 400명 검사도 실행하려면 `AVENUE_TEST_SERVICE_DUMMY`에 별도 재생성 원천 경로를 설정한다. 테스트 키로 만든 SQL은 테스트 임시 폴더에서만 사용한다.
 
 다음 사람 메모: 시드 재생성 후 00/99 비교 테스트가 자동으로 원래 바이트 비교로 돌아간다(재생성 전에는 건너뜀).
-
-## 정정·추가 (간략화 작업, FP-319)
-
-- 처음 준비는 [setup_new_db.sql](../setup_new_db.sql) 하나를 F5로 실행한다. 위 「일반적인 최초 준비」의 두 단계가 그 파일 안에서 차례로 실행된다.
-- 21번 시드는 활성 등급 구간 버전(`CUT-0.4`)의 3행만 쓴다. 위 "3행이 아니라 12행" 문장은 12/02에 고쳐졌다(이전 생성기는 12행을 냈다).
-- 현재 표는 50개 개정본이다. 위 "현재 47개 표 개정본"은 옛 값이다.
-- 생성기는 `10_seed_*.sql`~`29_seed_*.sql`(27~29 포함)을 묶는다. 위 "`10_seed_*.sql`~`26_seed_*.sql`"은 옛 값이다.

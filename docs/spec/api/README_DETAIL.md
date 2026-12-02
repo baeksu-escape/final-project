@@ -1,4 +1,4 @@
-> 짧은 안내는 [README.md](README.md)를 본다. 이 파일은 develop 원문 전문과 그 뒤의 정정 내용이다.
+> 짧은 안내는 [README.md](README.md)를 본다. 이 파일은 상세 내용 전문이다.
 
 # API 문서
 

@@ -1,4 +1,4 @@
-> 짧은 안내는 [README.md](README.md)를 본다. 이 파일은 develop 원문 전문과 그 뒤의 정정 내용이다.
+> 짧은 안내는 [README.md](README.md)를 본다. 이 파일은 상세 내용 전문이다.
 
 # 서비스 DB 구성과 합성 데이터 사용 안내
 
@@ -27,7 +27,7 @@
 
 ## 처음 준비하는 경우 (새 로컬 DB) — 여기서 시작
 
-내 PC의 Oracle에 **빈 스키마**를 새로 쓰는 경우다. 아래 순서대로 같은 스키마에서 SQL Developer 스크립트 실행(F5)으로 실행한다. 아래 「먼저 내 상황에 맞는 경로를 고른다」 표는 **이미 데이터가 있는 기존 DB**를 고칠 때만 본다(새 DDL에는 대부분 이미 반영돼 있다).
+내 PC의 Oracle에 **빈 스키마**를 새로 쓰는 경우다. 처음에는 `setup_new_db.sql` 하나를 SQL Developer에서 열어 F5로 실행한다. 아래 1·2 표는 그 파일이 차례로 실행하는 내용이다. 아래 「먼저 내 상황에 맞는 경로를 고른다」 표는 **이미 데이터가 있는 기존 DB**를 고칠 때만 본다(새 DDL에는 대부분 이미 반영돼 있다).
 
 **준비:** 이 저장소를 받은 상태에서 `docs/spec/sql/` 폴더 구조를 그대로 둔다(시드 파일이 서로의 상대 위치를 쓴다). 개인정보 암호화 키는 시드에 이미 반영돼 있어 SQL 실행에는 필요 없고, backend를 켤 때만 필요하다.
 
@@ -41,7 +41,7 @@
 | 4 | [add_chatbot_preset_question.sql](add_chatbot_preset_question.sql) | 용어 도우미 질문 버튼 4행(N-32-1) |
 | 5 | [add_policy_rate_bok_base_rate.sql](add_policy_rate_bok_base_rate.sql) | 정책금리 34행(N-17) |
 
-시드에는 근무기간과 v3.7.0 소득·지출 값이 이미 들어 있어 `update_seed_*`·`alter_*` 파일은 실행하지 않는다. 3~5번은 데이터만 넣는 파일이라 `99_check.sql`의 해당 표 기대값 0과 다르게 나오는 것이 정상이다.
+시드에는 근무기간과 v3.7.0 소득·지출 값이 이미 들어 있어 `update_seed_*`·`alter_*` 파일은 실행하지 않는다. 3~5번은 `run_seed_only.sql`이 이미 적재하므로 처음 준비 단계가 아니다. `99_check.sql`의 기대값은 GLOSSARY_TERM 21, CHATBOT_PRESET_QUESTION 4, FACT_POLICY_RATE 34다.
 
 **B. (선택) 실제 모델 0.3로 점수를 내려는 경우** — 먼저 fastapi_server에 모델 파일을 받아 `/v1/health`가 `"modelLoaded": true`, 모델 버전 0.3인지 확인한다([fastapi_server/README.md](../../../fastapi_server/README.md)). 그다음 위 A를 마친 DB에서 `register_model_lgbm_base_0_3.sql` → `load_model_eval_sample_lgbm_base_0_3.sql` → `update_model_metrics_same_label_lgbm_base_0_3.sql` → `activate_model_lgbm_base_0_3.sql` → `load_seed_assessment_lgbm_base_0_3.sql` 순서로 실행한다(자세한 조건은 아래 표 각 행). 이 단계를 안 해도 화면은 Mock 모델로 동작한다. 공용 DB는 따로 정한 일정에 맞춰 적용한다.
 
@@ -65,10 +65,10 @@
 | 비교 분석용 시드 회원 점수 넣기(일괄 산출 없이) 🆕 11/24 | [load_seed_assessment_lgbm_base_0_2.sql](load_seed_assessment_lgbm_base_0_2.sql) | 근무기간 SQL 다음에 실행한다. 범영 로컬에서 모델 LGBM-BASE-0.2로 일괄 산출한 시드 회원 318명(대안 데이터 동의 회원)의 평가와 항목 12,084행을 넣는다. 이미 그 회원의 같은 모델 점수가 있으면 건너뛰므로 다시 실행해도 중복이 없다. 모델이 바뀌면 [export_seed_assessment.sql](export_seed_assessment.sql)로 다시 뽑는다(로컬 일괄 산출 결과 필요). |
 | (위 파일을 다시 뽑을 때만) 🆕 11/24 | [export_seed_assessment.sql](export_seed_assessment.sql) | 읽기만 한다. 일괄 산출을 마친 로컬 DB에서 F5로 실행하면 `C:\temp\load_seed_assessment.sql`이 만들어진다. |
 | 데이터가 있는 기존 DB에 산출 불가 사유 `ALT_DATA_EMPTY` 1행만 추가 | [add_not_scorable_reason_alt_data_empty.sql](add_not_scorable_reason_alt_data_empty.sql) | 이미 있으면 넣지 않으므로 다시 실행해도 된다. 새로 DDL을 실행하는 DB에는 필요 없다 |
-| 금융 용어 사전(쉬운 금융사전 N-30, FP-180) 넣기 | [add_glossary_term.sql](add_glossary_term.sql) | 새 DB·기존 DB 모두 이 파일로 넣는다(DDL·시드에는 용어가 없다). DDL → `run_seed_only.sql` 다음에 실행한다. `GLOSSARY_TERM` 21행(합성 교육용 문구)이며 같은 용어는 문구를 덮어써 다시 실행해도 같은 결과다. 🆕 11/30(FP-157) '성수기·비수기'를 '소득이 가장 많은 달·적은 달'로 이름 변경(옛 행은 파일 앞부분이 바꾸거나 지움), '순자산 대비 부채 비율' 추가. 적용 후 `99_check.sql`의 `GLOSSARY_TERM` 기대값 0과 다르게 나오는 것은 정상 |
+| 금융 용어 사전(쉬운 금융사전 N-30, FP-180) 넣기 | [add_glossary_term.sql](add_glossary_term.sql) | 새 DB·기존 DB 모두 이 파일로 넣는다(DDL·시드에는 용어가 없다). DDL → `run_seed_only.sql` 다음에 실행한다. `GLOSSARY_TERM` 21행(합성 교육용 문구)이며 같은 용어는 문구를 덮어써 다시 실행해도 같은 결과다. 🆕 11/30(FP-157) '성수기·비수기'를 '소득이 가장 많은 달·적은 달'로 이름 변경(옛 행은 파일 앞부분이 바꾸거나 지움), '순자산 대비 부채 비율' 추가. 적용 후 `99_check.sql`의 `GLOSSARY_TERM` 기대값(21)과 같아야 정상 |
 | 데이터가 있는 기존 DB에 피처 세트 `FS-V1`(DRAFT)과 모델 버전 `LGBM-BASE-0.1`(CANDIDATE) 추가 | 1단계 [add_fs_v1_feature_set.sql](add_fs_v1_feature_set.sql), 2단계 [seed/avenue_seed_dim_feature_fs_v1.sql](seed/avenue_seed_dim_feature_fs_v1.sql) | 1단계는 이미 있으면 넣지 않아 다시 실행해도 된다. **2단계 `DIM_FEATURE` 38행은 한 번만** 실행한다(다시 실행하면 PK 중복). 서비스는 바뀌지 않는다(ACTIVE 모델은 그대로, 전환은 activate SQL이 따로). 새로 DDL을 실행하는 DB는 `run_seed_only.sql`이 포함한다 |
 | 데이터가 있는 기존 DB에 게시글 본문 열 변경(`BOARD_POST.CONTENT` CLOB → `VARCHAR2(1300 CHAR)`, DDL C9)만 적용 | [alter_board_post_content_varchar2.sql](alter_board_post_content_varchar2.sql) | 글 데이터는 유지한다. 1300자를 넘는 글이 있으면 자르지 않고 멈춘다. 이미 바뀐 DB에서 다시 실행해도 된다. `CONTENT`는 표의 맨 뒤 열이 된다 |
-| 용어 도우미 질문 버튼 4개(N-32-1, FP-181) 넣기 | [add_chatbot_preset_question.sql](add_chatbot_preset_question.sql) | 새 DB·기존 DB 모두 이 파일로 넣는다(DDL·시드에는 질문 버튼이 없다). DDL → `run_seed_only.sql` 다음에 실행한다. `CHATBOT_PRESET_QUESTION` 4행(합성 교육용 문구)이며 표시 순서 1~4가 같으면 문구를 덮어써 다시 실행해도 같은 결과다. 적용 후 `99_check.sql`의 `CHATBOT_PRESET_QUESTION` 기대값 0과 다르게 나오는 것은 정상 |
+| 용어 도우미 질문 버튼 4개(N-32-1, FP-181) 넣기 | [add_chatbot_preset_question.sql](add_chatbot_preset_question.sql) | 새 DB·기존 DB 모두 이 파일로 넣는다(DDL·시드에는 질문 버튼이 없다). DDL → `run_seed_only.sql` 다음에 실행한다. `CHATBOT_PRESET_QUESTION` 4행(합성 교육용 문구)이며 표시 순서 1~4가 같으면 문구를 덮어써 다시 실행해도 같은 결과다. 적용 후 `99_check.sql`의 `CHATBOT_PRESET_QUESTION` 기대값(4)과 같아야 정상 |
 | 데이터가 있는 기존 DB에 신용 라운지 글 카테고리 열(`BOARD_POST.CATEGORY_CODE`, DDL C15)만 추가 🆕 11/25 | [alter_board_post_category.sql](alter_board_post_category.sql) | 글 데이터는 유지하고 이미 있는 글은 모두 `FREE`(자유)가 된다. **이 열이 없으면 라운지가 ORA-00904 오류를 낸다**(열만 먼저 추가해도 이전 코드는 동작한다). 이미 있으면 건너뛰어 다시 실행해도 된다 |
 | 데이터가 있는 기존 DB에 인증 목적 `FIND_ID`(아이디 찾기 휴대폰·이메일 인증, `VERIFICATION_CODE.CK_VCD_PURPOSE`, DDL C17)만 추가 🆕 11/26 | [alter_verification_code_find_id.sql](alter_verification_code_find_id.sql) | 인증 기록은 그대로 두고 제약만 다시 만든다. **이 제약이 없으면 아이디 찾기 인증번호 발송이 ORA-02290 오류를 낸다**(다른 기능은 영향 없음). 다시 실행해도 된다. 공용 DB는 PR 작성자가 병합 후 실행 |
 | 데이터가 있는 기존 DB에 마지막 로그인 실패 시각 열(`APP_USER.LAST_LOGIN_FAIL_AT`, DDL C18)만 추가 🆕 11/27 | [alter_app_user_last_login_fail_at.sql](alter_app_user_last_login_fail_at.sql) | 회원 행은 그대로 두고 열만 더한다(이미 있는 행은 NULL). `LOGIN_FAIL_COUNT`·`ACCOUNT_STATUS_CODE`(🆕 PR #173, 자동 잠금 10회) 열 주석도 지금 동작으로 고친다. **이 열이 없으면 새 코드의 로그인이 ORA-00904 오류를 낸다**(열만 먼저 추가해도 이전 코드는 동작한다). 이미 있으면 건너뛰어 다시 실행해도 된다. 공용 DB는 PR 작성자가 병합 직후 실행 |
@@ -102,7 +102,7 @@
 | 기존 회원 데이터나 시드를 일부 수정·보정 | 담당자와 별도 변경 SQL 검토 | `run_seed_only.sql`은 병합·갱신·재적재 도구가 아니다. `run_all.sql`로 해결하지 않는다 |
 | 모델 학습용 데이터만 받거나 다시 생성 | 학습 데이터·생성 패키지 README | 위 DB 초기화·적재 SQL을 실행할 필요가 없다 |
 
-`00_drop_all.sql`, `01_create_tables.sql`, 개별 `10_seed_*.sql`~`25_seed_*.sql`은 묶음의 구성 파일이다. 일반적인 최초 적재는 `run_seed_only.sql`, 전체 초기화는 `run_all.sql`을 사용한다. `init_schema.sql`은 현재 비어 있어 실행 입구로 사용하지 않는다.
+`00_drop_all.sql`, `01_create_tables.sql`, 개별 `10_seed_*.sql`~`29_seed_*.sql`은 묶음의 구성 파일이다. 일반적인 최초 적재는 `run_seed_only.sql`, 전체 초기화는 `run_all.sql`을 사용한다. `init_schema.sql`은 현재 비어 있어 실행 입구로 사용하지 않는다.
 
 ## 일반적인 최초 준비 순서
 
@@ -178,9 +178,3 @@ SQL 파일 머리말의 공용 DB 실행 문구도 11/20에 이 규칙으로 맞
    `No module named 'bcrypt'` 오류 1건은 PC 환경 문제다(`fastapi_server/data_generation/requirements.txt` 설치 시 사라짐). 그 밖의 실패가 없어야 한다.
 8. **작업 로그:** DB 변경이므로 `docs/logs/`에 남긴다(AGENTS.md 3-4).
 9. **공용 DB 적용 🆕 11/20:** PR이 병합되면 **작성자가** 아래 「공용 DB 적용 규칙」대로 공용 DB에 실행하고 DB 변경 채널에 남긴다.
-
-## 정정·추가 (간략화 작업, FP-319)
-
-- 처음 준비는 [setup_new_db.sql](setup_new_db.sql) 하나를 SQL Developer에서 열어 F5로 실행한다. 위 「처음 준비하는 경우」의 1·2단계 표는 그 파일이 차례로 실행하는 내용이다.
-- 3~5번(`add_glossary_term.sql`·`add_chatbot_preset_question.sql`·`add_policy_rate_bok_base_rate.sql`)은 `run_seed_only.sql`이 이미 적재하므로 처음 준비 단계가 아니다. 다시 실행해도 결과가 같다.
-- B 절은 위 「B. (선택) 실제 모델 0.3로 점수를 내려는 경우」 문단이다. 본문 링크는 이 파일로 연결된다.
