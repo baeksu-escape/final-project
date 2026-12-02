@@ -1,18 +1,59 @@
 # 3조 백수 탈출기 — Avenue (대안 신용평가 서비스)
 
+연령·직군(급여소득자·자영업자·프리랜서)별로 **기존 신용평가 항목만 쓴 점수**와 **대안 데이터(통신비·공과금·간편결제·국민연금·건강보험료)를 더한 점수**를 나란히 보여 주는 웹 서비스다. 합성 데이터로 만든 **교육용 프로토타입**이라 점수·금리·한도는 실제 신용평가·대출 심사 결과가 아니다.
+
+```
+브라우저(React, 5173) → Spring Boot(8080: 인증·DB) → FastAPI(8000: 점수·SHAP 계산)
+                              └→ Oracle DB
+```
+
+## 빠른 시작 — 어느 길로 갈까
+
+| 하고 싶은 것 | 필요한 것 | 길 |
+|---|---|---|
+| 화면만 보고 싶다(화면 작업·시연 연습) | Node.js | A. 화면만 |
+| 내 PC에서 전체를 돌린다(backend·점수 계산 포함) | Node.js, Java, Python, Oracle | B. 로컬 전체 |
+| 한 번에 켜서 시연한다 | Docker Desktop, Oracle | C. 아래 「Docker로 켜기」 |
+
+**준비물**
+
+| 도구 | 버전 | 어디에 쓰나 |
+|---|---|---|
+| Node.js | 20.19 이상 또는 22.12 이상 | frontend(Vite 8) |
+| Java | 17 | backend(Spring Boot 3.2.5, Maven은 `backend/mvnw`) |
+| Python | 3.11 | fastapi_server(가상환경) |
+| Oracle Database | 21c | DB(내 PC의 로컬 DB를 쓴다) |
+| Docker Desktop | Compose 2.24 이상 | C 길에서만 |
+
+### A. 화면만 (mock, 서버·DB 없이)
+```
+cd frontend
+npm install
+copy .env.example .env      # Mac·Linux는 cp
+npm run dev                 # http://localhost:5173
+```
+기본값이 `VITE_USE_MOCK=true`라 화면 안의 mock 응답으로 움직인다. 로그인 아이디(`employee`·`self`·`freelancer`·`newbie`·`admin`·`locked`)로 계정이 정해지고 비밀번호는 아무 값이나 넣는다. 자세한 것은 [frontend/README.md](frontend/README.md).
+
+### B. 로컬 전체 (내 PC에서 서버 3개)
+1. **DB:** [docs/spec/sql/README.md](docs/spec/sql/README.md)의 「처음 준비하는 경우」를 따른다(내 로컬 스키마에 DDL → 시드 → 용어 사전 등).
+2. **backend:** `application.properties`를 만들고 환경변수 3개를 넣어 켠다 — 아래 「실행 환경 공통 설정」, [backend/README.md](backend/README.md).
+3. **fastapi_server:** 가상환경을 만들어 켠다 — [fastapi_server/README.md](fastapi_server/README.md). 실제 모델 파일은 팀 채널에서 받는다.
+4. **frontend:** `frontend/.env`에서 `VITE_USE_MOCK=false`, `VITE_API_BASE_URL=http://localhost:8080`으로 바꿔 `npm run dev` — [frontend/README.md](frontend/README.md).
+
 ## 문서 위치
 | 위치 | 누가 읽나 | 내용 |
 |------|-----------|------|
 | `AGENTS.md`, `CLAUDE.md`, `GEMINI.md` | AI (자동) | AI 공통 규칙 |
 | `docs/ai/` | AI (작업 전) | 기능 명세, 확정·미정 사항, 웹 채팅용 붙여넣기 |
 | `docs/spec/` | 사람·AI | 팀이 합의한 API 명세([docs/spec/api/](docs/spec/api/README.md): 정의서·팀별 명세서), 피처 정의서, DB 스크립트 |
+| [DOCKER.md](DOCKER.md) | 사람 | Docker로 켜는 방법·문제 해결·시연 전 확인 |
 | `docs/logs/` | 사람·AI | 작업 로그와 검수 |
-| `docs/guide/` | 사람 | 바이브 코딩 팀 가이드 (PDF) |
+| `docs/guide/` | 사람 | 바이브 코딩 팀 가이드(PDF)를 두는 폴더. 지금은 PDF가 저장소에 없다(받은 사람이 이 폴더에 넣어 쓴다) |
 
 ## 데이터 위치
 | 위치 | 누가 읽나 | 내용 |
 |------|-----------|------|
-| [docs/spec/sql/](docs/spec/sql/README.md) | 사람·AI | 서비스 DB 구성·합성 데이터 사용 안내. 기준 DDL은 Oracle 21c·48개 테이블이며, 최초 적재·기존 DB 변경·실험용 초기화의 실행 순서를 구분 |
+| [docs/spec/sql/](docs/spec/sql/README.md) | 사람·AI | 서비스 DB 구성·합성 데이터 사용 안내. 기준 DDL은 Oracle 21c·50개 테이블이며, 최초 적재·기존 DB 변경·실험용 초기화의 실행 순서를 구분 |
 | [docs/spec/sql/dummy_db/](docs/spec/sql/dummy_db/README.md) | 사람·AI | 서비스 시연용 더미 회원 시드·기관 응답·생성 도구. DDL 적용 후 빈 시드 대상에는 `run_seed_only.sql`, 실험용 전체 초기화에만 `run_all.sql` 사용 |
 | `fastapi_server/data_generation/` | B조·AI | 합성 데이터 생성 코드(현재 버전은 `fastapi_server/data/README.md`). 필드 정의 기준은 `data_generation/docs/DATA_DICTIONARY.csv` |
 | `fastapi_server/data/` | B조 | 학습용 데이터. **Git 제외**, 공유 드라이브에서 받아 `fastapi_server/data/training/` 안에 압축 해제. 버전·폴더 구조는 `fastapi_server/data/README.md` |
@@ -50,12 +91,11 @@ $b = New-Object byte[] 48; [Security.Cryptography.RandomNumberGenerator]::Create
 
 화면·backend·FastAPI를 `docker compose` 한 번으로 켠다(11/30 팀 합의). 위의 STS·가상환경·Vite 방법도 그대로 쓸 수 있다. **Oracle DB는 컨테이너로 만들지 않는다** — backend가 각자 `application.properties`에 적힌 DB에 붙는다.
 
-**처음 한 번**
-1. **Docker Desktop 최신판**을 설치해 켜고, 왼쪽 아래가 "Engine running"인지 본다. `docker compose version`이 **2.24 이상**이어야 한다(`.env`가 없어도 켜지게 하는 설정이 2.24부터 된다).
-2. `backend/src/main/resources/application.properties`가 있어야 한다(STS로 켜던 그 파일, 컨테이너가 읽기 전용으로 읽는다). 없으면 켜지지 않고 오류로 멈춘다. 그 자리에 같은 이름의 **빈 폴더**가 생겨 있으면(예전 설정으로 켠 경우) 폴더를 지우고 파일을 만든 뒤 다시 켠다.
-3. 저장소 맨 위에서 `.env.example`을 `.env`로 복사하고 키 3개(`AVENUE_JWT_SECRET`, `AVENUE_DEV_AES_KEY`, `AVENUE_DEV_HMAC_KEY`)를 STS Environment 탭과 같은 값으로 채운다. `.env`는 Git에 올라가지 않는다.
-4. `application.properties`의 DB 주소(`spring.datasource.url`)가 `localhost`(내 PC의 Oracle)면, 그 값을 **그대로 복사해 `localhost`만 `host.docker.internal`로 바꾼 뒤** `.env`의 `SPRING_DATASOURCE_URL=` 뒤에 붙이고 맨 앞 `#`을 지운다. 컨테이너 안의 `localhost`는 내 PC가 아니기 때문이다. 끝부분(`xe`·`XEPDB1` 등)은 PC마다 다르니 내 값 그대로 둔다(예: `jdbc:oracle:thin:@localhost:1521:xe` → `jdbc:oracle:thin:@host.docker.internal:1521:xe`). 공용 DB(다른 PC IP)면 그대로 둔다. 🆕 11/30
-5. 실제 모델을 쓰면 모델 파일 5개를 `fastapi_server/artifacts/`에 넣는다(받는 법은 [fastapi_server/README.md](fastapi_server/README.md) 「실제 모델 파일 받기」).
+**처음 한 번** (단계별 설명은 [DOCKER.md](DOCKER.md))
+- Docker Desktop(`docker compose version` 2.24 이상)을 켜고, `backend/src/main/resources/application.properties`를 만든다.
+- 저장소 맨 위에서 `.env.example`을 `.env`로 복사해 키 3개(`AVENUE_JWT_SECRET`, `AVENUE_DEV_AES_KEY`, `AVENUE_DEV_HMAC_KEY`)를 채운다.
+- DB 주소가 `localhost`면 `.env`의 `SPRING_DATASOURCE_URL`에 `localhost`만 `host.docker.internal`로 바꿔 넣는다(컨테이너 안의 `localhost`는 내 PC가 아니다).
+- 실제 모델을 쓰면 모델 파일 5개를 `fastapi_server/artifacts/`에 넣는다([fastapi_server/README.md](fastapi_server/README.md)).
 
 **켜기·끄기** (저장소 맨 위에서)
 ```
@@ -68,8 +108,8 @@ docker compose down              # 끄기(다음에 PC를 켜도 다시 켜지�
 docker compose --profile search down   # 검색 서버(FP-305)까지 켰다면 이걸로 끈다(그냥 down이면 검색 서버가 남을 수 있다)
 ```
 
-- `docker compose ps`의 healthy는 FastAPI가 켜졌다는 뜻일 뿐, 모델 파일이 없어도 healthy다. 점수를 내려면 http://localhost:18000/v1/health 에서 **`"modelLoaded": true`** 를 확인한다(false면 처음 한 번 5번).
-- 한 번 켜 두면 **PC를 다시 켜도 Docker Desktop이 켜질 때 세 서버가 같이 켜진다**(`restart: unless-stopped`). 도커를 안 쓰는 날에도 켜지니, 안 쓸 때는 `docker compose down`으로 끈다. Docker Desktop 자체가 로그인 때 켜지게 하려면 Settings → General → "Start Docker Desktop when you sign in"을 켠다.
+- `docker compose ps`의 healthy는 FastAPI가 켜졌다는 뜻일 뿐, 모델 파일이 없어도 healthy다. 점수를 내려면 http://localhost:18000/v1/health 에서 **`"modelLoaded": true`** 를 확인한다(false면 모델 파일을 `fastapi_server/artifacts/`에 넣고 `docker compose restart fastapi`).
+- 한 번 켜 두면 PC를 다시 켜도 세 서버가 같이 켜진다(`restart: unless-stopped`). 안 쓸 때는 `docker compose down`으로 끈다.
 
 | 주소 | 내용 |
 |---|---|
@@ -81,11 +121,11 @@ docker compose --profile search down   # 검색 서버(FP-305)까지 켰다면 �
 - 포트는 이 PC에서만 열리고, STS·가상환경·Vite(8080·8000·5173)와 번호가 달라 같이 켜 둬도 된다.
 - 컨테이너도 `application.properties`가 가리키는 DB에 기록한다. **공용 DB를 가리키면 로그인·점수 산출이 공용 DB에 남으니** 개인 시험은 로컬 DB로 한다.
 - OpenAI 키는 Windows 환경 변수 `OPENAI_API_KEY`를 넘긴다(없을 때만 `.env` 값). 둘 다 없으면 AI 기능만 꺼진다.
-- 간편 로그인은 개발용 모드(실제 카카오·네이버 연동 없이 일회용 코드)라 Docker에서도 따로 등록할 것이 없다. 끝나면 `http://localhost:18888/oauth/callback`으로 돌아온다.
+- 간편 로그인은 `application.properties`의 `avenue.auth.social.mode`를 따른다. 기본(`DEV`)은 가짜 제공자(일회용 코드)라 Docker에서도 따로 등록할 것이 없다. 실제 Google·카카오·네이버로 로그인하려면(`REAL`) 제공자 콘솔에 `http://localhost:18888/oauth/callback`을 등록하고 `.env`에 키를 넣는다([DOCKER.md](DOCKER.md) 6장). 끝나면 `http://localhost:18888/oauth/callback`으로 돌아온다.
 - 모든 접속이 한 주소로 보여서 로그인 반복 시도 제한(FP-258)을 모든 사용자가 함께 쓴다(`frontend/nginx.conf` 주석).
-- 🆕 11/30 FP-305 검색 서버(Elasticsearch)는 **기본으로 켜지지 않는다**(메모리 약 1.1GB). 라운지 검색을 Elasticsearch로 하려면 `docker compose --profile search up -d --build`, 늘 켜려면 맨 위 `.env`에 `COMPOSE_PROFILES=search`(배포·시연 PC). 켰으면 backend는 검색 서버가 준비된 뒤 켜지고, 안 켰거나 검색 서버가 실패해도 backend는 켜지고 검색은 기존 방식이다(이때 시작 로그의 "Elasticsearch를 준비하지 못했습니다" 경고는 정상). 자세한 것은 [elasticsearch/README.md](elasticsearch/README.md), 시연 전에는 그 문서 「6. 시연할 때」를 확인한다
+- 검색 서버(Elasticsearch, FP-305)는 기본으로 켜지지 않는다(메모리 약 1.1GB). 켜는 법은 [elasticsearch/README.md](elasticsearch/README.md)와 [DOCKER.md](DOCKER.md).
 
-처음이라면 `docs/guide/`의 가이드 PDF 앞쪽 **한 장 요약**부터 읽어 주세요.
+처음이라면 위 「실행 환경 공통 설정」과 서버별 README부터 읽어 주세요. 팀 가이드 PDF를 받았다면 `docs/guide/`에 두고 앞쪽 **한 장 요약**을 먼저 봅니다.
 
 ---
 
@@ -95,7 +135,7 @@ docker compose --profile search down   # 검색 서버(FP-305)까지 켰다면 �
 **각자 기능 브랜치 (`feature-조/기능`) → `develop` 브랜치 → `main` 브랜치**
 
 - 각자 자기 조의 기능 브랜치에서 작업한다.
-  - 브랜치 이름 형식: `feature-A/기능명`, `feature-B/기능명`, `feature-C/기능명` (예: `feature-A/auth`)
+  - 브랜치 이름 형식: `feature-A/기능명`, `feature-B/기능명`, `feature-C/기능명` (예: `feature-A/auth`). Jira 키가 있으면 앞에 붙인다 (예: `feature-B/FP-287-admin-chat`)
 - **연관된 기능 단위가 완성되면 `develop`에 머지한다.**
   - 예) 회원 인증(`feature-A/auth`): 로그인 및 회원가입 페이지 작업 (commit/push) → 백엔드 API 작업 (commit/push) → 프론트·백엔드 연동 및 테스트 완료 → **PR 생성 후 `develop` 브랜치로 머지**
 - `develop`이 안정화되면 `main`에 최종 머지한다.

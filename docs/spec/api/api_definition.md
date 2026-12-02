@@ -5,7 +5,7 @@
   - A팀(회원·입력·관리자): [api_spec_a.md](api_spec_a.md)
   - B팀(점수 산출·리포트, Spring → FastAPI 내부 API ML-01~04): [api_spec_b.md](api_spec_b.md) — 이 문서에서 "B팀 명세서 3-1"처럼 부르는 장 번호는 이 파일의 장 번호다
   - C팀(재무 진단·시뮬레이터 등): [api_spec_c.md](api_spec_c.md)
-- **기준:** DDL v0.3.2 `docs/spec/sql/avenue_ddl.sql`(표 48개 — 11/19 `MODEL_EVAL_SAMPLE` 추가 🆕 11/20), 피처 정의서 v1.0 `docs/spec/feature_definition.md`(FP-132). DB 제약은 DDL을, 피처는 피처 정의서를 따르고, 서로 다르면 확인 대상으로 적는다.
+- **기준:** DDL v0.3.2 `docs/spec/sql/avenue_ddl.sql`(표 50개 — 11/19 `MODEL_EVAL_SAMPLE`, 11/27 채팅 표 2개 추가 🆕 12/02), 피처 정의서 v1.0 `docs/spec/feature_definition.md`(FP-132). DB 제약은 DDL을, 피처는 피처 정의서를 따르고, 서로 다르면 확인 대상으로 적는다.
 
 > **🆕 최근 변경 (11/20)** — 바뀐 곳에 🆕 11/20 표시. 번호 없이 문서 관리자가 모아 정리한다(기능 PR은 이 블록을 고치지 않는다, [README](README.md) 2장)
 > - 2-5·2-6 **경로 이동(광희, PR #103)**: DIAG-07-1·08-1·09, SIM-01·02를 `/api/members/me/…`로 → Q-8 해결
@@ -57,7 +57,7 @@
 | 평가 식별자 | 화면과 URL에는 `ASSESSMENT_ID` 대신 **`REQUEST_ID`(소문자 UUID)**만 쓴다. 번호를 추측해 남의 결과를 보는 것을 막기 위해서다 | DDL `ASSESSMENT.REQUEST_ID` 주석 |
 | 형식 | JSON, UTF-8. 필드는 camelCase, 경로는 kebab-case. 코드값은 DB 코드 그대로 쓴다(`SELF_EMPLOYED`, `SCORED` 등) | 기존 코드 |
 | 금액·비율 | 금액은 원 단위 정수, 금리는 연 %(8.9 = 8.9%), 확률은 0~1 | DDL 머리말 |
-| 점수 | **0~1000** 정수. 등급은 `GOOD` / `STANDARD` / `CAUTION`(ACTIVE CUT-0.4: 0~644 / 645~711 / 712~1000, 🟡 임시값. 🆕 11/27 모델 0.3과 함께 `CUT-0.3`(0~653 / 654~726 / 727~1000)에서 전환, FP-285 — 전환 SQL을 아직 실행하지 않은 DB는 CUT-0.3. 11/23 `CUT-0.1`(0~664 / 665~779 / 780~1000)에서 전환, FP-248 🆕 11/23. `CUT-0.2` 0~659 / 660~730 / 731~1000은 DRAFT) | DDL v0.3.1 A-1 |
+| 점수 | **0~1000** 정수. 등급은 `GOOD` / `STANDARD` / `CAUTION`(ACTIVE CUT-0.4: 0~644 / 645~711 / 712~1000, ✅ 확정(D-01, 12/02 조장). 🆕 11/27 모델 0.3과 함께 `CUT-0.3`(0~653 / 654~726 / 727~1000)에서 전환, FP-285 — 전환 SQL을 아직 실행하지 않은 DB는 CUT-0.3. 11/23 `CUT-0.1`(0~664 / 665~779 / 780~1000)에서 전환, FP-248 🆕 11/23. `CUT-0.2` 0~659 / 660~730 / 731~1000은 DRAFT) | DDL v0.3.1 A-1 |
 | 날짜 | 월 `"YYYY-MM"`, 날짜 `"YYYY-MM-DD"`, 시각은 ISO-8601 | DDL CHECK |
 | 오류 응답 | HTTP 상태 + `{ "code", "message", "fieldErrors": [{ "field", "message" }] }`. ✅ 전 API 공통(FP-87 `GlobalExceptionHandler`, D-20 확정 🆕 11/20) | 프론트 `serverErrors.js` |
 | 개인정보 | 이름·휴대폰·이메일은 마스킹해서 응답한다. 원문은 로그에 남기지 않는다. 관리자가 회원 신용정보를 열람하면 `ACCESS_AUDIT_LOG`에 남긴다 | AGENTS.md 5장, DDL N-35 |
@@ -201,7 +201,7 @@
 | ID | 메서드 · 경로 | 기능 | 주요 표 | 인증 | 상태 |
 |---|---|---|---|---|---|
 | RPT-01 | `POST /api/members/me/score-calculation` | N-12-2 기존·대안 점수·3등급 계산·저장 | `ASSESSMENT`, `ASSESSMENT_FACTOR` | USER | ✅ **구현됨 (FP-142, 실제 연결 확인 11/16)** (요청 `{ requestId }` 필수·소문자 UUID, 화면도 이렇게 보냄. 응답: B팀 명세서 3-1. 입력·동의가 덜 차면 409 `INPUT_INCOMPLETE`, O-13 확정. 통신비·공과금 기록 0건이면 200 `NOT_SCORABLE` + `ALT_DATA_EMPTY`, PR #62) |
-| RPT-02 | `GET /api/report/me` | N-12-1 저장 데이터 조회, N-12-3 점수 차이·등급 변화 계산, N-12-6 점수·등급 비교 표시, N-12-7 부도 확률 표시, N-14 영역별 영향도(SHAP) | `ASSESSMENT`, `ASSESSMENT_FACTOR`, `DIM_FEATURE`, `SCORE_GRADE_BAND` | USER | ✅ **구현됨 (FP-142, 실제 연결 확인 11/16)** 경로 / 🟡 응답 (B팀 명세서 3-2) |
+| RPT-02 | `GET /api/report/me` | N-12-1 저장 데이터 조회, N-12-3 점수 차이·등급 변화 계산, N-12-6 점수·등급 비교 표시(부도 확률은 리포트에 표시하지 않는다, N-12-7은 12/02 삭제), N-14 영역별 영향도(SHAP) | `ASSESSMENT`, `ASSESSMENT_FACTOR`, `DIM_FEATURE`, `SCORE_GRADE_BAND` | USER | ✅ **구현됨 (FP-142, 실제 연결 확인 11/16)** 경로 / 🟡 응답 (B팀 명세서 3-2) |
 | RPT-03 | `GET /api/report/{requestId}` | N-04-6 진단 내역 조회 (지난 평가 1건 상세) | 위와 같음 | USER | ✅ **구현됨 (FP-142, 실제 연결 확인 11/16)** (B팀 명세서 3-3) |
 | RPT-04 | `POST /api/report/{requestId}/ai-summary` | N-12-5 AI 결과 요약 요청, N-31-2 AI 요약 생성·저장 | `ASSESSMENT.AI_SUMMARY` | USER | ✅ 담당 광희 (FP-181, C팀 명세서 N-31-2) 🆕 11/26 |
 | RPT-05 | `GET /api/members/me/score-percentile` 🆕 11/23 | N-13-1 저장 데이터 조회, N-13-2 같은 직군·연령대·직군+연령대 점수 조회, N-13-3 상위 n%·평균 대비 차이 계산. 집계 기준은 ADM-03과 같음(ACTIVE 모델의 회원별 최근 SCORED 평가, 탈퇴 제외), 5명 미만 집단은 값 숨김. 내 점수가 없으면 404 `ASSESSMENT_NOT_FOUND` 🆕 11/23 | `ASSESSMENT`, `APP_USER` 🆕 11/23 | USER | ✅ 담당 동주 (FP-251, C팀 명세서 N-13) 🆕 11/23 |
@@ -380,7 +380,7 @@
 
 | 기능 | 이유 |
 |---|---|
-| N-19 금융 이력·자산 이력 알림 | 헤더 알림(FP-284)은 2-9-1로 구현, N-19 전월 대비 부족 팝업은 그대로 P3 (DDL에 표 없음, D-23 미정) |
+| N-19 금융 이력·자산 이력 알림 | 헤더 알림(FP-284)은 2-9-1로 구현, N-19 전월 대비 부족 팝업은 그대로 P3 (DDL에 표 없음, 알림은 D-23 확정·N-38) |
 | N-29 다국어 지원 | P3, DDL에 표 없음 |
 | N-10 메인(홍보) 페이지 홍보 그래프 | P3, 고정 화면 |
 | N-23 가산점, N-36 비회원 간이 예측 | 삭제된 기능 |
