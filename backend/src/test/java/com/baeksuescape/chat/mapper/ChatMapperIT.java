@@ -128,6 +128,17 @@ class ChatMapperIT {
     }
 
     @Test
+    @DisplayName("보내기 제한은 기준 시각 뒤에 회원이 보낸 글만 센다")
+    void countUserMessagesSince() {
+        add("USER", "첫 글");
+        add("USER", "둘째 글");
+        add("ADMIN", "답변");
+
+        assertEquals(2, mapper.countUserMessagesSince(roomId, FUTURE.minusMinutes(1)));
+        assertEquals(0, mapper.countUserMessagesSince(roomId, FUTURE), "기준 시각과 같은 글은 세지 않는다");
+    }
+
+    @Test
     @DisplayName("문의 목록은 마지막 메시지가 최근인 방부터 닉네임·마지막 글·안 읽은 수를 준다")
     void rooms() {
         int before = mapper.countRooms(null);
