@@ -41,6 +41,8 @@ public class ChatSessionRegistry {
     private final Map<String, Connection> connections = new ConcurrentHashMap<>();
     // 연결을 등록한 순서. 어느 연결이 가장 오래됐는지 가린다.
     private final AtomicLong order = new AtomicLong();
+    // 연결 등록과 한도 넘는 연결 고르기를 한 번에 하게 묶는 잠금 대상
+    private final Object registerLock = new Object();
 
     // 연결 하나의 주인과 보내기 통로. stillAllowed: 토큰이 만료되지 않았고 계정이 잠금·탈퇴가 아니면 true
     private record Connection(AuthUser user, WebSocketSession session, BooleanSupplier stillAllowed, long order) {
@@ -51,7 +53,7 @@ public class ChatSessionRegistry {
     public void register(AuthUser user, WebSocketSession session, BooleanSupplier stillAllowed) {
         List<String> oldest;
         // 같은 계정이 동시에 연결해도 개수를 정확히 세도록 등록과 고르기를 함께 잠근다. 닫기는 잠금 밖에서 한다.
-        synchronized (order) {
+        synchronized (registerLock) {
             connections.put(session.getId(), new Connection(user,
                     new ConcurrentWebSocketSessionDecorator(session, SEND_TIME_LIMIT_MILLIS, BUFFER_SIZE_LIMIT),
                     stillAllowed, order.incrementAndGet()));
