@@ -487,7 +487,7 @@ class SchemaTests(unittest.TestCase):
         self.assertLess(drop.index('RAISE_APPLICATION_ERROR'),drop.index('DROP TABLE'))
         self.assertIn('FROM USER_TABLES',drop)
         for name in db.LEGACY_TABLE_MARKERS:self.assertIn("'"+name+"'",drop)
-        self.assertIn('END;\n/\n',drop)
+        self.assertIn('END;\r\n/\r\n',drop)
         run=(DDL.parent/'run_all.sql').read_text(encoding='utf-8')
         self.assertIn('시드',run);self.assertNotIn('?',run);self.assertIn('EXIT FAILURE',run)
 

@@ -91,8 +91,8 @@ class MarketSchemaTests(unittest.TestCase):
                          ['25_seed_dim_feature_fs_draft.sql', '26_seed_dim_feature_fs_v1.sql', '27_seed_glossary_term.sql',
                           '28_seed_chatbot_preset_question.sql', '29_seed_policy_rate.sql', '99_check.sql'])
         self.assertIn("'DIM_FEATURE'", seed_only)
-        self.assertEqual(files['00_drop_all.sql'].decode('utf-8'),
-                         (DB_DIR / '00_drop_all.sql').read_text(encoding='utf-8'))
+        self.assertEqual(files['00_drop_all.sql'].replace(b'\r\n', b'\n'),
+                         (DB_DIR / '00_drop_all.sql').read_bytes().replace(b'\r\n', b'\n'))
         for name in MARKET_TABLES:
             self.assertNotIn(name, files['99_check.sql'].decode('utf-8'))
 

@@ -970,6 +970,10 @@ def bundle_files(ddl_bytes, tables, all_rows, generated, missing):
                 note='ASSESSMENT empty. Demo accounts use BCrypt $2a$ cost 10; password not stored in output.')
     files['seed_report.json']=(json.dumps(report,ensure_ascii=False,indent=2)+'\n').encode('utf-8')
     files['README.md']=(Path(__file__).resolve().parents[1]/'README.md').read_bytes()
+    # 생성 파일은 CRLF로 쓰고, 원본을 복사한 파일(01·25~29·README)은 바이트 그대로 둔다. 해시는 위에서 LF로 바꾼 뒤 계산했다.
+    raw_copies={'01_create_tables.sql','README.md',*(f[1] for f in feature_seeds),*(r[1] for r in reference_seeds)}
+    for name,body in files.items():
+        if name not in raw_copies: files[name]=body.replace(b'\r\n',b'\n').replace(b'\n',b'\r\n')
     for name,body in files.items():
         if name.endswith('.sql') and name!='01_create_tables.sql' and any(len(line)>2499 for line in body.decode('utf-8').splitlines()):
             raise ValueError(name+': SQL*Plus 줄 길이 초과')
