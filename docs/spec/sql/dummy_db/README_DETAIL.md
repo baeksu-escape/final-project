@@ -8,7 +8,7 @@
 
 ## 상황에 맞는 실행 파일 선택
 
-- **일반적인 최초 준비:** `docs/spec/sql/setup_new_db.sql` 하나를 F5로 실행한다. 그 파일이 원본 `avenue_ddl.sql`로 테이블을 만들고, `dummy_db/run_seed_only.sql`로 빈 시드 대상 테이블에 적재(FS-DRAFT 피처 39개·FS-V1 피처 38개 포함)한 뒤 `99_check.sql`로 결과를 보여 준다.
+- **일반적인 최초 준비:** `docs/spec/sql/setup_new_db.sql` 하나를 F5로 실행한다. 그 파일이 원본 `avenue_ddl.sql`로 테이블을 만들고, `dummy_db/run_seed_only.sql`로 빈 시드 대상 테이블에 적재(FS-DRAFT 피처 39개·FS-V1 피처 38개 포함)한 뒤 `99_check.sql`로 결과를 보여 준다. 빈 계정에서 `setup_new_db.sql`을 끝까지 실행한 기록은 저장소에 없다.
 - **최신 테이블이 이미 있고 시드 대상만 비어 있음:** DDL을 다시 실행하지 않고 `run_seed_only.sql`만 실행한다. 기존 기준 데이터는 유지한다.
 - **데이터가 있는 DB의 구조 변경:** 해당 ALTER SQL만 적용한다. 이번 자산·대출 상태 변경은 아래 O-15 안내를 따른다. 기존 데이터 보정은 별도다.
 - **기존 DB의 상권 표 제거:** `../drop_unused_market_tables.sql`로 상권 전용 표 5개만 별도로 삭제한다. 최신 초기화 묶음은 이 5개 표를 만들거나 지우지 않는다.
@@ -32,7 +32,7 @@
 - 대출의 "해당 없음"을 저장할 때 자산 행이 없으면 `TOTAL_ASSET_AMT = NULL`, `NO_LOAN_YN = 'Y'`로 만든다. 기존 자산 행이 있으면 총자산을 보존한다. 이후 대출을 추가하면 `NO_LOAN_YN = 'N'`으로 바꾼다. 이 상태 갱신은 입력 API 담당자가 구현한다.
 - 동의 철회 등으로 대출 행이 삭제돼도 대출 없음 선택을 뜻하지 않으므로 자동으로 Y를 설정하지 않는다. 총자산이 NULL인 재무 진단은 이를 0원으로 바꾸지 않는다. 현재 총자산은 모델 입력에 포함되지 않는다.
 
-새 스키마는 개정 `avenue_ddl.sql` 또는 같은 내용의 `01_create_tables.sql`을 사용한다. 이미 적재된 Oracle에는 **`docs/spec/sql/alter_user_asset_snapshot_no_loan.sql`만 별도로 실행**한다. 이 파일은 테이블을 재생성하거나 기존 데이터를 Y/N으로 일괄 보정하지 않는다. 새 열의 기존 행은 NULL로 유지하며, 대출 행이 없다는 이유만으로 미입력 회원을 대출 없음 선택 완료로 판단하지 않는다. 대상은 원본 DDL과 같은 **Oracle 21c**이며 제약 정의 조회에 `SEARCH_CONDITION_VC`를 사용한다. Oracle DDL은 자동 커밋되므로 실행 전 대상 스키마와 스크립트의 사전 검사·실행 후 검사 결과를 확인한다. 마지막 제약 조회에서 `CK_UAS_AMT`와 `CK_UAS_NO_LOAN` 두 행이 모두 있고 `STATUS = ENABLED`, `VALIDATED = VALIDATED`인지 확인한다. 누락되거나 다르면 적용 완료로 보지 말고 DB 담당자에게 확인한다. 실제 Oracle 적용 검증은 별도다.
+새 스키마는 개정 `avenue_ddl.sql` 또는 같은 내용의 `01_create_tables.sql`을 사용한다. 이미 적재된 Oracle에는 대출 없음 선택 기능(N-05-3·4·8) 변경으로 **`docs/spec/sql/alter_user_asset_snapshot_no_loan.sql`을 별도로 실행**한다(이 기능 변경만). 이 파일은 테이블을 재생성하거나 기존 데이터를 Y/N으로 일괄 보정하지 않는다. 새 열의 기존 행은 NULL로 유지하며, 대출 행이 없다는 이유만으로 미입력 회원을 대출 없음 선택 완료로 판단하지 않는다. 대상은 원본 DDL과 같은 **Oracle 21c**이며 제약 정의 조회에 `SEARCH_CONDITION_VC`를 사용한다. Oracle DDL은 자동 커밋되므로 실행 전 대상 스키마와 스크립트의 사전 검사·실행 후 검사 결과를 확인한다. 마지막 제약 조회에서 `CK_UAS_AMT`와 `CK_UAS_NO_LOAN` 두 행이 모두 있고 `STATUS = ENABLED`, `VALIDATED = VALIDATED`인지 확인한다. 누락되거나 다르면 적용 완료로 보지 말고 DB 담당자에게 확인한다. 실제 Oracle 적용 검증은 별도다.
 
 커밋용 합성 시드는 대출 원장이 완전한 회원 400명이므로 같은 회원·기준월의 대출 유무로 `NO_LOAN_YN`을 채운다(현재 Y 253명, N 147명). 기존 총자산 값·행 ID·기준월은 유지한다. **이미 적재된 DB에 이 INSERT 시드를 다시 실행하지 않는다.** 이번 ALTER는 기존 DB의 합성 시드에도 Y/N을 채우지 않으므로, 해당 데이터 보정이 필요하면 적재 이력과 현재 변경 여부를 확인한 뒤 별도로 수행한다.
 
@@ -101,7 +101,7 @@ python -I -X utf8 docs/spec/sql/dummy_db/tools/build_db.py <service_dummy 폴더
 
 | 테이블 | 원천·규칙 |
 |---|---|
-| `APP_USER` | 기존 400명 ID를 정수 USER_ID로 유지, 이메일·닉네임·출생연도·직군은 기존 원천. 이름·휴대폰은 ID 기반 합성값을 암호화 |
+| `APP_USER` | 회원 400 + 관리자 1 = 401행(99_check 기대값 401). 기존 400명 ID를 정수 USER_ID로 유지, 이메일·닉네임·출생연도·직군은 기존 원천. 이름·휴대폰은 ID 기반 합성값을 암호화 |
 | `USER_CONSENT` | 필수 2·선택 마케팅 미동의 1·외부 7항목(공과금 `utility`/`UTILITY_BILL` 포함)으로 회원당 10행. 외부 항목은 members.csv의 external_data_consent(시연 시작 상태)를 항목마다 복사하며 응답 status로 판단하지 않음. 외부 동의 시각은 원천에 없어 시연 기준일로 가정, 만료는 365일 후 |
 | `USER_INCOME_MONTH` | 급여는 `SALARY` 기준월 1행, 자영업·프리랜서는 `MONTHLY_INCOME` 12행. 원천 금액·입력일 유지 |
 | `USER_EXPENSE_ITEM` | 회원마다 `FIXED` 1행 = 원천 12개월 월 지출 평균, 원 단위 `ROUND_HALF_UP`. 세부 종류는 NULL |
@@ -122,7 +122,7 @@ python -I -X utf8 docs/spec/sql/dummy_db/tools/build_db.py <service_dummy 폴더
 
 **대출·동의 보존:** 전 회원에 대해 `USER_LOAN.MONTHLY_PAYMENT_AMT` 합계 = 원천 기준월 `debt_service_krw`를 검사한다(대출이 없으면 0). v0.3.2의 `USER_LOAN.CONSENT_ID`는 MANUAL이면 NULL, IMPORTED면 해당 LOANS 동의 ID로 연결한다. 저장소 시드의 IMPORTED 157행에는 동의 ID가 있다. 통신·간편결제·사회보험·신용 프로필의 IMPORTED 행과 USER_CONSENT는 응답 status와 무관하게 시작 동의 상태를 따른다. 동의 회원의 기관 응답이 OK가 아니면 정상 데이터로 간주하지 않고 중단한다.
 
-**점수대별 참고 범위(시연 가정, N-12·N-37):** 새 DB 상품의 `MIN_ALT_SCORE`는 은행(업권 0) 780, 상호금융(5) 665, 카드·저축은행·캐피탈(1·2·3) 0으로 둔다. 이는 실제 상품 심사 기준이 아니며 기존 상품 CSV 값은 바꾸지 않는다. 각 등급의 최저점 `MIN_SCORE`가 이 조건을 만족하는 상품만 모아 `SCORE_BAND_OFFER`의 최저/최고 금리와 최대 한도를 계산한다. 따라서 등급 내 모든 점수에서 해당 조건을 만족하는 범위다. 평균 금리는 그 최저·최고의 중간값으로 실제 고객 통계 평균이 아니다. 직군·소득 등 개별 신청 자격이나 승인 결과를 뜻하지 않는다.
+**점수대별 참고 범위(시연 가정, N-12·N-37):** 새 DB 상품의 `MIN_ALT_SCORE`는 은행(업권 0) 712, 상호금융(5) 645, 카드·저축은행·캐피탈(1·2·3) 0으로 둔다. 이는 실제 상품 심사 기준이 아니며 기존 상품 CSV 값은 바꾸지 않는다. 각 등급의 최저점 `MIN_SCORE`가 이 조건을 만족하는 상품만 모아 `SCORE_BAND_OFFER`의 최저/최고 금리와 최대 한도를 계산한다. 따라서 등급 내 모든 점수에서 해당 조건을 만족하는 범위다. 평균 금리는 그 최저·최고의 중간값으로 실제 고객 통계 평균이 아니다. 직군·소득 등 개별 신청 자격이나 승인 결과를 뜻하지 않는다.
 
 저장소 시드의 신용 프로필 318행에 카드 한도가 채워져 있다. `CARD_LIMIT_AMT`는 `(KC1000001 - L00000002) × 1000`원으로 계산하며 반올림하지 않는다. 원천 생성기의 총신용공여는 대출잔액·보증금액·카드 한도의 합이고 현재 보증 건수는 전원 0이다. 두 값 중 하나가 없거나 차이가 음수면 NULL이다. 보증금액이 생기면 이를 함께 빼야 한다. 이는 기존 시드의 가상 신용평가사 응답 매핑이며 프로필은 동의 회원의 `IMPORTED` 행이다. 1차 서비스에서는 신용평가사 API를 쓰지 않고 회원이 카드·신용 정보를 직접 입력하므로 `MANUAL`, `CONSENT_ID`는 NULL이다. 생성 보고서의 `card_spend_over_limit`는 월 사용액이 계산 한도를 초과한 행 수다. 재직/활동 기간 `WORK_PERIOD_MONTHS`는 시드 회원 400명 모두 나이·직군에 맞는 회원별 합성 값(3~371개월, 자영업자·프리랜서는 소득 12개월치에 맞춰 최소 12개월)이다(🆕 11/24, 계산식은 `build_db.py`의 `work_period_months`, 기존 DB는 `update_seed_user_work_period.sql`). 관리자 행은 NULL이다. `PASSWORD_HASH`는 시연 계정 4개(사용자 3·관리자 1)만 BCrypt 해시가 있고 나머지는 NULL이다.
 
