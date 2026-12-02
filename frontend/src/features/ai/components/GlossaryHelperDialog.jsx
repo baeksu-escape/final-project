@@ -8,6 +8,8 @@ import { askChatbotQuestion, getChatbotPresets } from '../api/chatbotApi.js'
 import '../styles/glossaryHelper.css'
 
 const EMPTY_QUESTION_MESSAGE = '질문을 입력해 주세요.'
+// 서버에 닿지 못해 오류 코드 없이 실패했을 때(서버 꺼짐·연결 끊김) 보여 줄 안내
+const ANSWER_FAILED_MESSAGE = '답변을 불러오지 못했어요.'
 // 안내를 숨긴 것을 기억하는 sessionStorage 키 앞부분(뒤에 회원 번호). 화면 임시저장 공통 접두어를 써서
 // 직접 로그아웃·탈퇴할 때 AuthProvider의 clearSessionDrafts()가 함께 지운다 → 다시 로그인하면 안내가 다시 보인다(PR #176 리뷰).
 const TEASER_HIDDEN_KEY = `${SESSION_DRAFT_PREFIX}glossaryTeaserHidden`
@@ -181,8 +183,8 @@ export default function GlossaryHelperDialog() {
   }
 
   // N-32-2 직접 질문 보내기 — 빈 글은 화면에서 막고, 성공하면 AI 답과 남은 횟수를 바꾼다. 실패해도 쓴 글은 그대로 둔다.
-  const submitQuestion = async (event) => {
-    event.preventDefault()
+  // [질문하기]와 실패 안내의 [다시 시도]가 함께 쓴다.
+  const sendQuestion = async () => {
     if (sending || usedUp) return
     const text = question.trim()
     if (!text) {
@@ -208,9 +210,15 @@ export default function GlossaryHelperDialog() {
         setAsk({ status: 'idle', fieldError: '', error: '' })
         return
       }
-      // 409(앞 질문 처리 중)·502·503 등은 서버 문구를 그대로 보여 준다.
-      setAsk({ status: 'idle', fieldError: '', error: err.message || 'AI 답변을 받지 못했어요. 잠시 후 다시 시도해 주세요.' })
+      // 409(앞 질문 처리 중)·502 AI_FAILED·503 등 서버가 오류 코드를 준 경우는 서버 문구를 그대로 보여 준다.
+      // 서버가 꺼졌거나 연결되지 않아 코드가 없으면 공통 문구("요청에 실패했습니다. (502)") 대신 쉬운 안내를 보여 준다.
+      setAsk({ status: 'idle', fieldError: '', error: err.data?.code ? err.message : ANSWER_FAILED_MESSAGE })
     }
+  }
+
+  const submitQuestion = (event) => {
+    event.preventDefault()
+    sendQuestion()
   }
 
   const quotaHint = quota.remaining === null
@@ -301,7 +309,12 @@ export default function GlossaryHelperDialog() {
               남은 횟수를 새로 확인하지 못했어요. <Button size="sm" onClick={() => setAttempt((count) => count + 1)}>다시 시도</Button>
             </Notice>
           )}
-          {ask.error && !usedUp && <Notice type="warn">{ask.error}</Notice>}
+          {/* 실패 안내 — 앞선 답과 쓴 질문은 그대로 두고, [다시 시도]로 같은 질문을 다시 보낸다. */}
+          {ask.error && !usedUp && (
+            <Notice type="warn">
+              {ask.error} <Button size="sm" onClick={sendQuestion} disabled={sending}>다시 시도</Button>
+            </Notice>
+          )}
           <Button variant="primary" type="submit" disabled={sending || usedUp}>
             {sending ? '답을 만드는 중…' : '질문하기'}
           </Button>
