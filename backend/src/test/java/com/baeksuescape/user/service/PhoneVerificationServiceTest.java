@@ -26,10 +26,13 @@ import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.transaction.support.TransactionOperations;
 
 import com.baeksuescape.global.TestKeys;
 import com.baeksuescape.global.config.AvenueProperties;
 import com.baeksuescape.global.exception.ApiException;
+import com.baeksuescape.global.log.SystemLogMapper;
+import com.baeksuescape.global.log.SystemLogService;
 import com.baeksuescape.user.dto.AuthRequests;
 import com.baeksuescape.user.dto.AuthResponses;
 import com.baeksuescape.user.dto.VerificationCode;
@@ -48,6 +51,9 @@ class PhoneVerificationServiceTest {
 
     @Mock
     private VerificationCodeMapper codeMapper;
+    // FP-299 시스템 로그 저장(가짜)
+    @Mock
+    private SystemLogMapper systemLogMapper;
 
     private final List<String> sentCodes = new ArrayList<>();
     private AvenueProperties properties;
@@ -58,7 +64,9 @@ class PhoneVerificationServiceTest {
     void setUp() {
         properties = TestKeys.properties();
         tokenService = new VerificationTokenService(properties, CLOCK);
-        service = new PhoneVerificationService(codeMapper, tokenService, (phone, code, purpose) -> sentCodes.add(code), ENCODER, HMAC, properties, CLOCK);
+        service = new PhoneVerificationService(codeMapper, tokenService, (phone, code, purpose) -> sentCodes.add(code), ENCODER, HMAC, properties, CLOCK,
+                new CodeSendGuard(TransactionOperations.withoutTransaction()),
+                new AuthEventLog(new SystemLogService(systemLogMapper, TransactionOperations.withoutTransaction(), CLOCK), TransactionOperations.withoutTransaction()));
     }
 
     private static String codeOf(Runnable action) {
@@ -85,6 +93,17 @@ class PhoneVerificationServiceTest {
 
     // ---- 발송 ----
 
+    // FP-299 N-28-1 보낸 발송은 목적별 INFO 한 줄이고, 번호·코드는 넣지 않는다.
+    @Test
+    void 발송은_목적별로_INFO_로그를_남기고_번호와_코드는_넣지_않는다() {
+        service.send(new AuthRequests.PhoneSend("010-1234-5678", "SIGNUP"));
+        service.send(new AuthRequests.PhoneSend("010-1234-5678", "FIND_ID"));
+        assertThat(SystemLogAssertions.lines(systemLogMapper))
+                .containsExactly("INFO|인증코드 발송 (휴대폰·가입)|null", "INFO|인증코드 발송 (휴대폰·아이디 찾기)|null");
+        SystemLogAssertions.assertNoPersonalData(systemLogMapper, sentCodes.toArray(String[]::new));
+        SystemLogAssertions.assertNoPersonalData(systemLogMapper, PHONE, "010-1234", "5678");
+    }
+
     @Test
     void 발송하면_PHONE_행에_HMAC과_해시만_저장하고_응답에는_유효_시간만_있다() {
         AuthResponses.PhoneSent result = service.send(new AuthRequests.PhoneSend("010-1234-5678", "SIGNUP"));
@@ -103,6 +122,16 @@ class PhoneVerificationServiceTest {
         assertThat(value.getCodeHash()).isNotEqualTo(code);
         assertThat(ENCODER.matches(code, value.getCodeHash())).isTrue();
         assertThat(value.getExpiresAt()).isEqualTo(NOW.plusSeconds(300));
+    }
+
+    // FP-258 N-02-3 같은 번호로 오늘 0시부터 10회 보냈으면 429이고 보내지 않는다(9회까지는 보낸다).
+    @Test
+    void 같은_번호로_오늘_10회_보냈으면_429이고_보내지_않는다() {
+        given(codeMapper.countSentSince("PHONE", HMAC.phone(PHONE), NOW.toLocalDate().atStartOfDay())).willReturn(9);
+        assertThat(codeOf(() -> service.send(new AuthRequests.PhoneSend(PHONE, "FIND_ID")))).isEqualTo("no error");
+        given(codeMapper.countSentSince("PHONE", HMAC.phone(PHONE), NOW.toLocalDate().atStartOfDay())).willReturn(10);
+        assertThat(codeOf(() -> service.send(new AuthRequests.PhoneSend(PHONE, "SIGNUP")))).startsWith("429 CODE_SEND_DAILY_LIMIT");
+        verify(codeMapper, org.mockito.Mockito.times(1)).insertCode(any());
     }
 
     @Test
@@ -186,6 +215,26 @@ class PhoneVerificationServiceTest {
 
         assertThat(codeOf(() -> service.consume(token, PhonePurpose.SIGNUP, "010-1234-5678"))).isEqualTo("no error");
         assertThat(codeOf(() -> service.consume(token, PhonePurpose.SIGNUP, PHONE))).isEqualTo("400 INVALID_INPUT phone");
+    }
+
+    @Test
+    void 아이디_찾기_목적은_FIND_ID로_보내고_확인하며_그_토큰은_가입에_쓰지_못한다() {
+        service.send(new AuthRequests.PhoneSend(PHONE, "FIND_ID"));
+        ArgumentCaptor<VerificationCode> saved = ArgumentCaptor.forClass(VerificationCode.class);
+        verify(codeMapper).insertCode(saved.capture());
+        assertThat(saved.getValue().getPurposeCode()).isEqualTo("FIND_ID");
+
+        VerificationCode findRow = row(9L, "123456", 0, NOW.plusMinutes(3));
+        findRow.setPurposeCode("FIND_ID");
+        given(codeMapper.selectLatest("FIND_ID", HMAC.phone(PHONE))).willReturn(findRow);
+        String token = service.verify(new AuthRequests.PhoneVerify(PHONE, "123456", "FIND_ID")).verificationToken();
+        assertThat(tokenService.parsePhone(token)).contains(new VerificationTokenService.Claim(9L, "FIND_ID", HMAC.phone(PHONE)));
+
+        findRow.setVerifiedAt(NOW);
+        given(codeMapper.selectById(9L)).willReturn(findRow);
+        given(codeMapper.consume(eq(9L), any())).willReturn(1);
+        assertThat(codeOf(() -> service.consume(token, PhonePurpose.SIGNUP, PHONE))).isNotEqualTo("no error");
+        assertThat(codeOf(() -> service.consume(token, PhonePurpose.FIND_ID, PHONE))).isEqualTo("no error");
     }
 
     @Test

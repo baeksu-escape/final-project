@@ -1,5 +1,6 @@
 package com.baeksuescape.global.security;
 
+import jakarta.servlet.DispatcherType;
 import java.util.List;
 
 import org.springframework.context.annotation.Bean;
@@ -23,7 +24,7 @@ import com.baeksuescape.global.config.AvenueProperties;
 import com.baeksuescape.user.mapper.UserAccountMapper;
 
 // FP-87 보안 설정 — 세션 없이 JWT로만 인증한다(N-01). 경로별 권한:
-//   인증 없음: 로그인·가입·이메일 인증·닉네임 중복 확인·휴대폰 인증·아이디 찾기·비밀번호 재설정·소셜 로그인·관리자 2단계 인증, 다른 팀 임시 개방 경로(avenue.auth.temporary-open-paths)
+//   인증 없음: 로그인·가입·이메일 인증·닉네임·아이디 중복 확인·휴대폰 인증·아이디 찾기·비밀번호 재설정·소셜 로그인·관리자 2단계 인증, 다른 팀 임시 개방 경로(avenue.auth.temporary-open-paths)
 //   /api/admin/** = ROLE_ADMIN, /api/members/me/**·/api/report/** = ROLE_USER, 그 밖의 /api/** = 로그인 필요
 @Configuration
 public class SecurityConfig {
@@ -35,6 +36,8 @@ public class SecurityConfig {
             "/api/auth/email/**",
             // 11/18 1차 시연 후속: 가입 화면의 닉네임 중복 확인과 휴대폰 인증(발송·확인)
             "/api/auth/nickname/check",
+            // FP-258 가입 4단계 아이디 중복 확인(AUTH-16)
+            "/api/auth/login-id/check",
             "/api/auth/phone/**",
             "/api/auth/find-id",
             "/api/auth/password/reset",
@@ -57,6 +60,8 @@ public class SecurityConfig {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .exceptionHandling(handling -> handling.authenticationEntryPoint(jsonErrorWriter).accessDeniedHandler(jsonErrorWriter))
                 .authorizeHttpRequests(auth -> {
+                    // ASYNC 디스패치는 기존 응답의 비동기 완료를 처리한다. 사용자 인증 여부와 무관하게 허용하고 최초 REQUEST는 기존 규칙으로 검사한다.
+                    auth.dispatcherTypeMatchers(DispatcherType.ASYNC).permitAll();
                     auth.requestMatchers(HttpMethod.OPTIONS, "/**").permitAll();
                     auth.requestMatchers(HttpMethod.POST, PUBLIC_AUTH_POST_PATHS).permitAll();
                     if (temporaryOpenPaths.length > 0) auth.requestMatchers(temporaryOpenPaths).permitAll();

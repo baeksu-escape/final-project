@@ -97,7 +97,7 @@ def build(source, cfg, prior):
             new_sigma = np.sqrt(2*np.log(row['mean_monthly_krw']/row['median_monthly_krw']))
             income[mask] = 12*row['median_monthly_krw']*np.exp(new_sigma*latent)
     annual = np.rint(income).astype(np.int64)
-    # v3.7.0 (N-12-2) 소득·지출 생성 규칙. 설정이 없거나 꺼져 있으면 v3.6.1과 같은 출력이다(서비스 시연 회원 생성은 끈다).
+    # v3.7.0 (N-12-2) 소득·지출 생성 규칙. 설정이 없거나 꺼져 있으면 v3.6.1과 같은 출력이다.
     rules = cfg.get('input_rules') or {}
     rules_on = bool(rules.get('enabled', False))
     if rules_on:

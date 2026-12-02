@@ -37,9 +37,13 @@ import AdminReportsPage from '../../features/admin/pages/AdminReportsPage.jsx'
 import ModelPerformancePage from '../../features/admin/pages/ModelPerformancePage.jsx'
 import AdminStatsPage from '../../features/admin/pages/AdminStatsPage.jsx'
 import LoungePage from '../../features/community/pages/LoungePage.jsx'
+import { CHAT_PATHS } from '../../features/chat/chatConstants.js'
+import AdminInquiryPage from '../../features/chat/pages/AdminInquiryPage.jsx'
+import InquiryPage from '../../features/chat/pages/InquiryPage.jsx'
 import ComparisonPage from '../../features/comparison/pages/ComparisonPage.jsx'
 import LoanProductsPage from '../../features/loans/pages/LoanProductsPage.jsx'
 import LoanProductDetailPage from '../../features/loans/pages/LoanProductDetailPage.jsx'
+import NotificationsPage from '../../features/notification/pages/NotificationsPage.jsx'
 
 // 앱 전체 라우트. 다른 팀은 자기 화면의 element 한 줄만 바꾼다(가드·경로 구조는 그대로 둔다).
 export default function AppRoutes() {
@@ -71,7 +75,7 @@ export default function AppRoutes() {
           {/* 직군 선택 (FP-85 N-05-1) — 직군이 없는 사용자만 머문다 */}
           <Route path={PATHS.SELECT_JOB} element={<JobSelectPage />} />
 
-          {/* 일반 사용자 전용 + 직군 선택 완료 — N-08-1 기능 9개(위쪽 메뉴는 큰 분류 5개로 묶음) */}
+          {/* 일반 사용자 전용 + 직군 선택 완료 — N-08-1 기능 9개(위쪽 메뉴는 큰 분류 6개로 묶음) */}
           <Route element={<RouteGuard requiredRole={ROLES.USER} requireJobType />}>
             {/* 점수가 있어야 보는 화면 — 점수가 없으면 데이터 입력으로 보낸다(11/06 확정 UI) */}
             <Route element={<RouteGuard requireScore />}>
@@ -95,9 +99,12 @@ export default function AppRoutes() {
 
           {/* 일반 사용자 전용, 직군 선택 전에도 연다 — N-08-1 직군 선택·데이터 입력 중에도 헤더의 [마이 페이지]로 들어온다(PR #45 검토) */}
           <Route element={<RouteGuard requiredRole={ROLES.USER} />}>
+            <Route path={PATHS.NOTIFICATIONS} element={<NotificationsPage />} />
             {/* 한눈에(홈) — 회원가입 직후 바로 온다. 직군·점수가 없으면 시작 안내를 보여 준다 */}
             <Route path={PATHS.DASHBOARD} element={<HomePage />} />
             <Route path={PATHS.MY_PAGE} element={<MyPage />} />
+            {/* N-07-1 1:1 문의(FP-287) — 직군 선택 전에도 헤더의 [1:1 문의]로 들어온다 */}
+            <Route path={CHAT_PATHS.INQUIRY} element={<InquiryPage />} />
           </Route>
 
           {/* 관리자 전용 — N-08-1 관리자 탭 5개 */}
@@ -109,6 +116,8 @@ export default function AppRoutes() {
             <Route path={PATHS.ADMIN_AUDIT} element={<AdminAuditLogsPage />} />
             {/* FP-80 관리자 비밀번호 변경 — 탭이 아니라 헤더의 [비밀번호 변경]으로 들어온다 */}
             <Route path={ADMIN_PATHS.PASSWORD} element={<AdminPasswordPage />} />
+            {/* N-07-3 관리자 1:1 문의(FP-287) — 탭이 아니라 헤더의 [1:1 문의]로 들어온다 */}
+            <Route path={CHAT_PATHS.ADMIN_INQUIRY} element={<AdminInquiryPage />} />
           </Route>
         </Route>
       </Route>

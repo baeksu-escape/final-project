@@ -1,0 +1,68 @@
+/* N-31-2 AI 요약 카드(FP-182) — 신용 리포트 두 열의 아래 끝을 맞춘다.
+   왼쪽 SHAP 카드와 오른쪽 열(요약 카드 + AI 카드)을 같은 높이로 늘리고, 남는 높이는 짧은 쪽 카드가 채운다. */
+.ai-summary-row {
+  align-items: stretch;
+}
+
+.ai-summary-row > .l-cols__main {
+  display: flex;
+  flex-direction: column;
+}
+
+.ai-summary-row > .l-cols__main > .card {
+  flex: 1;
+}
+
+.ai-summary-side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-5);
+  min-width: 0;
+}
+
+.ai-summary-card {
+  flex: 1;
+}
+
+.ai-summary-card > .card__body {
+  flex: 1;
+}
+
+/* 버튼은 카드가 늘어나도 맨 아래에 붙는다 */
+.ai-summary-card__action {
+  margin-top: auto;
+}
+
+.ai-summary-card .hint {
+  margin: 0;
+}
+
+/* 요약 상자 — 위아래 여백을 카드 여백과 맞추고 글자는 15px·줄간격 1.75로 읽기 편하게(12/01) */
+.ai-summary-card .panel-sunk {
+  padding: var(--sp-4) var(--sp-5);
+}
+
+.ai-summary-card__text {
+  margin: 0;
+  font-size: var(--fs-md);
+  line-height: 1.75;
+  word-break: keep-all;
+}
+
+/* 요약 문장 속 강조 — 점수는 파랑, +n점·좋음은 mint, -n점·주의는 bad. 숫자 폭 고정 */
+.ai-summary-card__mark {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.ai-summary-card__mark.is-key {
+  color: var(--pri);
+}
+
+.ai-summary-card__mark.is-up {
+  color: var(--mint);
+}
+
+.ai-summary-card__mark.is-down {
+  color: var(--bad);
+}

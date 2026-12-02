@@ -1,7 +1,7 @@
 -- ====================================================================
 -- Avenue 서비스 DB DDL v0.3.2 · Oracle 21c, UTF-8
 -- 상태: v0.3.1 확정본 + C조 요청 반영(경환, 2026-11-11·12), 팀 공유 전. 아래 v0.3.1 머리말은 이력으로 그대로 둔다.
---  - 서비스 DB 기준 DDL = 이 파일 (표 48개, 상권 5개 표 제거·빈 알림 표·평가 표본 표 추가). 옛 dummy_db/ 14개 표(APP_MEMBER 계열)와 경환 v0.2(46개 표)를 대신한다 (D-05, 점검 결과 결정 5).
+--  - 서비스 DB 기준 DDL = 이 파일 (표 50개, 상권 5개 표 제거·빈 알림 표·평가 표본 표·채팅 표 2개 추가). 옛 dummy_db/ 14개 표(APP_MEMBER 계열)와 경환 v0.2(46개 표)를 대신한다 (D-05, 점검 결과 결정 5).
 --  - A-1 점수 범위 = 0~1000. 점수 CHECK와 등급 구간(CUT-0.1)이 이 범위를 쓴다. decisions.md의 "300~900"은 문서 담당자가 고쳐야 한다.
 --  - U2·U3·E2 = 아래 v0.3.1 내용으로 확정. E2(키 버전 접두어)는 우선 이대로 운영하고, 키 운영 방식이 정해지면 다시 확인한다.
 -- 실행: 빈 스키마에서 SQL Developer "스크립트 실행"(F5)으로 한 번에 실행한다. 마지막에 COMMIT이 있다.
@@ -92,6 +92,20 @@
 --  C16 [2026-11-27 · B팀 재욱] 서비스 등급 구간을 CUT-0.4(0~644 / 645~711 / 712~1000)로 전환 (FP-285, 구조 변경 없음). 모델 0.3(LGBM-BASE-0.3) 점수 분포의 25/50/25 경계.
 --     기준 데이터만 바뀐다: CUT-0.4 추가(ACTIVE), CUT-0.3 ACTIVE→RETIRED. 점수대별 금리·한도와 대출 상품 최소 점수(727→712, 654→645)도 새 경계에 맞춘다(더미 시드 21·22).
 --     기존 DB는 add_cutoff_cut_0_4.sql → activate_cutoff_cut_0_4.sql, 되돌리기는 rollback_cutoff_cut_0_4_to_0_3.sql.
+--  C17 [2026-11-26 · A팀 우찬] VERIFICATION_CODE.CK_VCD_PURPOSE에 'FIND_ID' 추가(N-03-1 아이디 찾기 휴대폰·이메일 인증, FP-258). 열·표 수(48)는 그대로다.
+--     기존 DB는 alter_verification_code_find_id.sql(제약만 다시 만든다, 인증 기록은 그대로).
+--  C18 [2026-11-27 · A팀 우찬] APP_USER에 마지막 로그인 실패 시각 LAST_LOGIN_FAIL_AT 추가(N-01-3 로그인 5분 제한, FP-258). 표 수(48)는 그대로다.
+--     5분 제한을 UPDATED_AT 대신 이 시각으로 잰다. 기존 DB는 alter_app_user_last_login_fail_at.sql(이미 있는 행은 NULL).
+--     LOGIN_FAIL_COUNT 열 주석도 지금 동작(5회째 5분 제한, 누적 10회 잠금)으로 고쳤다(기존 DB는 같은 alter 끝의 COMMENT ON COLUMN).
+--     ACCOUNT_STATUS_CODE 열 주석의 자동 잠금 횟수도 5회 → 10회로 바로잡았다(PR #173 검수, 주석만, 기존 DB는 같은 alter 끝의 COMMENT ON COLUMN).
+--  C19 [2026-11-27 · FP-300 알림 검수] USER_NOTIFICATION (USER_ID, NOTIFICATION_ID) 인덱스 추가. 기존 DB는 add_index_user_notification_id.sql.
+--  C20 [2026-11-30 · FP-300 알림 검수] USER_NOTIFICATION.NOTIFICATION_TYPE_CODE 컬럼 주석을 허용 종류 4가지로 정리(주석만 변경, 표·열 구조 변경 없음). 기존 DB는 COMMENT ON COLUMN 한 줄(선택).
+--  C21 [2026-11-30 · A팀 우찬] APP_USER에 잠금 종류 LOCK_TYPE_CODE(AUTO_FAIL=비밀번호 10회 실패, ADMIN=관리자 잠금)와 CK_APU_LOCK_TYPE 추가(N-01-3·N-03-3·N-27-3, FP-297). 표 수(48)는 그대로다.
+--     LOCKED일 때만 값이 있고 그 밖에는 NULL. 비밀번호 재설정은 AUTO_FAIL만 푼다. ACCOUNT_STATUS_CODE 값·이름은 그대로다.
+--     기존 DB는 alter_app_user_lock_type.sql(잠긴 행 종류 채우기, 10회 실패로 잠긴 관리자는 풀기, 다시 실행 가능).
+--     PR #205 검수: LOCKED 쪽 조건에 LOCK_TYPE_CODE IS NOT NULL을 넣어 LOCKED + 종류 NULL(조건 결과 UNKNOWN이라 통과되던 구멍)을 막았다. 같은 alter가 제약을 지우고 다시 만든다.
+--  C22 [2026-11-27 · B팀 재욱] 1:1 문의 채팅 표 CHAT_ROOM·CHAT_MESSAGE 추가(N-07, FP-287, 2차 개발). 표 48 → 50.
+--     기존 DB는 create_chat_tables.sql(빈 표 2개만 만든다).
 -- ====================================================================
 
 
@@ -166,9 +180,13 @@ CREATE TABLE APP_USER (
     ACCOUNT_STATUS_CODE    VARCHAR2(20 CHAR)    DEFAULT 'ACTIVE' NOT NULL,
     LOCK_REASON            VARCHAR2(300 CHAR),
     LOCKED_AT              TIMESTAMP,
+    -- v0.3.2 (C21) 잠금 종류(LOCKED일 때만 값)
+    LOCK_TYPE_CODE         VARCHAR2(20 CHAR),
     LOGIN_FAIL_COUNT       NUMBER(2)            DEFAULT 0 NOT NULL,
     PASSWORD_CHANGE_REQUIRED_YN CHAR(1)         DEFAULT 'N' NOT NULL,
     LAST_LOGIN_AT          TIMESTAMP,
+    -- v0.3.2 (C18) 마지막 로그인 실패 시각(5분 제한 기준)
+    LAST_LOGIN_FAIL_AT     TIMESTAMP,
     WITHDRAWN_AT           TIMESTAMP,
     DUMMY_YN               CHAR(1)              DEFAULT 'N' NOT NULL,
     CREATED_AT             TIMESTAMP            DEFAULT SYSTIMESTAMP NOT NULL,
@@ -185,6 +203,10 @@ CREATE TABLE APP_USER (
     CONSTRAINT CK_APU_ACCOUNT_STATUS CHECK (ACCOUNT_STATUS_CODE IN ('ACTIVE', 'LOCKED', 'WITHDRAWN')),
     CONSTRAINT CK_APU_WITHDRAWN_AT CHECK ((ACCOUNT_STATUS_CODE = 'WITHDRAWN' AND WITHDRAWN_AT IS NOT NULL)
                                       OR (ACCOUNT_STATUS_CODE <> 'WITHDRAWN' AND WITHDRAWN_AT IS NULL)),
+    -- v0.3.2 (C21) 잠긴 계정만 잠금 종류를 갖는다(AUTO_FAIL=비밀번호 10회 실패, ADMIN=관리자 잠금).
+    --     LOCK_TYPE_CODE IS NOT NULL이 없으면 LOCKED + NULL은 IN 결과가 UNKNOWN이라 CHECK를 통과하므로 따로 적는다.
+    CONSTRAINT CK_APU_LOCK_TYPE CHECK ((ACCOUNT_STATUS_CODE = 'LOCKED' AND LOCK_TYPE_CODE IS NOT NULL AND LOCK_TYPE_CODE IN ('AUTO_FAIL', 'ADMIN'))
+                                    OR (ACCOUNT_STATUS_CODE <> 'LOCKED' AND LOCK_TYPE_CODE IS NULL)),
     -- v0.3.2 (W1) 탈퇴 회원은 개인정보 칸이 표시값이어야 하고, 탈퇴 회원이 아니면 표시값을 쓸 수 없다.
     -- 표시값은 암호문(v1:...)·HMAC(16진수 64자)과 겹치지 않는다. 회원 번호를 붙여 UNIQUE를 지킨다.
     -- v0.3.2 (W1) 탈퇴 아이디·닉네임 접두어는 탈퇴 회원만 쓰도록 예약한다.
@@ -212,9 +234,11 @@ COMMENT ON COLUMN APP_USER.EMAIL_HMAC IS 'v0.3 (E1) 이메일 검색용 HMAC. HM
 COMMENT ON COLUMN APP_USER.BIRTH_YEAR IS '출생연도 (1930~2006, 2026년 기준 20세 이상만 가입). 연령대는 이 값으로 계산. 관리자는 NULL 가능. TODO 상한 연도는 해마다 바뀌므로 최종 검사는 Spring에서';
 COMMENT ON COLUMN APP_USER.WORKER_TYPE_CODE IS '직군 (로그인 후 선택, 선택 전 NULL. N-05-1·N-04-8)';
 COMMENT ON COLUMN APP_USER.WORK_PERIOD_MONTHS IS '재직·운영·활동 기간 (개월, 소득 입력에서 받음)';
-COMMENT ON COLUMN APP_USER.ACCOUNT_STATUS_CODE IS 'v0.3.2 (W1) 계정 상태 (ACTIVE, LOCKED=비밀번호 5회 실패 또는 관리자 잠금, WITHDRAWN=탈퇴. 탈퇴해도 행은 지우지 않고 개인정보 칸을 표시값으로 덮어쓴다(CK_APU_PII_BY_STATUS), N-04-7)';
+COMMENT ON COLUMN APP_USER.ACCOUNT_STATUS_CODE IS 'v0.3.2 (W1·C18·C21) 계정 상태 (ACTIVE, LOCKED=잠김(종류는 LOCK_TYPE_CODE: 회원 비밀번호 10회 실패 또는 관리자 잠금), WITHDRAWN=탈퇴. 탈퇴해도 행은 지우지 않고 개인정보 칸을 표시값으로 덮어쓴다(CK_APU_PII_BY_STATUS), N-04-7)';
+COMMENT ON COLUMN APP_USER.LOCK_TYPE_CODE IS 'v0.3.2 (C21) 잠금 종류 (LOCKED일 때만 값, 그 밖에는 NULL. AUTO_FAIL=회원 비밀번호 10회 실패(비밀번호 재설정으로 풀림), ADMIN=관리자 잠금(관리자만 해제). 관리자 계정은 10회 실패에도 잠그지 않는다, N-01-3·N-27-3)';
 COMMENT ON COLUMN APP_USER.WITHDRAWN_AT IS 'v0.3.2 (W1) 탈퇴 시각 (WITHDRAWN일 때만 값). 탈퇴 때 개인정보 칸은 CK_APU_PII_BY_STATUS의 표시값으로 덮어쓴다';
-COMMENT ON COLUMN APP_USER.LOGIN_FAIL_COUNT IS '연속 로그인 실패 횟수 (5회면 잠금, 재설정으로 해제)';
+COMMENT ON COLUMN APP_USER.LOGIN_FAIL_COUNT IS 'v0.3.2 (C18) 연속 로그인 실패 횟수 (5회째 5분 제한, 누적 10회 잠금, 재설정으로 해제)';
+COMMENT ON COLUMN APP_USER.LAST_LOGIN_FAIL_AT IS 'v0.3.2 (C18) 마지막 로그인 실패 시각 (N-01-3). 실패할 때마다 기록하고, 실패 횟수를 0으로 돌릴 때(로그인 성공·잠금 해제·비밀번호 재설정) 함께 비운다. 5회 실패 뒤 5분 제한은 이 시각부터 잰다';
 COMMENT ON COLUMN APP_USER.PASSWORD_CHANGE_REQUIRED_YN IS '첫 로그인 때 비밀번호 변경 필요 (관리자 임시 비밀번호, N-27-4)';
 COMMENT ON COLUMN APP_USER.DUMMY_YN IS '더미·시연 계정 여부';
 
@@ -278,7 +302,8 @@ CREATE TABLE VERIFICATION_CODE (
     CREATED_AT             TIMESTAMP            DEFAULT SYSTIMESTAMP NOT NULL,
     CONSTRAINT PK_VERIFICATION_CODE PRIMARY KEY (VERIFICATION_ID),
     CONSTRAINT FK_VCD_USER FOREIGN KEY (USER_ID) REFERENCES APP_USER (USER_ID),
-    CONSTRAINT CK_VCD_PURPOSE CHECK (PURPOSE_CODE IN ('SIGNUP', 'FIND_PASSWORD', 'CHANGE_EMAIL', 'ADMIN_LOGIN')),
+    -- v0.3.2 (C17) FIND_ID 추가: 아이디 찾기 휴대폰·이메일 인증(FP-258)
+    CONSTRAINT CK_VCD_PURPOSE CHECK (PURPOSE_CODE IN ('SIGNUP', 'FIND_PASSWORD', 'CHANGE_EMAIL', 'ADMIN_LOGIN', 'FIND_ID')),
     CONSTRAINT CK_VCD_CHANNEL CHECK (CHANNEL_CODE IN ('EMAIL', 'PHONE'))
 );
 COMMENT ON TABLE  VERIFICATION_CODE IS '인증코드 발송·확인 이력 (N-02-3, N-03-2, N-04-3, 관리자 2단계 인증)';
@@ -1256,7 +1281,7 @@ CREATE TABLE USER_NOTIFICATION (
 COMMENT ON TABLE USER_NOTIFICATION IS '회원별 헤더 알림. 빈 테이블만 준비하며 생성·발송 규칙은 별도 구현';
 COMMENT ON COLUMN USER_NOTIFICATION.NOTIFICATION_ID IS '알림 번호';
 COMMENT ON COLUMN USER_NOTIFICATION.USER_ID IS '알림 수신 회원';
-COMMENT ON COLUMN USER_NOTIFICATION.NOTIFICATION_TYPE_CODE IS '알림 종류 코드. 허용 종류는 구현 시 확정';
+COMMENT ON COLUMN USER_NOTIFICATION.NOTIFICATION_TYPE_CODE IS '알림 종류 코드. SCORE_NEW(새 점수)·COMMENT_NEW(내 글 새 댓글)·REPORT_RESULT(신고 처리 결과)·WELCOME(가입 환영)이며 허용 종류는 서버가 검사한다';
 COMMENT ON COLUMN USER_NOTIFICATION.TITLE IS '알림 제목. 개인정보 원문을 넣지 않는다';
 COMMENT ON COLUMN USER_NOTIFICATION.CONTENT IS '알림 내용. 개인정보 원문을 넣지 않는다';
 COMMENT ON COLUMN USER_NOTIFICATION.LINK_URL IS '서비스 내부 이동 경로. 외부 URL은 저장하지 않는다';
@@ -1264,6 +1289,8 @@ COMMENT ON COLUMN USER_NOTIFICATION.READ_AT IS '읽은 시각. NULL이면 안 �
 COMMENT ON COLUMN USER_NOTIFICATION.CREATED_AT IS '알림 생성 시각';
 -- D-23 회원별 최신 알림 목록 조회를 위한 인덱스.
 CREATE INDEX IX_UNT_USER_CREATED ON USER_NOTIFICATION (USER_ID, CREATED_AT);
+-- v0.3.2 (C19) 회원별 알림 번호 커서 페이지 조회용 인덱스
+CREATE INDEX IX_UNT_USER_NOTI_ID ON USER_NOTIFICATION (USER_ID, NOTIFICATION_ID);
 
 -- 설정값 (신고 자동 숨김 기준·하루 신고 횟수·챗봇 하루 질문 횟수 등).
 CREATE TABLE APP_SETTING (
@@ -1363,6 +1390,48 @@ COMMENT ON COLUMN SYSTEM_LOG.ACTOR_USER_ID IS '관련 계정 USER_ID (시스템 
 -- 계정 이름은 배포 때 정한다 (TODO). 앱 계정이 이 스키마 소유자면 아래 GRANT로는 막히지 않는다.
 -- GRANT SELECT, INSERT ON ACCESS_AUDIT_LOG TO {앱_계정};
 -- GRANT SELECT, INSERT ON SYSTEM_LOG TO {앱_계정};
+
+-- v0.3.2 (C22) N-07 1:1 채팅. 회원마다 방 하나, 관리자는 누구나 답장한다.
+CREATE TABLE CHAT_ROOM (
+    ROOM_ID                    NUMBER(19)   GENERATED BY DEFAULT ON NULL AS IDENTITY,
+    USER_ID                    NUMBER(19)   NOT NULL,
+    USER_LAST_READ_MESSAGE_ID  NUMBER(19)   DEFAULT 0 NOT NULL,
+    ADMIN_LAST_READ_MESSAGE_ID NUMBER(19)   DEFAULT 0 NOT NULL,
+    LAST_MESSAGE_AT            TIMESTAMP    DEFAULT SYSTIMESTAMP NOT NULL,
+    CREATED_AT                 TIMESTAMP    DEFAULT SYSTIMESTAMP NOT NULL,
+    CONSTRAINT PK_CHAT_ROOM PRIMARY KEY (ROOM_ID),
+    CONSTRAINT UQ_CHR_USER UNIQUE (USER_ID),
+    CONSTRAINT FK_CHR_USER FOREIGN KEY (USER_ID) REFERENCES APP_USER (USER_ID)
+);
+COMMENT ON TABLE  CHAT_ROOM IS 'v0.3.2 (C22) 회원의 1:1 문의 채팅방 (N-07). 회원당 하나';
+COMMENT ON COLUMN CHAT_ROOM.ROOM_ID IS '채팅방 번호';
+COMMENT ON COLUMN CHAT_ROOM.USER_ID IS '문의한 회원';
+COMMENT ON COLUMN CHAT_ROOM.USER_LAST_READ_MESSAGE_ID IS '회원이 읽은 마지막 메시지 번호 (0 = 읽은 것 없음)';
+COMMENT ON COLUMN CHAT_ROOM.ADMIN_LAST_READ_MESSAGE_ID IS '관리자가 읽은 마지막 메시지 번호. 관리자끼리 함께 쓴다 (0 = 읽은 것 없음)';
+COMMENT ON COLUMN CHAT_ROOM.LAST_MESSAGE_AT IS '마지막 메시지 시각. 관리자 문의 목록을 최근 순으로 보여 준다';
+COMMENT ON COLUMN CHAT_ROOM.CREATED_AT IS '첫 문의 시각';
+
+CREATE TABLE CHAT_MESSAGE (
+    MESSAGE_ID             NUMBER(19)           GENERATED BY DEFAULT ON NULL AS IDENTITY,
+    ROOM_ID                NUMBER(19)           NOT NULL,
+    SENDER_USER_ID         NUMBER(19)           NOT NULL,
+    SENDER_TYPE_CODE       VARCHAR2(10 CHAR)    NOT NULL,
+    CONTENT                VARCHAR2(500 CHAR)   NOT NULL,
+    CREATED_AT             TIMESTAMP            DEFAULT SYSTIMESTAMP NOT NULL,
+    CONSTRAINT PK_CHAT_MESSAGE PRIMARY KEY (MESSAGE_ID),
+    CONSTRAINT FK_CHM_ROOM FOREIGN KEY (ROOM_ID) REFERENCES CHAT_ROOM (ROOM_ID),
+    CONSTRAINT FK_CHM_SENDER FOREIGN KEY (SENDER_USER_ID) REFERENCES APP_USER (USER_ID),
+    CONSTRAINT CK_CHM_SENDER_TYPE CHECK (SENDER_TYPE_CODE IN ('USER', 'ADMIN'))
+);
+COMMENT ON TABLE  CHAT_MESSAGE IS 'v0.3.2 (C22) 1:1 문의 채팅 메시지 (N-07). 수정·삭제 기능 없음';
+COMMENT ON COLUMN CHAT_MESSAGE.MESSAGE_ID IS '메시지 번호. 같은 방에서는 저장 순서대로 커진다';
+COMMENT ON COLUMN CHAT_MESSAGE.ROOM_ID IS '채팅방';
+COMMENT ON COLUMN CHAT_MESSAGE.SENDER_USER_ID IS '보낸 계정 (회원 또는 관리자)';
+COMMENT ON COLUMN CHAT_MESSAGE.SENDER_TYPE_CODE IS 'USER=회원, ADMIN=관리자';
+COMMENT ON COLUMN CHAT_MESSAGE.CONTENT IS '메시지 본문 (500자). 개인정보가 섞일 수 있어 로그에 남기지 않는다';
+COMMENT ON COLUMN CHAT_MESSAGE.CREATED_AT IS '보낸 시각';
+-- N-07 방 안의 메시지를 번호순으로 조회하기 위한 인덱스.
+CREATE INDEX IX_CHM_ROOM ON CHAT_MESSAGE (ROOM_ID, MESSAGE_ID);
 
 
 -- ====================================================================

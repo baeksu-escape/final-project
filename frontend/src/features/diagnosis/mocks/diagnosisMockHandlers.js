@@ -8,7 +8,6 @@ import {
   evaluateHealthLevel,
   HEALTH_RISK_THRESHOLDS,
   SAMPLE_CASH_FLOW_BASE,
-  SAMPLE_EXPECTED_SCORE_BASE,
   SAMPLE_INCOME_VOLATILITY,
   SAMPLE_MONTHLY_INCOMES,
   SAMPLE_SCENARIO_BASE,
@@ -44,57 +43,6 @@ function handleDsrCalculate({ body }) {
     riskLevel: risk.level,
     riskBadgeText: risk.label,
     description: risk.description,
-  }
-}
-
-// N-17-4 시나리오(금리·소득·지출 변화) 반영 상환 여력 재계산 (N-17-3, N-21-4 공통 틀)
-function handleScenarioRecalculate({ body }) {
-  const baseMonthlyIncome = Number(body?.baseMonthlyIncome ?? 3500000)
-  const baseMonthlyFixedExpense = Number(body?.baseMonthlyFixedExpense ?? 1200000)
-  const baseLoanBalance = Number(body?.baseLoanBalance ?? 30000000)
-  const baseRate = Number(body?.baseInterestRate ?? 5.5)
-
-  const interestRateChange = Number(body?.interestRateChange ?? 0) // 예: +1.5%p
-  const incomeChangePercent = Number(body?.incomeChangePercent ?? 0) // 예: -10%
-  const expenseChangePercent = Number(body?.expenseChangePercent ?? 0) // 예: +5%
-
-  // 기존 월 이자 및 월 여유 자금
-  const currentMonthlyInterest = Math.round((baseLoanBalance * (baseRate / 100)) / 12)
-  const currentMonthlySurplus = baseMonthlyIncome - baseMonthlyFixedExpense - currentMonthlyInterest
-  const currentBurden = baseMonthlyIncome > 0 ? (currentMonthlyInterest / baseMonthlyIncome) * 100 : 0
-
-  // 시나리오 적용 후 수치 계산
-  const scenarioRate = Math.max(0.1, baseRate + interestRateChange)
-  const scenarioMonthlyInterest = Math.round((baseLoanBalance * (scenarioRate / 100)) / 12)
-  const scenarioMonthlyInterestDiff = scenarioMonthlyInterest - currentMonthlyInterest
-
-  const scenarioIncome = Math.round(baseMonthlyIncome * (1 + incomeChangePercent / 100))
-  const scenarioExpense = Math.round(baseMonthlyFixedExpense * (1 + expenseChangePercent / 100))
-  const scenarioMonthlySurplus = scenarioIncome - scenarioExpense - scenarioMonthlyInterest
-  const monthlySurplusDiff = scenarioMonthlySurplus - currentMonthlySurplus
-
-  const scenarioBurden = scenarioIncome > 0 ? (scenarioMonthlyInterest / scenarioIncome) * 100 : 0
-
-  // 적자 발생 시 기존 유동자산(가정: 월소득의 6배)으로 버틸 수 있는 개월 수 계산
-  const assumedLiquidAssets = baseMonthlyIncome * 6
-  let sustainableMonths = null
-  let isDeficit = false
-
-  if (scenarioMonthlySurplus < 0) {
-    isDeficit = true
-    const monthlyDeficit = Math.abs(scenarioMonthlySurplus)
-    sustainableMonths = Math.max(1, Math.floor(assumedLiquidAssets / monthlyDeficit))
-  }
-
-  return {
-    currentMonthlySurplus,
-    scenarioMonthlySurplus,
-    monthlySurplusDiff,
-    scenarioMonthlyInterestDiff,
-    currentRepaymentBurden: Math.round(currentBurden * 10) / 10,
-    scenarioRepaymentBurden: Math.round(scenarioBurden * 10) / 10,
-    sustainableMonths,
-    isDeficit,
   }
 }
 
@@ -246,61 +194,6 @@ function handleCashFlowForecast({ query, token }) {
   }
 }
 
-// 11/25 팀 결정으로 현금흐름 화면 미사용(핸들러는 남겨 둠). N-21-8 DIAG-09 예상 대안 점수 mock — 본문은 현금흐름 전망 조건과 같은 이름이다. 검사·문구는 실제 API와 같다.
-// 점수는 "평균 소득 변화율 × 1점 − 월 지출 변화율 × 0.5점"의 mock 규칙이다(진짜 모델 아님). 납부 상태는 실제 API처럼 점수에 쓰지 않는다.
-function handleExpectedScore({ body, token }) {
-  requireMockUser(token) // 실제 API처럼 로그인하지 않았으면 401
-  const condition = body ?? {}
-  const invalid = (field, message) =>
-    new ApiError(400, message, { code: 'INVALID_INPUT', message, fieldErrors: [{ field, message }] })
-  const readPercent = (field) => {
-    const value = condition[field]
-    if (value === undefined || value === null) return 0
-    if (typeof value !== 'number' || !Number.isFinite(value)) throw invalid(field, '숫자로 입력해 주세요.')
-    return value
-  }
-  const incomeChangePercent = readPercent('incomeChangePercent')
-  const expenseChangePercent = readPercent('expenseChangePercent')
-  const { incomeVariationPct = null, fixedExpenseAmount = null, paymentStatus = null } = condition
-  if (incomeVariationPct !== null && !(Number.isInteger(incomeVariationPct) && incomeVariationPct >= 0 && incomeVariationPct <= 200)) {
-    throw invalid('incomeVariationPct', '소득 변동 폭은 0~200% 정수여야 합니다.')
-  }
-  if (fixedExpenseAmount !== null && !(Number.isSafeInteger(fixedExpenseAmount) && fixedExpenseAmount >= 0)) {
-    throw invalid('fixedExpenseAmount', '월 고정 지출은 0 이상의 원 단위 정수여야 합니다.')
-  }
-  if (paymentStatus !== null && !['ON_TIME', 'DELAYED'].includes(paymentStatus)) {
-    throw invalid('paymentStatus', '납부 상태를 선택해 주세요.')
-  }
-
-  // 소득 변동 폭은 평균을 바꾸지 않으므로(0원 아래로 잘리는 달 제외) mock 점수에는 변화율만 쓴다.
-  const { monthlyTotalExpense, monthlyFixedExpense } = SAMPLE_CASH_FLOW_BASE
-  const baseExpense = fixedExpenseAmount === null ? monthlyTotalExpense : fixedExpenseAmount + (monthlyTotalExpense - monthlyFixedExpense)
-  const expenseRatioPct = ((baseExpense * (1 + expenseChangePercent / 100)) / monthlyTotalExpense - 1) * 100
-  const base = SAMPLE_EXPECTED_SCORE_BASE
-  // FP-239 밀림(DELAYED)이면 실제 API처럼 최근 1년 30일 이상 연체를 1회 더한 것으로 보고, mock에서는 정해진 점수만큼 뺀다.
-  const delayed = paymentStatus === 'DELAYED'
-  const expectedScore = Math.min(1000, Math.max(0, Math.round(
-    base.score + incomeChangePercent * base.incomePointPerPercent - expenseRatioPct * base.expensePointPerPercent
-      - (delayed ? base.delayedPointPenalty : 0),
-  )))
-  const gradeOf = (score) => {
-    if (score >= base.gradeCutoffs.good) return 'GOOD'
-    return score >= base.gradeCutoffs.standard ? 'STANDARD' : 'CAUTION'
-  }
-  return {
-    currentScore: base.score,
-    currentGradeBandCode: gradeOf(base.score),
-    expectedScore,
-    expectedGradeBandCode: gradeOf(expectedScore),
-    scoreDiff: expectedScore - base.score,
-    modelVersion: base.modelVersion,
-    baseModelVersion: base.modelVersion, // mock은 현재·예상 점수를 같은 모델로 본다(다르면 화면이 모델 변경 안내)
-    baseRequestId: base.baseRequestId,
-    paymentStatusApplied: delayed,
-    assumedDelinquencyCount: delayed ? base.storedDelinquencyCount + 1 : null,
-  }
-}
-
 // N-15-3 로그인 회원의 직군별·연령대별 시연 평균을 회원 평균 API 형태로 제공한다.
 function handlePeerBenchmark({ token }) {
   const user = requireMockUser(token)
@@ -316,7 +209,8 @@ function handlePeerBenchmark({ token }) {
     totalAssetAmount: 76_000_000,
     totalDebtAmount: 37_000_000,
   }
-  return { workerTypeCode: user.jobType, ageBandCode: null, sameWorkerType, sameAgeBand }
+  // 실제 서버는 회원 출생연도로 정한다. mock은 연령대 평균(sameAgeBand)과 맞춰 30대로 둔다.
+  return { workerTypeCode: user.jobType, ageBandCode: '30S', sameWorkerType, sameAgeBand }
 }
 
 // FP-239 N-16 DIAG-03-1 자산·부채 저장값 mock — 실제 API처럼 로그인하지 않았으면 401, 응답 모양은 실제와 같다.
@@ -334,7 +228,6 @@ function handleScenarioBase({ token }) {
     monthlyIncomeAmount: b.monthlyIncomeAmount,
     monthlyExpenseAmount: b.monthlyExpenseAmount,
     monthlyPaymentAmount: b.monthlyPaymentAmount,
-    loanItems: b.loanItems,
     variableLoanBalanceAmount: b.variableLoanBalanceAmount,
     totalAssetAmount: b.totalAssetAmount,
     policyRate: b.policyRate,
@@ -403,7 +296,6 @@ function handleMemberScenarioRecalculate({ body, token }) {
   return {
     current,
     changed,
-    loanItems: b.loanItems,
     monthlyInterestChangeAmount: interestChange,
     surplusDiffAmount,
     survivableMonths,
@@ -416,11 +308,9 @@ function handleMemberScenarioRecalculate({ body, token }) {
 registerMockHandlers({
   'GET /api/members/me/peer-benchmark': handlePeerBenchmark,
   'POST /api/diagnosis/dsr/calculate': handleDsrCalculate,
-  'POST /api/diagnosis/scenario/recalculate': handleScenarioRecalculate,
   'POST /api/diagnosis/financial-health/calculate': handleFinancialHealth,
   'GET /api/members/me/income-volatility': handleIncomeVolatility,
   'GET /api/members/me/cash-flow-forecast': handleCashFlowForecast,
-  'POST /api/members/me/cash-flow-expected-score': handleExpectedScore,
   'GET /api/members/me/scenario-base': handleScenarioBase,
   'POST /api/members/me/scenario-recalculate': handleMemberScenarioRecalculate,
   'GET /api/members/me/financial-health': handleMemberFinancialHealth,

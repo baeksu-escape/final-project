@@ -52,44 +52,86 @@
 .credit-diff { margin: 0; }
 .credit-diff--placeholder { visibility: hidden; }
 
-/* 요약 카드 */
-.credit-summary-card__header { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-.credit-summary-card__header h2 { margin: 2px 0 0; font-size: 18px; font-weight: 800; letter-spacing: -0.02em; }
-.credit-summary-card__legend { display: flex; flex-wrap: wrap; gap: 6px 14px; color: var(--mut); font-size: 12.5px; }
-.credit-summary-card__action { display: flex; flex-direction: column; gap: var(--sp-3); }
-.credit-summary-card__action p { margin: 0; }
-.credit-summary-card__action .button { align-self: flex-start; text-decoration: none; }
+/* 12/01 화면 개편 — 영역별 영향도 한 카드(가로 전체): 파랑 칩 제목 → 큰 문장 → 한 줄 풀이 → 숫자 줄 → 올린 항목 | 내린 항목 → 안내·[전체 보기].
+   색: 올림 mint · 내림 bad · 포인트 pri. 숫자는 모두 tabular-nums. 막대 폭은 --w(계산값)로만 넘긴다. */
+.shap-card { font-variant-numeric: tabular-nums; }
+.shap-card > .card__body { gap: var(--sp-5); }
+.shap-head { display: grid; gap: var(--sp-2); }
+.shap-eyebrow { justify-self: start; display: inline-flex; align-items: center; gap: 2px; margin: 0; padding: 3px 10px; border-radius: 999px;
+  background: color-mix(in srgb, var(--pri) 10%, var(--panel)); color: var(--pri); font-size: 12.5px; font-weight: 700; }
+.shap-headline { margin: 0; color: var(--fg); font-size: 26px; font-weight: 800; line-height: 1.35; letter-spacing: -0.02em; }
 
-/* SHAP 막대 */
-.shap-summary-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
-.shap-summary { margin: 0; padding: 10px 14px; border-radius: var(--r); background: var(--panel2); color: var(--fg2); font-size: 14px; }
-.shap-summary .num { color: var(--fg); font-weight: 800; }
-.shap-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; color: var(--mut); font-size: 12.5px; }
-.shap-swatch { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 50%; vertical-align: middle; }
-.shap-swatch.shap-positive, .shap-fill.shap-positive { background: var(--mint); }
-.shap-swatch.shap-negative, .shap-fill.shap-negative { background: var(--bad); }
-.shap-row { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.5fr) 56px; gap: 14px; align-items: center; padding: 6px 0; font-size: 14px; }
-.shap-row + .shap-row { border-top: 1px solid var(--line); padding-top: 10px; }
-.shap-label { min-width: 0; color: var(--fg2); }
-.shap-note { font-weight: 600; color: var(--acc); }
-.shap-tag { display: inline-block; margin-right: 6px; padding: 1px 7px; border-radius: 6px; background: var(--sel); color: var(--acc); font-size: 11px; font-weight: 800; vertical-align: 1px; }
-.shap-bar { position: relative; display: block; height: 10px; border-radius: 999px; background: var(--panel2); }
-.shap-bar > span { position: absolute; top: 0; bottom: 0; border-radius: 999px; }
-.shap-bar > .shap-midpoint { left: 50%; top: -5px; bottom: -5px; width: 2px; border-radius: 0; background: var(--line2); }
-.shap-score { text-align: right; font-weight: 800; }
+/* 숫자 줄 — 옅은 면 위에 4칸, 아래 흰 칸에 내 점수 */
+.shap-totals { display: grid; gap: var(--sp-3); padding: var(--sp-4); border-radius: var(--r-lg); background: var(--panel2); }
+.shap-totals__grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--sp-3); margin: 0; }
+.shap-totals__grid > div { display: grid; gap: 4px; padding: var(--sp-2) var(--sp-3); }
+.shap-totals__grid > div + div { border-left: 1px solid var(--line); }
+.shap-totals dt { color: var(--mut); font-size: 12.5px; }
+.shap-totals dd { margin: 0; color: var(--fg); font-size: 26px; font-weight: 800; letter-spacing: -0.02em; }
+.shap-totals small { margin-left: 2px; font-size: 14px; font-weight: 700; }
+.shap-totals dd.shap-positive { color: var(--mint); }
+.shap-totals dd.shap-negative { color: var(--bad); }
+.shap-totals__mine { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-3); padding: var(--sp-3) var(--sp-4);
+  border-left: 4px solid var(--pri); border-radius: var(--r); background: var(--panel); }
+.shap-totals__mine span { color: var(--fg2); font-size: 14px; font-weight: 700; }
+.shap-totals__mine b { color: var(--pri); font-size: 28px; font-weight: 800; }
+
+/* 두 열 — 열 제목 + 합계 칩, 항목은 이름(값 작게)·점수 한 줄 + 아래 막대 */
+.shap-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-6); align-items: start; }
+.shap-list { display: grid; min-width: 0; }
+.shap-list__head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); padding-bottom: var(--sp-3); border-bottom: 2px solid var(--fg); }
+.shap-list__head h3 { margin: 0; color: var(--fg); font-size: 16px; font-weight: 800; }
+.shap-chip { padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 800; }
+.shap-chip.shap-positive { background: var(--ok-bg); color: var(--mint); }
+.shap-chip.shap-negative { background: color-mix(in srgb, var(--bad) 10%, var(--panel)); color: var(--bad); }
+/* 항목 행 — [이름 줄 | 점수 56px 고정] 아래 [막대 8px 고정]. 항목 수와 상관없이 행 높이·막대 두께가 같다 */
+.shap-item { display: grid; grid-template-columns: minmax(0, 1fr) 56px; grid-template-rows: 24px 8px; gap: var(--sp-2) var(--sp-3); align-items: center; padding: var(--sp-4) 0; border-bottom: 1px solid var(--line); }
+.shap-item__name { display: flex; align-items: center; gap: 6px; min-width: 0; color: var(--fg); font-size: 14px; font-weight: 600; white-space: nowrap; }
+.shap-item__label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.shap-item__name .shap-tag { flex: none; margin-right: 0; }
+.shap-item__name small { flex: none; color: var(--mut); font-size: 12.5px; font-weight: 500; }
+.shap-item__bar { grid-column: 1 / -1; display: block; height: 8px; overflow: hidden; border-radius: 999px; background: var(--panel2); }
+.shap-fill { display: block; width: var(--w); height: 100%; border-radius: inherit; transform-origin: left center; animation: shap-grow 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.shap-fill.shap-positive { background: var(--mint); }
+.shap-fill.shap-negative { background: var(--bad); }
+@keyframes shap-grow { from { transform: scaleX(0); } }
+@media (prefers-reduced-motion: reduce) { .shap-fill { animation: none; } }
+.shap-score { font-size: 16px; font-weight: 800; text-align: right; white-space: nowrap; }
 .shap-score.shap-positive { color: var(--mint); }
 .shap-score.shap-negative { color: var(--bad); }
 .shap-score.shap-neutral { color: var(--mut2); }
-@media (max-width: 640px) {
-  .shap-row { grid-template-columns: minmax(0, 1fr) 56px; }
-  .shap-bar { grid-column: 1 / -1; grid-row: 2; }
+.shap-note { margin: var(--sp-2) 0 0; font-weight: 600; color: var(--acc); }
+.shap-tag { display: inline-block; margin-right: 6px; padding: 1px 7px; border-radius: 6px; background: var(--sel); color: var(--acc); font-size: 11px; font-weight: 800; vertical-align: 1px; }
+.shap-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-3); }
+.shap-foot .hint { margin: 0; }
+
+/* 아래 두 칸 — 시뮬레이터 이동 | AI 쉬운 말로 보기 */
+/* 두 칸은 내용 길이만큼만(12/01) — 높이를 맞추면 짧은 AI 요약 카드 아래가 휑하게 빈다 */
+.credit-next { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-5); align-items: start; }
+.credit-next > .card { min-width: 0; }
+.credit-next-card__title { margin: 0; color: var(--fg); font-size: 20px; font-weight: 800; line-height: 1.35; letter-spacing: -0.02em; }
+/* 시뮬레이터 이동 카드 — 위: 질문 | 버튼(사이 세로선), 아래: 예시 3줄(아이콘 · 이름/지금→바꾼 값 · 예상 변화 초록 칩) */
+.credit-next-card > .card__body { gap: var(--sp-4); }
+.credit-next-card__top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-3) var(--sp-5); }
+.credit-next-card__action { flex: none; text-decoration: none; }
+.credit-actions { display: grid; gap: var(--sp-2); font-variant-numeric: tabular-nums; }
+.credit-actions__head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-2); padding-bottom: var(--sp-2); border-bottom: 2px solid var(--fg); }
+.credit-actions__head h3 { margin: 0; color: var(--fg); font-size: 15px; font-weight: 800; }
+.credit-actions__head span { color: var(--mut); font-size: 12.5px; }
+.credit-actions__list { display: grid; margin: 0; padding: 0; list-style: none; }
+.credit-action { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; align-items: center; gap: var(--sp-3); padding: var(--sp-3) 0; border-bottom: 1px solid var(--line); }
+.credit-action__icon { display: grid; place-items: center; width: 36px; height: 36px; border-radius: var(--r); background: color-mix(in srgb, var(--pri) 10%, var(--panel)); color: var(--pri); }
+.credit-action__icon svg { width: 18px; height: 18px; }
+.credit-action__text { display: grid; gap: 2px; min-width: 0; }
+.credit-action__text b { overflow: hidden; color: var(--fg); font-size: 14px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.credit-action__text small { color: var(--mut); font-size: 12.5px; }
+.credit-action__gain { padding: 3px 10px; border-radius: 999px; background: var(--ok-bg); color: var(--mint); font-size: 13px; font-weight: 800; white-space: nowrap; }
+/* 계산이 아닌 고정 예시 표시 — 회색 작은 뱃지(점수 칩은 계산값과 같은 초록) */
+.credit-action__badge { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: var(--r-sm); background: var(--panel2); color: var(--mut); font-size: 11px; font-style: normal; font-weight: 700; vertical-align: 1px; }
+
+@media (max-width: 900px) {
+  .shap-totals__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .shap-totals__grid > div:nth-child(3) { border-left: 0; }
+  .shap-columns, .credit-next { grid-template-columns: minmax(0, 1fr); }
+  .shap-headline { font-size: 22px; }
 }
-/* UI 리뉴얼 — SHAP 막대가 가운데 선에서 양쪽으로 자라난다 */
-.shap-bar > .shap-fill { animation: shap-grow 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
-.shap-bar > .shap-fill.shap-positive { transform-origin: left center; }
-.shap-bar > .shap-fill.shap-negative { transform-origin: right center; }
-.shap-row:nth-child(2) .shap-fill { animation-delay: .06s; }
-.shap-row:nth-child(3) .shap-fill { animation-delay: .12s; }
-.shap-row:nth-child(4) .shap-fill { animation-delay: .18s; }
-.shap-row:nth-child(n+5) .shap-fill { animation-delay: .24s; }
-@keyframes shap-grow { from { transform: scaleX(0); } }

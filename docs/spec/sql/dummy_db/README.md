@@ -1,6 +1,6 @@
 # 서비스 DB DDL v0.3.2 더미 시드 — 별도 개발 스키마 권장
 
-**기준 DDL은 `docs/spec/sql/avenue_ddl.sql`의 v0.3.2 기반 개정본(상권 5개 표 제거·빈 알림 표·평가 표본 표 추가 후 48개 표)이다.** 옛 v2.4 묶음은 11/12 삭제했고 이력은 git에 남아 있다. 폴더·파일 이름에는 버전을 넣지 않고 버전은 문서에 적는다. 별도 Oracle 개발 사용자(스키마)에 적재하는 것을 권장한다.
+**기준 DDL은 `docs/spec/sql/avenue_ddl.sql`의 v0.3.2 기반 개정본(상권 5개 표 제거·빈 알림 표·평가 표본 표·채팅 표 2개 추가 후 50개 표)이다.** 옛 v2.4 묶음은 11/12 삭제했고 이력은 git에 남아 있다. 폴더·파일 이름에는 버전을 넣지 않고 버전은 문서에 적는다. 별도 Oracle 개발 사용자(스키마)에 적재하는 것을 권장한다.
 
 **처음 준비한다면 [DB 구성과 합성 데이터 사용 안내](../README.md)부터 읽는다.** 이 폴더는 서비스 시연용 더미 회원·기관 응답·시드 생성 도구를 보관한다. 모델 학습용 CSV와는 용도가 다르며, 학습 데이터의 생성 과정과 설계 근거는 별도 생성 패키지에 보존한다.
 
@@ -17,7 +17,9 @@
 
 `01_create_tables.sql`은 기준 DDL의 바이트 동일 사본이며 시드와 검사 SQL은 DDL v0.3.2 기준이다. 13번 대출 시드는 11/13 v3.6.1 원천으로 교체했다.
 
-`external_api/`는 INP-03(대안 데이터 불러오기)이 2차 mock 서버 전까지 읽는 기관 응답 더미(v3.6.1, 회원 400명 전원)이며 형식은 `external_api/README.md`를 따른다.
+`external_api/`는 INP-03(대안 데이터 불러오기)이 2차 mock 서버 전까지 읽는 기관 응답 더미(v3.6.1 형식, 회원 400명 전원)이며 형식은 `external_api/README.md`를 따른다.
+
+**11/30 시드 값 변경(N-05·N-12-2):** 시연 회원에도 학습 데이터 v3.7.0의 소득·지출 생성 규칙(지출 상한 제거, 소득 하한, 지출 비율 ×0.85·상한 0.9)을 적용하고 29세 이하의 총자산에 0.5를 곱했다(교육용 가정, `service_dummy_anchors.json`의 `young_asset_scale`). 바뀐 파일은 12(소득 49행)·14(총자산 242행)·15(지출 400행)·18(간편결제 2,182행)·19(사회보험 195행)와 `external_api/`의 간편결제·공공보험 응답이다. 행 수·ID, 계정·암호문·비밀번호, 대출·동의·신용 프로필은 그대로라 팀 키로 다시 만들지 않았다(5개 파일에는 암호화 값이 없다). **이미 시드를 적재한 DB**는 `../update_seed_user_input_v37.sql`을 실행한다. `build_db.py`로 전체를 다시 만들 때는 `21_seed_score_band_offer.sql`이 3행이 아니라 12행으로 나오는 문제(등급 구간 버전 4개 × 3)가 있어 그 파일과 `99_check.sql`·`seed_report.json`의 차이를 확인한 뒤 커밋한다.
 
 ## 대출 없음 선택과 자산 미입력 (N-05-3·4·8, O-15 A안)
 
@@ -102,7 +104,7 @@ python -I -X utf8 docs/spec/sql/dummy_db/tools/build_db.py <service_dummy 폴더
 | `USER_INCOME_MONTH` | 급여는 `SALARY` 기준월 1행, 자영업·프리랜서는 `MONTHLY_INCOME` 12행. 원천 금액·입력일 유지 |
 | `USER_EXPENSE_ITEM` | 회원마다 `FIXED` 1행 = 원천 12개월 월 지출 평균, 원 단위 `ROUND_HALF_UP`. 세부 종류는 NULL |
 | `USER_LOAN` | 전 회원 대출 원장을 기준월 한 세트로 보존. 시작 동의 회원은 IMPORTED, 미동의 회원은 MANUAL. 잔액 원 단위 보존, 연 금리는 비율×100 후 DDL 소수 3자리 반올림 |
-| `USER_ASSET_SNAPSHOT` | 자산 보조 CSV의 합성 원천 자산을 기준월 1행으로 그대로 옮김. `NO_LOAN_YN`은 같은 회원·기준월의 대출이 없으면 Y, 있으면 N |
+| `USER_ASSET_SNAPSHOT` | 자산 보조 CSV의 합성 원천 자산(29세 이하는 CSV를 만들 때 0.5배, 11/30)을 기준월 1행으로 그대로 옮김. `NO_LOAN_YN`은 같은 회원·기준월의 대출이 없으면 Y, 있으면 N |
 | `USER_UTILITY_PAYMENT` | 공과금 응답 `utility_responses.jsonl`을 통신비와 같은 `map_bill_rows()`로 매핑. 시작 동의 회원만 IMPORTED, 회원·월 12행. 미납 개월(LATE+UNPAID)을 원장 `utility_late`와 달마다·합계로 대조 |
 | 통신·간편결제·사회보험 | 시작 동의 회원만 IMPORTED로 매핑하고 해당 회원의 Y 동의 ID 연결. 응답 전원 OK여도 미동의 회원 제외. 회원/월별 키·관측 상태·금액·납부 상태 대조 |
 | `USER_CREDIT_PROFILE` | 기존 신용평가사 값 유지. 신규 대출 건수·현금서비스 개월·대부업 잔액은 동의된 회원 원장에서 파생 |
@@ -138,7 +140,7 @@ python -I -X utf8 docs/spec/sql/dummy_db/tools/build_db.py <service_dummy 폴더
 
 `00_drop_all.sql`은 첫 DROP 전에 USER_TABLES에서 옛 DB 표식(APP_MEMBER·MEMBER_MONTHLY_INPUT·MEMBER_LOAN·EXTERNAL_API_RESPONSE)을 확인하고 하나라도 있으면 오류로 종료한다. 단독 실행에도 WHENEVER SQLERROR EXIT가 적용된다. 표식이 없는 스키마의 공유 테이블까지 자동 식별하는 가드는 아니므로 별도 스키마 원칙은 유지한다.
 
-`99_check.sql`은 현재 개정 DDL 기준 테이블 48개·테이블별 기대 행 수(DIM_FEATURE 77개 = FS-DRAFT 39 + FS-V1 38, 등급 구간 버전 4개 CUT-0.4 ACTIVE·CUT-0.1·CUT-0.3 RETIRED·CUT-0.2 DRAFT와 구간 12개 포함)·COMMENT 누락을 출력한다. COMMENT 결과는 원본 DDL을 임의 수정하지 않고 DB 담당에게 전달한다. `seed_report.json`에는 행 수·CRLF를 LF로 정규화한 DDL 해시·누락 선택 필드만 있으며 개인정보·키는 없다.
+`99_check.sql`은 현재 개정 DDL 기준 테이블 50개·테이블별 기대 행 수(DIM_FEATURE 77개 = FS-DRAFT 39 + FS-V1 38, 등급 구간 버전 4개 CUT-0.4 ACTIVE·CUT-0.1·CUT-0.3 RETIRED·CUT-0.2 DRAFT와 구간 12개 포함)·COMMENT 누락을 출력한다. COMMENT 결과는 원본 DDL을 임의 수정하지 않고 DB 담당에게 전달한다. `seed_report.json`에는 행 수·CRLF를 LF로 정규화한 DDL 해시·누락 선택 필드만 있으며 개인정보·키는 없다.
 
 테스트(저장소 루트, cryptography가 설치된 Python):
 

@@ -1,19 +1,24 @@
 package com.baeksuescape.admin.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
@@ -22,6 +27,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
@@ -47,6 +53,7 @@ import com.baeksuescape.user.dto.UserAccount;
 import com.baeksuescape.user.dto.VerificationCode;
 import com.baeksuescape.user.mapper.UserAccountMapper;
 import com.baeksuescape.user.mapper.VerificationCodeMapper;
+import com.baeksuescape.user.service.LoginAttemptService;
 import com.baeksuescape.user.service.UserViewFactory;
 import com.baeksuescape.user.service.email.EmailCodeSender;
 
@@ -130,7 +137,7 @@ class AdminAuthServiceTest {
         store = new OneTimeTokenStore(clock);
         service = new AdminAuthService(codeMapper, userMapper, adminMapper, tokens, store, sender, ENCODER, CRYPTO,
                 new UserViewFactory(userMapper, CRYPTO), new SystemLogService(systemLogMapper, TransactionOperations.withoutTransaction(), clock),
-                properties, clock);
+                properties, clock, new LoginAttemptService(userMapper, ENCODER, clock));
         admin = admin(1L, "admin01");
         given(userMapper.selectById(1L)).willAnswer(invocation -> admin);
         fakeCodeTable();
@@ -179,7 +186,7 @@ class AdminAuthServiceTest {
 
         assertThat(result.twoFactorRequired()).isTrue();
         assertThat(result.maskedEmail()).isEqualTo("ad*****@example.com");
-        verify(sender).send("admin01@example.com", CODE, "ADMIN_LOGIN");
+        verify(sender).send("admin01@example.com", CODE, "ADMIN_LOGIN", AdminAuthService.CODE_TTL_SECONDS);
         VerificationCode saved = codes.get(0);
         assertThat(saved.getPurposeCode()).isEqualTo("ADMIN_LOGIN");
         assertThat(saved.getChannelCode()).isEqualTo("EMAIL");
@@ -209,6 +216,29 @@ class AdminAuthServiceTest {
         assertThat(codeOf(() -> service.sendStepUp(1L))).isEqualTo("429 CODE_RESEND_TOO_SOON");
     }
 
+    // FP-295 SMTP 모드에서 서비스 전체 오늘 인증 메일이 상한(300)이면 관리자 번호도 보내지 않고 503, 시스템 로그 WARN 한 줄(주소 없음).
+    // LOG·FIXED 모드(위 시험들)는 상한을 보지 않는다.
+    @Test
+    void smtpModeDailyGlobalLimitBlocksAdminCodesWith503AndWarn() {
+        AvenueProperties smtp = TestKeys.properties();
+        smtp.getAuth().getEmail().setMode(AvenueProperties.EmailMode.SMTP);
+        AdminAuthService smtpService = new AdminAuthService(codeMapper, userMapper, adminMapper, tokens, store, sender, ENCODER, CRYPTO,
+                new UserViewFactory(userMapper, CRYPTO), new SystemLogService(systemLogMapper, TransactionOperations.withoutTransaction(), clock),
+                smtp, clock, new LoginAttemptService(userMapper, ENCODER, clock));
+        LocalDateTime today = LocalDateTime.now(clock).toLocalDate().atStartOfDay();
+        given(codeMapper.countChannelSince("EMAIL", today)).willReturn(300);
+
+        assertThat(codeOf(() -> smtpService.startLogin(admin))).isEqualTo("503 EMAIL_DAILY_LIMIT");
+        assertThat(codeOf(() -> smtpService.sendStepUp(1L))).isEqualTo("503 EMAIL_DAILY_LIMIT");
+        verify(codeMapper, never()).insertCode(any());
+        verify(sender, never()).send(anyString(), anyString(), anyString(), anyInt());
+        verify(systemLogMapper, times(2)).insertLog(eq("WARN"), eq("auth-service"),
+                eq("인증 메일 하루 발송 상한(300통) 도달 — 관리자 인증번호 보내지 않음 (ad***)"), eq(1L), any());
+
+        given(codeMapper.countChannelSince("EMAIL", today)).willReturn(299);
+        assertThat(codeOf(() -> smtpService.startLogin(admin))).isEqualTo("no error");
+    }
+
     // ── AUTH-11 ──
 
     @Test
@@ -221,6 +251,25 @@ class AdminAuthServiceTest {
         assertThat(result.user().role()).isEqualTo("ROLE_ADMIN");
         verify(userMapper).updateLoginSuccess(eq(1L), any());
         verify(systemLogMapper).insertLog(eq("AUTH"), eq("auth-service"), eq("관리자 2단계 인증 통과 (ad***)"), eq(1L), any());
+        // FP-258 성공 처리는 계정 행을 잠근 뒤 한다.
+        InOrder order = inOrder(userMapper);
+        order.verify(userMapper).lockUser(1L);
+        order.verify(userMapper).updateLoginSuccess(eq(1L), any());
+    }
+
+    // FP-258 번호를 확인하는 사이 다른 요청이 10회째 실패로 잠그면, 잠근 뒤 다시 읽은 값으로 423 ADMIN_ACCOUNT_LOCKED이고 실패 횟수를 지우지 않는다.
+    @Test
+    void lockedWhileVerifyingIs423AndKeepsFailureCount() {
+        String challenge = challenge();
+        given(userMapper.lockUser(1L)).willAnswer(invocation -> {
+            admin.setAccountStatusCode(UserAccount.LOCKED);
+            return 1L;
+        });
+
+        assertThatThrownBy(() -> service.verifyLogin(new AdminDtos.VerifyCode(challenge, CODE)))
+                .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.getCode()).isEqualTo("ADMIN_ACCOUNT_LOCKED"));
+        verify(userMapper, never()).updateLoginSuccess(anyLong(), any());
+        verify(systemLogMapper, never()).insertLog(eq("AUTH"), eq("auth-service"), eq("로그인 성공 (ad***)"), eq(1L), any());
     }
 
     @Test

@@ -40,8 +40,11 @@ function ExpenseBreakdown({ baseline, fixedExpenseAmount, stale }) {
   const total = parts.every(Number.isFinite) ? parts.reduce((sum, v) => sum + v, 0) : null
   return (
     <div className={stale ? 'cf-summary__item cf-summary__item--wide cf-chart-wrap--stale' : 'cf-summary__item cf-summary__item--wide'}>
-      <span className="cf-hint">월 지출 구성</span>
-      <strong className="cf-big">{won(total)}</strong>
+      {/* 위 두 칸과 같은 모양 — 제목 위, 큰 총액 아래. 얇은 선 밑에 세부 3항목을 가로 한 줄로 */}
+      <div className="cf-summary__total">
+        <span className="cf-hint">월 지출 구성</span>
+        <strong className="cf-big">{won(total)}</strong>
+      </div>
       <div className="cf-breakdown">
         <span className="cf-hint">월 고정 지출 <b className="num">{won(fixedExpenseAmount)}</b></span>
         <BreakdownRow label="월 원리금(대출 상환)" amount={baseline?.monthlyPaymentAmount}
@@ -59,17 +62,18 @@ export default function CashFlowSummary({ result, baseline, fixedExpenseAmount, 
   const deficit = expenseBaseline?.pastDeficitMonthsCount
   return (
     <div className="cf-summary">
-      <div className="cf-summary__item">
+      {/* 위 두 칸은 같은 폭·높이 — 이름 위, 금액 아래. 마이너스(부족) 금액은 빨강, 누적 여유 자금이 플러스면 초록, 나머지는 기본 글자색 */}
+      <div className="cf-summary__item cf-summary__stat">
         <span className="cf-hint">예측 기간 누적 여유 자금</span>
-        <strong className={cumulativeSurplusAmount < 0 ? 'cf-big cf-neg' : 'cf-big cf-pos'}>{signed(cumulativeSurplusAmount)}원</strong>
+        <strong className={cumulativeSurplusAmount < 0 ? 'cf-big cf-neg' : cumulativeSurplusAmount > 0 ? 'cf-big cf-pos' : 'cf-big'}>{signed(cumulativeSurplusAmount)}원</strong>
       </div>
-      <div className="cf-summary__item">
+      <div className="cf-summary__item cf-summary__stat">
         <span className="cf-hint">{tightestMonth ? `가장 빠듯한 달은 ${monthLabel(tightestMonth.baseMonth)}` : '가장 빠듯한 달'}</span>
-        <strong className="cf-big">{tightestMonth ? `${signed(tightestMonth.netAmount)}원` : '—'}</strong>
+        <strong className={tightestMonth?.netAmount < 0 ? 'cf-big cf-neg' : 'cf-big'}>{tightestMonth ? `${signed(tightestMonth.netAmount)}원` : '—'}</strong>
       </div>
       <ExpenseBreakdown baseline={expenseBaseline} fixedExpenseAmount={fixedExpenseAmount} stale={stale} />
       {/* N-21-6 서버가 대출 원리금을 뺀 월 지출로 센 값이라 위 지출 구성 합계와 기준이 다르다. 줄은 값이 없어도 자리를 유지한다. */}
-      <span className="cf-hint cf-summary__item--wide">최근 12개월 중 소득이 월 지출(대출 상환 제외)보다 적었던 달 {Number.isFinite(deficit) ? `${deficit}개월` : '—'}</span>
+      <p className="cf-summary__note">최근 12개월 중 소득이 월 지출(대출 상환 제외)보다 적었던 달 {Number.isFinite(deficit) ? `${deficit}개월` : '—'}</p>
     </div>
   )
 }

@@ -73,22 +73,28 @@ public class AdminAccountService {
     }
 
     // ADM-05 계정 목록·검색. q는 아이디·닉네임 부분 일치(이름은 암호문이라 검색하지 않는다). 상태를 고르지 않으면 탈퇴 계정은 뺀다.
-    public AdminDtos.PageResponse<AdminDtos.UserRow> list(String q, String role, String status, Integer page, Integer size) {
+    // FP-273 ACCT-03 workerType(직군 코드 3개 중 하나)으로도 거른다. 틀린 값은 role·status와 같은 400.
+    public AdminDtos.PageResponse<AdminDtos.UserRow> list(String q, String role, String status, String workerType, Integer page, Integer size) {
         if (role != null && !role.isBlank() && !ROLES.contains(role)) throw invalid("role", "권한 값을 확인해 주세요.");
         if (status != null && !status.isBlank() && !STATUSES.contains(status)) throw invalid("status", "상태 값을 확인해 주세요.");
+        if (workerType != null && !workerType.isBlank() && !AdminStatsService.WORKER_TYPE_CODES.contains(workerType)) {
+            throw invalid("workerType", "직군 값을 확인해 주세요.");
+        }
         String roleFilter = blankToNull(role);
         String statusFilter = blankToNull(status);
+        String workerTypeFilter = blankToNull(workerType);
         String qLike = q == null || q.isBlank() ? null : "%" + escapeLike(q.strip()) + "%";
         int pageNo = page == null || page < 0 ? 0 : page;
         int pageSize = size == null || size < 1 ? DEFAULT_SIZE : Math.min(size, MAX_SIZE);
 
-        List<AdminDtos.UserRow> items = adminMapper.selectUsers(qLike, roleFilter, statusFilter, false, pageNo * pageSize, pageSize)
+        List<AdminDtos.UserRow> items = adminMapper.selectUsers(qLike, roleFilter, statusFilter, workerTypeFilter, false, pageNo * pageSize, pageSize)
                 .stream().map(this::toRow).toList();
-        long total = adminMapper.countUsers(qLike, roleFilter, statusFilter, false);
+        long total = adminMapper.countUsers(qLike, roleFilter, statusFilter, workerTypeFilter, false);
         return new AdminDtos.PageResponse<>(items, pageNo, pageSize, total);
     }
 
     // ADM-06 잠금·해제. 잠글 때는 사유(1~300자)가 필요하다. 본인 계정·탈퇴 계정은 409. 응답은 바뀐 행(목록과 같은 모양).
+    // FP-297 관리자 계정을 잠그려 하면 409 CANNOT_LOCK_ADMIN. 잠금 종류는 ADMIN으로 남는다(비밀번호 재설정으로 풀리지 않는다).
     @Transactional
     public AdminDtos.UserRow lock(long adminId, long userId, AdminDtos.LockRequest request) {
         if (request == null || request.locked() == null) throw invalid("locked", "잠금 여부를 보내 주세요.");
@@ -100,10 +106,17 @@ public class AdminAccountService {
         AdminRows.UserData target = adminMapper.selectUser(userId);
         if (target == null) throw notFound();
         if (UserAccount.WITHDRAWN.equals(target.getAccountStatusCode())) throw withdrawn();
+        // FP-297 관리자 계정은 잠그지 못한다(풀 사람이 없어질 수 있다). 해제는 허용한다.
+        if (locking && UserAccount.ROLE_ADMIN.equals(target.getRoleCode())) throw cannotLockAdmin();
 
         LocalDateTime now = LocalDateTime.now(clock);
         int changed = locking ? adminMapper.updateLocked(userId, reason, now) : adminMapper.updateUnlocked(userId, now);
-        if (changed == 0) throw withdrawn();
+        if (changed == 0) {
+            // FP-297 잠그는 SQL은 탈퇴·관리자 행을 바꾸지 않는다. 다시 읽어 탈퇴가 아니면 관리자 행이라 409 CANNOT_LOCK_ADMIN.
+            AdminRows.UserData current = locking ? adminMapper.selectUser(userId) : null;
+            if (current != null && !UserAccount.WITHDRAWN.equals(current.getAccountStatusCode())) throw cannotLockAdmin();
+            throw withdrawn();
+        }
         // 사유는 관리자가 쓴 글이라 개인정보가 섞일 수 있어 시스템 로그에는 남기지 않는다(APP_USER.LOCK_REASON에만 저장).
         String action = locking ? "계정 잠금" : "계정 잠금 해제";
         systemLog.record(SystemLogService.Type.AUTH, LOG_SOURCE, "관리자가 " + action + " (" + SystemLogService.maskLoginId(target.getLoginId()) + ")",
@@ -166,7 +179,8 @@ public class AdminAccountService {
         if (name.isEmpty()) errors.add(new FieldErrorItem("name", "이름을 입력해 주세요."));
         else if (name.length() > AccountRules.NAME_MAX) errors.add(new FieldErrorItem("name", "이름은 50자 이하로 입력해 주세요."));
         if (email.isEmpty()) errors.add(new FieldErrorItem("workEmail", "업무 이메일을 입력해 주세요."));
-        else if (!AccountRules.isValidEmail(email)) errors.add(new FieldErrorItem("workEmail", "이메일 형식이 올바르지 않습니다. 예) name@example.com"));
+        // FP-258 업무 이메일은 develop처럼 기본 형식만 본다(새 이메일 규칙은 회원 가입·이메일 변경만).
+        else if (!AccountRules.isBasicEmail(email)) errors.add(new FieldErrorItem("workEmail", "이메일 형식이 올바르지 않습니다. 예) name@example.com"));
         if (!errors.isEmpty()) throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_INPUT", errors.get(0).message(), errors);
     }
 
@@ -203,7 +217,8 @@ public class AdminAccountService {
     AdminDtos.UserRow toRow(AdminRows.UserData data) {
         return new AdminDtos.UserRow(data.getUserId(), data.getLoginId(), pii.maskedName(data.getUserId(), data.getNameEnc()), data.getRoleCode(),
                 data.getWorkerTypeCode(), data.getLatestAltScore(), data.getAccountStatusCode(),
-                data.getReportedPostCount() == null ? 0 : data.getReportedPostCount(), offset(data.getCreatedAt()), offset(data.getLastLoginAt()));
+                data.getReportedPostCount() == null ? 0 : data.getReportedPostCount(), offset(data.getCreatedAt()), offset(data.getLastLoginAt()),
+                data.getNickname(), data.getLockTypeCode());
     }
 
     private OffsetDateTime offset(LocalDateTime time) {
@@ -217,6 +232,11 @@ public class AdminAccountService {
 
     private static String blankToNull(String value) {
         return value == null || value.isBlank() ? null : value;
+    }
+
+    // FP-297 관리자 계정 잠금 시도(409).
+    private static ApiException cannotLockAdmin() {
+        return new ApiException(HttpStatus.CONFLICT, "CANNOT_LOCK_ADMIN", "관리자 계정은 잠글 수 없습니다.");
     }
 
     private static ApiException invalid(String field, String message) {

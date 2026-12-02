@@ -186,6 +186,10 @@ p {
 .mega__bar:has([aria-current='page']) .mega__link:not([aria-current='page']):not(:hover):not(:focus-visible):not([aria-expanded='true']) {
   opacity: 0.4;
 }
+/* 다크에서는 0.4면 어두운 바탕에 묻혀 안 보인다 — 조금 덜 흐리게(12/01) */
+:root[data-theme='dark'] .mega__bar:has([aria-current='page']) .mega__link:not([aria-current='page']):not(:hover):not(:focus-visible):not([aria-expanded='true']) {
+  opacity: 0.65;
+}
 
 .mega__panel {
   position: fixed;
@@ -337,6 +341,17 @@ p {
   border-bottom-color: var(--fg);
   color: var(--fg);
   font-weight: 800;
+}
+
+/* FP-307 큰 분류가 6개가 되어 961~1060px에서 로고·메뉴·알림이 겹치지 않게 메뉴 간격을 줄인다(11/27 범영 확인) */
+@media (min-width: 961px) and (max-width: 1060px) {
+  .mega__bar {
+    gap: 4px;
+  }
+
+  .mega__link {
+    padding-inline: 12px;
+  }
 }
 
 @media (max-width: 960px) {

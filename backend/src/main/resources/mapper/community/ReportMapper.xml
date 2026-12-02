@@ -86,11 +86,28 @@
     </select>
 
     <!-- N-34-3 처리 결과 저장. 상태·결과 조합은 DDL CK_CRP_RESULT_STATUS가 다시 검사한다. -->
-    <update id="closeOpenReports">
+    <resultMap id="pendingReport" type="com.baeksuescape.community.dto.PendingReport">
+        <constructor>
+            <idArg column="REPORT_ID" javaType="java.lang.Long"/>
+            <arg column="REPORTER_USER_ID" javaType="java.lang.Long"/>
+        </constructor>
+    </resultMap>
+
+    <!-- N-34-3 경쟁하는 두 요청이 같은 순서로 신고 행을 갱신하도록 신고 번호순으로 읽는다. -->
+    <select id="selectPendingReports" resultMap="pendingReport">
+        SELECT R.REPORT_ID, R.REPORTER_USER_ID
+          FROM CONTENT_REPORT R
+         WHERE <include refid="targetWhere"/>
+           AND R.STATUS_CODE IN ('RECEIVED', 'IN_REVIEW')
+         ORDER BY R.REPORT_ID
+    </select>
+
+    <!-- N-34-3 조회한 신고 번호만 닫는다. 이미 처리된 행은 갱신 건수 0으로 감지한다. -->
+    <update id="closeOpenReport">
         UPDATE CONTENT_REPORT R
            SET R.STATUS_CODE = #{statusCode}, R.RESULT_CODE = #{resultCode}, R.HANDLER_USER_ID = #{handlerUserId},
                R.HANDLER_MEMO = #{memo,jdbcType=VARCHAR}, R.HANDLED_AT = #{now}
-         WHERE <include refid="targetWhere"/>
+         WHERE R.REPORT_ID = #{reportId}
            AND R.STATUS_CODE IN ('RECEIVED', 'IN_REVIEW')
     </update>
 </mapper>

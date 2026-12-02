@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Button, Card, TextInput, Toast } from '../../../common/components/index.js'
 import PasswordRuleList from '../../auth/components/PasswordRuleList.jsx'
-import { validateNewPassword } from '../../auth/validation.js'
+import { passwordTooLongError, validateNewPassword } from '../../auth/validation.js'
 import { changeAdminPassword } from '../api/adminAuthApi.js'
 import { ADMIN_ERROR_CODES, adminErrorMessage } from '../adminConstants.js'
 import StepUpModal from '../components/StepUpModal.jsx'
@@ -54,9 +54,14 @@ export default function AdminPasswordPage() {
   }
 
   return (
-    <section>
-      <h1>비밀번호 변경</h1>
-      <p>관리자 비밀번호를 바꾸려면 저장 전에 업무 이메일로 받은 번호로 본인을 한 번 더 확인합니다.</p>
+    <>
+      {/* FP-273 4차 UI v2 공통 머리(.page-head) */}
+      <div className="page-head">
+        <div>
+          <h1 className="page-head__title">비밀번호 변경</h1>
+          <p className="page-head__lead">관리자 비밀번호를 바꾸려면 저장 전에 업무 이메일로 받은 번호로 본인을 한 번 더 확인합니다.</p>
+        </div>
+      </div>
       <Card>
         <form onSubmit={handleSubmit} noValidate>
           <TextInput
@@ -72,7 +77,7 @@ export default function AdminPasswordPage() {
             type="password"
             value={form.password}
             onChange={update('password')}
-            error={errors.password}
+            error={passwordTooLongError(form.password) || errors.password}
             autoComplete="new-password"
           />
           <PasswordRuleList password={form.password} />
@@ -85,13 +90,14 @@ export default function AdminPasswordPage() {
             autoComplete="new-password"
           />
           {formError && <p role="alert">{formError}</p>}
-          <Button type="submit" variant="primary" disabled={pending}>
+          {/* FP-275 64자를 넘으면 버튼을 끈다(회원 화면과 같음). */}
+          <Button type="submit" variant="primary" disabled={pending || passwordTooLongError(form.password) !== ''}>
             비밀번호 저장
           </Button>
         </form>
       </Card>
       <StepUpModal open={stepUpOpen} purpose="비밀번호를 바꾸기 전에" onVerified={handleVerified} onClose={() => setStepUpOpen(false)} />
       <Toast message={toastMessage} onClose={() => setToastMessage('')} />
-    </section>
+    </>
   )
 }

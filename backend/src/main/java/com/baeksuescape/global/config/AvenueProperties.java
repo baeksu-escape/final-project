@@ -62,6 +62,12 @@ public class AvenueProperties implements InitializingBean {
         private String fixedCode;
         // SMTP 모드에서 보내는 사람 주소
         private String from;
+        // FP-295 SMTP 모드에서 보낸 사람 표시 이름. 비어 있으면 "Avenue", 공백만이면 이름 없이 주소만 보낸다(해석은 SmtpEmailCodeSender).
+        private String fromName;
+        // FP-295 같은 이메일로 인증코드를 다시 받기까지 기다릴 초(목적 무관, 관리자 번호 제외). 0이면 기다리지 않는다.
+        private int resendWaitSeconds = 60;
+        // FP-295 SMTP 모드에서 서비스 전체가 하루(한국 시간 0시부터)에 보낼 인증 메일 수 상한(Gmail 계정 정지 방지). LOG·FIXED 모드는 보지 않는다.
+        private int dailyGlobalLimit = 300;
     }
 
     // avenue.auth.phone.mode(기본 LOG), avenue.auth.phone.fixed-code(FIXED일 때 필요). 이메일 설정과 같은 모양이다.
@@ -78,6 +84,24 @@ public class AvenueProperties implements InitializingBean {
         private SocialMode mode = SocialMode.DEV;
         // 간편 로그인을 마친 뒤 돌려보낼 프론트 콜백 주소(프론트 SOCIAL_PATHS.CALLBACK)
         private String callbackUrl = "http://localhost:5173/oauth/callback";
+        // FP-291 REAL 모드 Google 키 — application.properties에서 ${AVENUE_SOCIAL_GOOGLE_CLIENT_ID:}·${AVENUE_SOCIAL_GOOGLE_CLIENT_SECRET:}로 채운다.
+        private ProviderKeys google = new ProviderKeys();
+        // FP-291 카카오(REST API 키·Client Secret)·네이버(Client ID·Secret) — ${AVENUE_SOCIAL_KAKAO_CLIENT_ID:} 등 환경변수로 채운다. 없으면 그 제공자만 쓸 수 없다.
+        private ProviderKeys kakao = new ProviderKeys();
+        private ProviderKeys naver = new ProviderKeys();
+    }
+
+    // FP-291 간편 로그인 제공자 하나의 OAuth 클라이언트 ID·시크릿. 값이 찍히지 않도록 toString을 만들지 않는다.
+    @Getter
+    @Setter
+    public static class ProviderKeys {
+        private String clientId;
+        private String clientSecret;
+
+        // 두 값이 모두 있어야 REAL 모드에서 그 제공자를 쓴다. 없으면 서버는 그대로 켜지고 그 제공자만 설정 오류로 안내한다.
+        public boolean configured() {
+            return !isBlank(clientId) && !isBlank(clientSecret);
+        }
     }
 
     @Getter
@@ -114,6 +138,12 @@ public class AvenueProperties implements InitializingBean {
         }
         if (auth.getEmail().getMode() == EmailMode.FIXED && isBlank(auth.getEmail().getFixedCode())) {
             throw new IllegalStateException("avenue.auth.email.mode=FIXED이면 avenue.auth.email.fixed-code가 필요합니다");
+        }
+        if (auth.getEmail().getResendWaitSeconds() < 0) {
+            throw new IllegalStateException("avenue.auth.email.resend-wait-seconds는 0 이상이어야 합니다");
+        }
+        if (auth.getEmail().getDailyGlobalLimit() < 1) {
+            throw new IllegalStateException("avenue.auth.email.daily-global-limit는 1 이상이어야 합니다");
         }
         if (auth.getPhone().getMode() == PhoneMode.FIXED && isBlank(auth.getPhone().getFixedCode())) {
             throw new IllegalStateException("avenue.auth.phone.mode=FIXED이면 avenue.auth.phone.fixed-code가 필요합니다");

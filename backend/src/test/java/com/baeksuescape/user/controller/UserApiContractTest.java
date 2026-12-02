@@ -2,6 +2,7 @@ package com.baeksuescape.user.controller;
 
 import static org.hamcrest.Matchers.nullValue;
 import static org.hamcrest.Matchers.startsWith;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
@@ -31,6 +32,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import com.baeksuescape.global.security.JwtTokenProvider;
+import com.baeksuescape.global.exception.ApiException;
+import com.baeksuescape.user.dto.AuthRequests;
 import com.baeksuescape.user.dto.AuthResponses;
 import com.baeksuescape.user.dto.MyPageDtos;
 import com.baeksuescape.user.mapper.UserAccountMapper;
@@ -108,7 +111,7 @@ class UserApiContractTest {
         mvc.perform(json(post("/api/auth/login"), "{\"loginId\":\"a\",\"password\":\"b\"}"))
                 .andExpect(status().is(423))
                 .andExpect(jsonPath("$.code").value("ACCOUNT_LOCKED"))
-                .andExpect(jsonPath("$.message").value("잠긴 계정입니다. 관리자에게 문의해 주세요."));
+                .andExpect(jsonPath("$.message").value("잠긴 계정입니다. 비밀번호 찾기에서 이메일 인증 후 비밀번호를 재설정하면 풀립니다."));
 
         mvc.perform(json(post("/api/auth/login"), "{\"loginId\":\"employee\"}"))
                 .andExpect(status().isBadRequest())
@@ -166,6 +169,38 @@ class UserApiContractTest {
                 .andExpect(jsonPath("$.available").value(true));
     }
 
+    // FP-258 AUTH-16 아이디 중복 확인도 로그인 없이 부르고, 응답 모양은 닉네임 확인과 같다.
+    @Test
+    void 아이디_중복_확인은_토큰_없이_available을_준다() throws Exception {
+        given(authService.checkLoginId(any())).willReturn(new AuthResponses.LoginIdAvailability(false));
+        mvc.perform(json(post("/api/auth/login-id/check"), "{\"loginId\":\"employee\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.available").value(false));
+    }
+
+    // FP-258 같은 IP가 중복 확인을 1분에 30회 넘게 부르면 31회째는 429 TOO_MANY_REQUESTS이고 문구를 그대로 준다(다른 시험과 섞이지 않게 IP를 따로 쓴다).
+    @Test
+    void 같은_IP의_중복_확인이_1분에_30회를_넘으면_429() throws Exception {
+        given(authService.checkLoginId(any())).willReturn(new AuthResponses.LoginIdAvailability(true));
+        for (int i = 0; i < 30; i++) {
+            mvc.perform(json(post("/api/auth/login-id/check"), "{\"loginId\":\"newbie01\"}").with(remoteAddr("10.13.0.1")))
+                    .andExpect(status().isOk());
+        }
+        mvc.perform(json(post("/api/auth/login-id/check"), "{\"loginId\":\"newbie01\"}").with(remoteAddr("10.13.0.1")))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.code").value("TOO_MANY_REQUESTS"))
+                .andExpect(jsonPath("$.message").value("확인 요청이 너무 많습니다. 1분 뒤에 다시 시도해 주세요."));
+        mvc.perform(json(post("/api/auth/nickname/check"), "{\"nickname\":\"테스트닉\"}").with(remoteAddr("10.13.0.2")))
+                .andExpect(status().isOk());
+    }
+
+    private static org.springframework.test.web.servlet.request.RequestPostProcessor remoteAddr(String ip) {
+        return request -> {
+            request.setRemoteAddr(ip);
+            return request;
+        };
+    }
+
     @Test
     void 휴대폰_인증_발송과_확인은_토큰_없이_부르고_이메일과_같은_모양이다() throws Exception {
         given(phoneVerification.send(any())).willReturn(new AuthResponses.PhoneSent(300));
@@ -185,10 +220,12 @@ class UserApiContractTest {
 
     @Test
     void 아이디_찾기와_비밀번호_재설정() throws Exception {
-        given(authService.findId(any())).willReturn(new AuthResponses.FoundId("jwc****"));
-        mvc.perform(json(post("/api/auth/find-id"), "{\"name\":\"홍길동\",\"phone\":\"01012345678\"}"))
+        // FP-258 요청에 방법·인증 토큰이 붙고, 응답에 가리지 않은 loginId가 더해진다(maskedLoginId는 그대로).
+        given(authService.findId(any())).willReturn(new AuthResponses.FoundId("jwc****", "jwc1226"));
+        mvc.perform(json(post("/api/auth/find-id"), "{\"name\":\"홍길동\",\"method\":\"PHONE\",\"phone\":\"01012345678\",\"verificationToken\":\"t\"}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.maskedLoginId").value("jwc****"));
+                .andExpect(jsonPath("$.maskedLoginId").value("jwc****"))
+                .andExpect(jsonPath("$.loginId").value("jwc1226"));
 
         willThrow(AuthErrors.accountNotFound()).given(authService).findId(any());
         mvc.perform(json(post("/api/auth/find-id"), "{\"name\":\"홍길동\",\"phone\":\"01012345678\"}"))
@@ -205,9 +242,35 @@ class UserApiContractTest {
 
     @Test
     void 시작_주소는_프론트_콜백으로_보낸다() throws Exception {
-        given(socialLoginService.authorizationRedirect("google")).willReturn(URI.create("http://localhost:5173/oauth/callback?code=c1"));
+        given(socialLoginService.authorizationRedirect("google", null)).willReturn(URI.create("http://localhost:5173/oauth/callback?code=c1"));
         mvc.perform(get("/oauth2/authorization/google"))
                 .andExpect(status().isFound())
+                .andExpect(header().string(HttpHeaders.LOCATION, startsWith("http://localhost:5173/oauth/callback?code=")));
+
+        // FP-291 프론트가 붙인 브라우저 nonce는 그대로 서비스로 넘어간다
+        given(socialLoginService.authorizationRedirect("google", "browser-nonce-1234567890"))
+                .willReturn(URI.create("https://accounts.google.com/o/oauth2/v2/auth?state=s-1"));
+        mvc.perform(get("/oauth2/authorization/google").param("nonce", "browser-nonce-1234567890"))
+                .andExpect(status().isFound())
+                .andExpect(header().string(HttpHeaders.LOCATION, startsWith("https://accounts.google.com/")));
+    }
+
+    // FP-291 리뷰: 같은 IP가 시작 주소를 1분에 30회 넘게 부르면 31회째는 JSON 429가 아니라 콜백 error=social_busy로 302(서비스는 30번만 부름).
+    //   다른 IP는 그대로 시작한다(다른 시험과 섞이지 않게 IP를 따로 쓴다).
+    @Test
+    void 같은_IP의_시작_주소가_1분에_30회를_넘으면_콜백_social_busy로_보낸다() throws Exception {
+        given(socialLoginService.authorizationRedirect("kakao", null)).willReturn(URI.create("http://localhost:5173/oauth/callback?code=c1"));
+        given(socialLoginService.busyRedirect()).willReturn(URI.create("http://localhost:5173/oauth/callback?error=social_busy"));
+        for (int i = 0; i < 30; i++) {
+            mvc.perform(get("/oauth2/authorization/kakao").with(remoteAddr("10.13.0.3")))
+                    .andExpect(status().isFound())
+                    .andExpect(header().string(HttpHeaders.LOCATION, startsWith("http://localhost:5173/oauth/callback?code=")));
+        }
+        mvc.perform(get("/oauth2/authorization/kakao").with(remoteAddr("10.13.0.3")))
+                .andExpect(status().isFound())
+                .andExpect(header().string(HttpHeaders.LOCATION, "http://localhost:5173/oauth/callback?error=social_busy"));
+        org.mockito.Mockito.verify(socialLoginService, org.mockito.Mockito.times(30)).authorizationRedirect("kakao", null);
+        mvc.perform(get("/oauth2/authorization/kakao").with(remoteAddr("10.13.0.4")))
                 .andExpect(header().string(HttpHeaders.LOCATION, startsWith("http://localhost:5173/oauth/callback?code=")));
     }
 
@@ -237,6 +300,38 @@ class UserApiContractTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.accessToken").value("token-3"))
                 .andExpect(jsonPath("$.devMode").value(true));
+    }
+
+    // FP-291 REAL 모드 — 교환 요청의 state가 서비스로 넘어가고, 응답은 같은 모양에 devMode=false. 새 오류는 { code, message } 공통 모양.
+    @Test
+    void REAL_교환은_code와_state를_받고_devMode가_false다() throws Exception {
+        org.mockito.ArgumentCaptor<AuthRequests.SocialExchange> captor = org.mockito.ArgumentCaptor.forClass(AuthRequests.SocialExchange.class);
+        given(socialLoginService.exchange(captor.capture())).willReturn(AuthResponses.SocialExchange.linkRequired("link-9", "google",
+                new AuthResponses.SocialProfile("구글 시험", null), false));
+        mvc.perform(json(post("/api/auth/social/exchange"), "{\"code\":\"g-code\",\"state\":\"s-1\",\"nonce\":\"n-browser-1\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.result").value("LINK_REQUIRED"))
+                .andExpect(jsonPath("$.devMode").value(false))
+                .andExpect(jsonPath("$.profile.name").value("구글 시험"));
+        assertThat(captor.getValue().code()).isEqualTo("g-code");
+        assertThat(captor.getValue().state()).isEqualTo("s-1");
+        assertThat(captor.getValue().nonce()).isEqualTo("n-browser-1");
+        assertThat(captor.getValue().toString()).doesNotContain("g-code", "s-1", "n-browser-1");
+
+        // FP-291 카카오처럼 실명·이메일 없이 닉네임만 오면 profile.nickname에 담고 name·email은 null(JSON null)이다.
+        given(socialLoginService.exchange(any())).willReturn(AuthResponses.SocialExchange.linkRequired("link-10", "kakao",
+                new AuthResponses.SocialProfile(null, null, "카카오시험"), false));
+        mvc.perform(json(post("/api/auth/social/exchange"), "{\"code\":\"k-code\",\"state\":\"s-2\",\"nonce\":\"n-browser-2\"}"))
+                .andExpect(jsonPath("$.provider").value("kakao"))
+                .andExpect(jsonPath("$.profile.nickname").value("카카오시험"))
+                .andExpect(jsonPath("$.profile.email").isEmpty());
+
+        given(socialLoginService.exchange(any())).willThrow(new ApiException(org.springframework.http.HttpStatus.BAD_GATEWAY, "SOCIAL_PROVIDER_FAILED",
+                "간편 로그인에 실패했습니다. 다시 시도해 주세요."));
+        mvc.perform(json(post("/api/auth/social/exchange"), "{\"code\":\"g-code\",\"state\":\"s-1\"}"))
+                .andExpect(status().isBadGateway())
+                .andExpect(jsonPath("$.code").value("SOCIAL_PROVIDER_FAILED"))
+                .andExpect(jsonPath("$.message").value("간편 로그인에 실패했습니다. 다시 시도해 주세요."));
     }
 
     // ---- 마이페이지 ----

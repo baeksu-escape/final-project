@@ -65,12 +65,10 @@ class IncomeVolatilityMapperIT {
     @Test
     @DisplayName("지출·원리금 합계: 시드 값과 같고, 데이터가 없으면 0이다")
     void selectExpenseAndLoan() {
-        assertEquals(1315514L, mapper.selectLatestFixedExpense(2L));
-        assertEquals(1315514L, mapper.selectLatestTotalExpense(2L));
-        assertTrue(mapper.selectLatestLoanMonthlyPayment(2L) >= 0L);
+        assertEquals(1118187L, mapper.selectLatestFixedExpense(2L));
+        assertEquals(1118187L, mapper.selectLatestTotalExpense(2L));
 
         assertEquals(0L, mapper.selectLatestFixedExpense(-1L));
-        assertEquals(0L, mapper.selectLatestLoanMonthlyPayment(-1L));
         assertTrue(mapper.selectRecentIncomeMonths(-1L).isEmpty());
     }
 }

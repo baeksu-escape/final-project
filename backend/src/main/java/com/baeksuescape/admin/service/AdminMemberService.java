@@ -61,7 +61,8 @@ public class AdminMemberService {
 
         AdminDtos.MemberProfile profile = new AdminDtos.MemberProfile(target.getLoginId(), pii.maskedName(userId, target.getNameEnc()),
                 pii.maskedEmail(userId, target.getEmailEnc()), pii.maskedPhone(userId, target.getPhoneEnc()), target.getWorkerTypeCode(),
-                target.getAccountStatusCode(), target.getCreatedAt() == null ? null : target.getCreatedAt().toLocalDate().toString());
+                target.getAccountStatusCode(), target.getCreatedAt() == null ? null : target.getCreatedAt().toLocalDate().toString(),
+                target.getLockTypeCode());
         return new AdminDtos.CreditData(profile, latestAssessment(userId), creditProfile(userId), altDataSummary(userId));
     }
 

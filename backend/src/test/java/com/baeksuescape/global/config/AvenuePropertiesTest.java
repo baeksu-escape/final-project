@@ -25,6 +25,27 @@ class AvenuePropertiesTest {
         assertThat(properties.getAuth().getTemporaryOpenPaths()).containsExactly("/api/finance/**", "/api/diagnosis/**", "/api/simulation/**");
     }
 
+    // FP-291 Google 키는 기본 빈 값이고, 없어도 서버는 켜진다(REAL에서 그 제공자만 설정 오류 안내).
+    @Test
+    void 간편_로그인_Google_키는_없어도_통과하고_둘_다_있어야_쓴다() {
+        AvenueProperties properties = TestKeys.properties();
+        AvenueProperties.ProviderKeys google = properties.getAuth().getSocial().getGoogle();
+        assertThat(google.configured()).isFalse();
+        // FP-291 카카오·네이버도 기본은 키가 없다(키 없는 PC는 지금처럼 켜지고, REAL에서 그 제공자만 쓸 수 없음 안내).
+        assertThat(properties.getAuth().getSocial().getKakao().configured()).isFalse();
+        assertThat(properties.getAuth().getSocial().getNaver().configured()).isFalse();
+        properties.getAuth().getSocial().setMode(AvenueProperties.SocialMode.REAL);
+        assertThatCode(properties::afterPropertiesSet).doesNotThrowAnyException();
+
+        google.setClientId("id-only");
+        assertThat(google.configured()).isFalse();
+        google.setClientSecret(" ");
+        assertThat(google.configured()).isFalse();
+        google.setClientSecret(SECRET_LOOKING);
+        assertThat(google.configured()).isTrue();
+        assertThat(google.toString()).doesNotContain(SECRET_LOOKING);
+    }
+
     @Test
     void 키가_없으면_이름을_알려_주며_멈춘다() {
         AvenueProperties properties = TestKeys.properties();
@@ -69,6 +90,25 @@ class AvenuePropertiesTest {
         properties.getAuth().getEmail().setMode(AvenueProperties.EmailMode.FIXED);
         assertThatThrownBy(properties::afterPropertiesSet).hasMessageContaining("fixed-code");
         properties.getAuth().getEmail().setFixedCode("123456");
+        assertThatCode(properties::afterPropertiesSet).doesNotThrowAnyException();
+    }
+
+    // FP-295 재요청 대기(기본 60초, 0이면 없음)와 SMTP 하루 전체 상한(기본 300통). 틀린 값이면 이름만 알려 주며 멈춘다.
+    @Test
+    void 인증코드_재요청_대기와_하루_전체_상한은_기본값이_있고_틀린_값이면_멈춘다() {
+        AvenueProperties properties = TestKeys.properties();
+        assertThat(properties.getAuth().getEmail().getResendWaitSeconds()).isEqualTo(60);
+        assertThat(properties.getAuth().getEmail().getDailyGlobalLimit()).isEqualTo(300);
+
+        properties.getAuth().getEmail().setResendWaitSeconds(0);
+        assertThatCode(properties::afterPropertiesSet).doesNotThrowAnyException();
+        properties.getAuth().getEmail().setResendWaitSeconds(-1);
+        assertThatThrownBy(properties::afterPropertiesSet).hasMessageContaining("avenue.auth.email.resend-wait-seconds").hasMessageNotContaining("-1");
+
+        properties.getAuth().getEmail().setResendWaitSeconds(60);
+        properties.getAuth().getEmail().setDailyGlobalLimit(0);
+        assertThatThrownBy(properties::afterPropertiesSet).hasMessageContaining("avenue.auth.email.daily-global-limit");
+        properties.getAuth().getEmail().setDailyGlobalLimit(1);
         assertThatCode(properties::afterPropertiesSet).doesNotThrowAnyException();
     }
 }

@@ -1,6 +1,6 @@
 import { ApiError } from '../../../common/api/ApiError.js'
 import { ROLES } from '../../../common/config/roles.js'
-import { addMockAccount, listMockAccounts, requireAccountByToken } from '../../auth/mocks/authMockHandlers.js'
+import { addMockAccount, listMockAccounts, onMockAuthLog, requireAccountByToken } from '../../auth/mocks/authMockHandlers.js'
 import { ACCOUNT_STATUS, ADMIN_ERROR_CODES, ADMIN_FIRST_PAGE, ADMIN_PAGE_SIZE, STEP_UP_HEADER } from '../adminConstants.js'
 import {
   ADMIN_VIEW_EXTRAS,
@@ -71,6 +71,9 @@ export function addSystemLog(type, source, message) {
   systemLogs.push({ createdAt: nowText(), type, source, message })
 }
 
+// FP-299 N-28-1 인증·회원 mock(찾기·재설정·발송·간편 로그인 연결·마이페이지 변경)이 내는 로그도 같은 목록에 쌓는다.
+onMockAuthLog(addSystemLog)
+
 // 열람 감사 로그 1건을 남긴다(N-35-2). 고치거나 지우는 함수는 두지 않는다.
 export function addAccessLog(entry) {
   accessLogs.push({ accessedAt: nowText(), ...entry })
@@ -88,6 +91,11 @@ export function listAccessLogs() {
 export function toStatus(account) {
   if (account.accountStatus === ACCOUNT_STATUS.WITHDRAWN) return ACCOUNT_STATUS.WITHDRAWN
   return account.locked ? ACCOUNT_STATUS.LOCKED : ACCOUNT_STATUS.ACTIVE
+}
+
+// FP-297 잠금 종류(AUTO_FAIL=10회 실패, ADMIN=관리자). 잠기지 않았으면 null(서버 lockTypeCode와 같음).
+export function toLockType(account) {
+  return toStatus(account) === ACCOUNT_STATUS.LOCKED ? (account.lockType ?? null) : null
 }
 
 // 가린 이름. 복호화에 실패한 계정은 계약대로 "(복호화 불가)"를 준다.
@@ -109,6 +117,10 @@ export function toAdminRow(account) {
     reportedPostCount: extras.reportedPostCount ?? 0,
     createdAt: account.createdAt ?? extras.createdAt ?? null,
     lastLoginAt: extras.lastLoginAt ?? null,
+    // FP-273 닉네임. 탈퇴 계정은 저장된 표시값('탈퇴'+…) 그대로.
+    nickname: account.nickname ?? null,
+    // FP-297 잠금 종류
+    lockTypeCode: toLockType(account),
   }
 }
 

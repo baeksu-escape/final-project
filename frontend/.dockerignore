@@ -1,0 +1,6 @@
+# FP-286 화면 이미지 빌드에 보내지 않는 것 — 설치 폴더(컨테이너에서 새로 설치), 빌드 결과, 각자의 .env(mock 설정 등)
+node_modules/
+dist/
+.env
+.env.*
+!.env.example

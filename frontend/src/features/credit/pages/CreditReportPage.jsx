@@ -10,6 +10,7 @@ import { fetchCreditReport } from '../api/creditApi.js'
 import ScoreComparisonCard from '../components/ScoreComparisonCard.jsx'
 import CreditReportSummaryCard from '../components/CreditReportSummaryCard.jsx'
 import ShapFactorsCard from '../components/ShapFactorsCard.jsx'
+import AiSummaryCard from '../../ai/components/AiSummaryCard.jsx'
 import '../credit.css'
 
 const LAST_SEEN_REQUEST_KEY = 'avenue.credit.lastSeenRequestId'
@@ -86,12 +87,14 @@ export default function CreditReportPage() {
         </Notice>
       ) : <ScoreComparisonCard report={report} />}
       {report.gradeStatusCode === 'SCORED' && (
-        <div className="l-cols">
-          <div className="l-cols__main">
-            <ShapFactorsCard shap={report.shap} alternativeScore={report.alternative?.score} />
+        <>
+          {/* 12/01 화면 개편: 영역별 영향도는 가로 전체 한 카드, 그 아래 시뮬레이터 이동 | AI 쉬운 말로 보기(N-31-2 FP-182)를 두 칸으로 */}
+          <ShapFactorsCard shap={report.shap} alternativeScore={report.alternative?.score} />
+          <div className="credit-next">
+            <CreditReportSummaryCard />
+            <AiSummaryCard requestId={report.requestId} />
           </div>
-          <CreditReportSummaryCard factors={report.shap?.factors} />
-        </div>
+        </>
       )}
     </>
   )

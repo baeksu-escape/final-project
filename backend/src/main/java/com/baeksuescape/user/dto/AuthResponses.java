@@ -50,6 +50,10 @@ public final class AuthResponses {
     public record NicknameAvailability(boolean available) {
     }
 
+    // FP-258 N-02-1 아이디 중복 확인(AUTH-16) — 닉네임 확인과 같은 모양
+    public record LoginIdAvailability(boolean available) {
+    }
+
     // N-02 휴대폰 인증번호 발송 — 이메일 발송 응답과 같은 모양
     public record PhoneSent(int expiresInSeconds) {
     }
@@ -59,25 +63,39 @@ public final class AuthResponses {
     }
 
     // AUTH-09 아이디 찾기
-    public record FoundId(String maskedLoginId) {
+    // FP-258 본인 인증을 마쳤으므로 가리지 않은 loginId도 준다(maskedLoginId는 그대로 둔다).
+    public record FoundId(String maskedLoginId, String loginId) {
     }
 
     // AUTH-04 간편 로그인 교환. result가 LINKED면 accessToken·user, LINK_REQUIRED면 linkKey·provider·profile이 온다.
-    // devMode: 개발용 가짜 제공자로 만든 응답이라는 표시(avenue.auth.social.mode=DEV).
+    // devMode: 개발용 가짜 제공자로 만든 응답이라는 표시(avenue.auth.social.mode=DEV). FP-291 REAL(실제 Google)이면 false.
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record SocialExchange(String result, String accessToken, UserView user, String linkKey, String provider,
             SocialProfile profile, boolean devMode) {
 
         public static SocialExchange linked(Login login) {
-            return new SocialExchange("LINKED", login.accessToken(), login.user(), null, null, null, true);
+            return linked(login, true);
+        }
+
+        public static SocialExchange linked(Login login, boolean devMode) {
+            return new SocialExchange("LINKED", login.accessToken(), login.user(), null, null, null, devMode);
         }
 
         public static SocialExchange linkRequired(String linkKey, String provider, SocialProfile profile) {
-            return new SocialExchange("LINK_REQUIRED", null, null, linkKey, provider, profile, true);
+            return linkRequired(linkKey, provider, profile, true);
+        }
+
+        public static SocialExchange linkRequired(String linkKey, String provider, SocialProfile profile, boolean devMode) {
+            return new SocialExchange("LINK_REQUIRED", null, null, linkKey, provider, profile, devMode);
         }
     }
 
-    // 제공자가 준 것처럼 보여 주는 프로필(가입 화면에 미리 채움).
-    public record SocialProfile(String name, String email) {
+    // 제공자가 준 것처럼 보여 주는 프로필(가입 화면에 미리 채움). FP-291 REAL에서는 제공자가 준 이름과, 확인된 이메일만(아니면 null, 카카오는 보통 null).
+    // FP-291 nickname — 실명을 주지 않는 제공자(카카오)의 별명. 가입 화면 닉네임 칸 초안으로만 쓴다(Google·네이버·DEV는 null).
+    public record SocialProfile(String name, String email, String nickname) {
+
+        public SocialProfile(String name, String email) {
+            this(name, email, null);
+        }
     }
 }

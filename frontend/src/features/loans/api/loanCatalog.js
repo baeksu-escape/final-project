@@ -48,19 +48,21 @@ export function useLoanFavorites(userId) {
   const entry = useSyncExternalStore(subscribe, () => (userId == null ? null : cache.get(userId) ?? null), () => null)
   useEffect(() => { if (userId != null) loadFavorites(userId) }, [userId])
   const favorites = entry?.items ?? EMPTY
+  // 결과를 돌려준다 — 'added'(추가)·'removed'(해제)·null(못 함: 로그인 전·불러오기 전·저장 실패). 카드가 안내 문구를 고르는 데 쓴다.
   const toggleFavorite = async (productCode) => {
-    if (userId == null || !entry?.loaded) return
+    if (userId == null || !entry?.loaded) return null
     const path = `/api/members/me/favorite-loan-products/${encodeURIComponent(productCode)}`
     const has = favorites.includes(productCode)
     try {
       await (has ? apiDelete(path) : apiPut(path, {}))
     } catch {
-      return // 실패하면 표시를 바꾸지 않는다.
+      return null // 실패하면 표시를 바꾸지 않는다.
     }
     const current = cache.get(userId)
     const items = has ? current.items.filter((code) => code !== productCode) : [...current.items.filter((code) => code !== productCode), productCode]
     cache.set(userId, { ...current, items })
     listeners.forEach((listener) => listener())
+    return has ? 'removed' : 'added'
   }
   return { favorites, toggleFavorite, available: Boolean(entry?.loaded) }
 }

@@ -4,7 +4,7 @@
 - **범위:** B팀이 맡는 API의 요청·응답 상세. 전체 목록은 [API 정의서](api_definition.md), 문서 관계는 [README](README.md)에 있다.
   - **Spring 공개 API (3장):** RPT-01 점수 산출, RPT-02 내 리포트, RPT-03 지난 평가 상세, MEM-06 진단 내역(응답 매핑만)
   - **Spring → FastAPI 내부 API (4장):** ML-01 ~ ML-04. 화면은 직접 부르지 않는다
-- **기준:** DDL `docs/spec/sql/avenue_ddl.sql`(v0.3.2, 표 48개 — 11/19 N-25 평가 표본 `MODEL_EVAL_SAMPLE` 추가 🆕 11/20), 피처 정의서 v1.0 `docs/spec/feature_definition.md`. `features.md`·`decisions.md`와 다르면 DDL을 따른다.
+- **기준:** DDL `docs/spec/sql/avenue_ddl.sql`(v0.3.2, 표 50개 — 11/19 N-25 평가 표본 `MODEL_EVAL_SAMPLE` 추가 🆕 11/20, 11/27 채팅 표 2개 추가 🆕 11/27), 피처 정의서 v1.0 `docs/spec/feature_definition.md`. `features.md`·`decisions.md`와 다르면 DDL을 따른다.
 - **장 번호는 바꾸지 않는다.** 코드 주석이 "B팀 명세서 4-3"처럼 이 번호를 가리킨다.
 - 상태 표시: ✅ 확정 · 🟡 임시값·제안(설정 한 곳에 둔다) · ⛔ 미정(9장)
 
@@ -229,7 +229,7 @@
 
 ## 4. Spring → FastAPI 내부 API
 
-- 주소: 1차 개발·시연은 **한 PC**에서 `http://localhost:8000` (Spring 설정 `avenue.prediction.base-url`, 비우면 이 값). 외부에는 열지 않는다. Docker 내부망 `http://fastapi:8000`은 2차 개발 후보(미확정).
+- 주소: 1차 개발·시연은 **한 PC**에서 `http://localhost:8000` (Spring 설정 `avenue.prediction.base-url`, 비우면 이 값). 외부에는 열지 않는다. 2차 개발에서 Docker로 켜면 Docker 내부망 `http://fastapi:8000`(`docker-compose.yml`이 넣어 준다, 11/30 팀 합의) 🆕 11/30
 - ⛔ 내부 인증 헤더 여부(O-8)
 - **모델 선택 (FP-141, PR #74)**
   - ML-03: Spring은 DB `MODEL_REGISTRY`의 **ACTIVE** 모델 버전을 `expectedModelVersion`으로 보낸다. **DB의 ACTIVE가 스위치**다.
@@ -467,7 +467,7 @@ C팀 SIM-02 `POST /api/members/me/credit-care-recalculate`가 부른다(11/19 �
 | ~~O-3~~ | ~~확률 → 점수 변환식, 기준점~~ | ✅ **해결 (11/16 범영, 추천안):** PDO 방식 — 기준 700점 = 우량:불량 20:1, 40점마다 오즈 2배, 범위 0~1000. SHAP 점수도 같은 배율로 환산. 진짜 모델(FP-141)도 같은 식 | — |
 | ~~O-4~~ | ~~`shapValue` 전달~~ | ✅ **해결:** 저장하고 화면에는 보내지 않음 | — |
 | ~~O-5~~ | ~~`factors` 전부 vs 상위 N~~ | ✅ **해결:** 전부 저장 (DDL 주석) | — |
-| ~~O-6~~ | ~~N-21-8 예상 대안 점수 (DIAG-09)~~ | ✅ **해결 (11/16 범영, 추천안):** Spring이 바꾼 입력으로 ML-03을 부르고 저장하지 않음. FastAPI 추가 작업 없음 | — |
+| ~~O-6~~ | ~~N-21-8 예상 대안 점수 (DIAG-09)~~ | ✅ **해결 (11/16 범영, 추천안):** Spring이 바꾼 입력으로 ML-03을 부르고 저장하지 않음. FastAPI 추가 작업 없음. ❌ 12/01 API 제거함(FP-314) | — |
 | O-8 | 내부 호출 인증 헤더 | 시연 범위에서는 한 PC 안(localhost)에서만 부르고 헤더 없음 | 우찬 |
 | ~~O-9~~ | ~~시뮬레이터 결과 저장~~ | ✅ **해결 (11/16 범영, 추천안):** 저장하지 않음 (진단 내역에는 진짜 평가만) | — |
 | O-10 | 오류 응답 형식 (D-20) | ✅ 확정(11/20): 프론트가 쓰던 형식을 전 API 공통으로(FP-87) | 전체 |
@@ -500,7 +500,7 @@ C팀 SIM-02 `POST /api/members/me/credit-care-recalculate`가 부른다(11/19 �
   - 확률이 반으로 줄어들 때마다 점수를 **40점씩** 올려요.
   - 이렇게 하면 (11/16 당시 CUT-0.1) 등급 경계 665점은 못 지킬 확률 약 8.4%, 780점은 약 1.2%예요. 🆕 11/23 CUT-0.3(654·727, FP-248), 🆕 11/27 모델 0.3 전환 뒤에는 CUT-0.4(645·712, FP-285)
 
-**O-6. 예상 대안 점수 (N-21-8)** — ✅ 11/16 아래 추천안으로 확정
+**O-6. 예상 대안 점수 (N-21-8)** — ✅ 11/16 아래 추천안으로 확정 · ❌ 12/01 API 제거함(FP-314)
 - **질문:** "소득이 이렇게 바뀌면 내 점수는?" 하고 **미리 보기**를 할 때, 그 결과를 성적 기록부에 남길지 정해요.
 - **추천:** 바뀐 값으로 선생님께 물어보기만 하고 **기록부에는 남기지 않아요.** 연습 문제처럼요.
 
@@ -567,7 +567,7 @@ C팀 SIM-02 `POST /api/members/me/credit-care-recalculate`가 부른다(11/19 �
 | Spring / FastAPI | Spring은 화면 요청을 받고 DB에 저장하는 서버(교무실), FastAPI는 점수만 계산하는 서버(선생님) |
 | localhost (한 PC) | 같은 컴퓨터 안에서만 통하는 주소. 1차·시연은 서버 셋을 한 PC에서 켜고 Spring이 `localhost:8000`으로 FastAPI를 부른다 |
 | 가상환경(venv) | 파이썬 라이브러리를 프로젝트 폴더 안에 따로 담는 상자. 다른 파이썬 프로그램과 버전이 섞이지 않는다 |
-| Docker 내부망 | 서버들을 각각 상자(컨테이너)에 넣었을 때 상자끼리만 통하는 길. **2차 개발 후보, 1차·시연에서는 쓰지 않는다** |
+| Docker 내부망 | 서버들을 각각 상자(컨테이너)에 넣었을 때 상자끼리만 통하는 길. 1차·시연에서는 쓰지 않았고, 2차 개발에서 쓴다(11/30 팀 합의) 🆕 11/30 |
 | 타임아웃 | 답을 기다리는 최대 시간. 넘으면 포기한다 |
 | `NOT_SCORABLE` | "점수를 낼 수 없음" 상태. 이유(동의 없음, 입력 부족 등)를 같이 기록한다 |
 | `CONSENT_REQUIRED` | 동의가 없어서 점수를 낼 수 없다는 이유 코드 |
@@ -575,3 +575,54 @@ C팀 SIM-02 `POST /api/members/me/credit-care-recalculate`가 부른다(11/19 �
 | `[]` (빈 배열) | "목록인데 들어 있는 게 없음". 예: 대출 목록 없음 |
 | DIM_FEATURE | 피처 이름·단위·대안 여부를 적어 둔 사전 표 |
 | `FS-DRAFT` / `FS-V1` | 피처 사전의 버전 이름. 정의서 v1.0 임시본(39개) / 확정본 |
+
+---
+
+## 10. 1:1 문의 채팅 API (N-07, FP-287) 🆕 11/27
+
+- 상태: ✅ 서버 구현. DB는 DDL C22(`CHAT_ROOM`, `CHAT_MESSAGE`), 기존 DB는 `docs/spec/sql/create_chat_tables.sql`.
+- 회원 API는 `ROLE_USER`(`/api/members/me/**`), 관리자 API는 `ROLE_ADMIN`(`/api/admin/**`, 비밀번호 변경이 필요하면 403 `PASSWORD_CHANGE_REQUIRED`).
+
+| ID | 메서드 · 경로 | 요청 | 응답 | 기능 |
+|---|---|---|---|---|
+| CHAT-01 | `GET /api/members/me/chat/messages?afterId&beforeId` | 쿼리 둘 다 선택 | 메시지 묶음 | N-07-2 |
+| CHAT-02 | `POST /api/members/me/chat/messages` | `{ content }` | 메시지 1건 | N-07-1 |
+| CHAT-03 | `POST /api/members/me/chat/read` | `{ lastMessageId }` | `{}` | N-07-5 |
+| CHAT-04 | `GET /api/members/me/chat/unread-count` | — | `{ unreadCount }` | N-07-5 |
+| CHAT-05 | `GET /api/admin/chat/rooms?page&size&q` | `page` 1부터, `size` 기본 20·최대 50, `q` 닉네임 검색어(선택) 🆕 12/01 | 문의 목록 | N-07-3 |
+| CHAT-06 | `GET /api/admin/chat/rooms/{roomId}/messages?afterId&beforeId` | CHAT-01과 같음 | 메시지 묶음 | N-07-2 |
+| CHAT-07 | `POST /api/admin/chat/rooms/{roomId}/messages` | `{ content }` | 메시지 1건 | N-07-4 |
+| CHAT-08 | `POST /api/admin/chat/rooms/{roomId}/read` | `{ lastMessageId }` | `{}` | N-07-5 |
+| CHAT-09 | `GET /api/admin/chat/unread-count` | — | `{ unreadCount }` | N-07-5 |
+
+**메시지 묶음** (오래된 것부터 최대 50개. 문의한 적 없는 회원은 `roomId` null)
+
+```json
+{ "roomId": 3, "hasMore": false,
+  "messages": [{ "messageId": 11, "senderType": "USER", "content": "문의 내용", "createdAt": "2026-11-28T10:00:00" }] }
+```
+
+- `afterId`가 있으면 그 뒤의 새 메시지이고 `hasMore`는 더 새 메시지가 남았다는 뜻이다. 없으면 최신(또는 `beforeId` 앞) 메시지이고 `hasMore`는 이전 메시지가 남았다는 뜻이다. 둘 다 있으면 `afterId`만 쓴다.
+- `senderType`은 `USER`·`ADMIN`. 어느 관리자인지는 보내지 않는다.
+- `content`는 공백만 있으면 안 되고 500자까지다. 앞뒤 공백은 지우고 저장한다.
+
+**문의 목록** `{ items: [{ roomId, nickname, lastMessage, lastMessageAt, unreadCount, locked }], page, size, totalCount }` — 마지막 메시지가 최근인 순. 탈퇴 회원의 `nickname`은 "탈퇴한 회원".
+
+- 🆕 12/01 `q`(선택)는 닉네임 검색어다. 앞뒤 공백을 지우고 닉네임 일부가 맞는 방만 준다(대소문자 구분 없음, `%`·`_`는 글자 그대로). 비어 있으면 전체이고, 검색 중에는 탈퇴 회원을 뺀다. `totalCount`는 검색 결과 수다. 20자를 넘으면 400 `INVALID_INPUT`(`q`).
+- 🆕 12/01 `locked`는 방 주인 계정이 잠겨 있으면 `true`다(잠금 종류는 구분하지 않는다). 계정 상태 코드는 보내지 않는다.
+
+| HTTP | code | 언제 |
+|---|---|---|
+| 400 | `INVALID_INPUT` | 빈 내용, 500자 초과, `lastMessageId` 없음 |
+| 404 | `CHAT_ROOM_NOT_FOUND` | 없는 방(CHAT-06~08) |
+| 409 | `MEMBER_WITHDRAWN` | 탈퇴한 회원에게 답장(CHAT-07) |
+| 429 | `CHAT_SEND_LIMIT` | 회원이 최근 1분에 5건을 보낸 뒤 또 보냄(CHAT-02, 시연용 값). 저장·신호 없음. 관리자 답장은 제한 없음 🆕 12/01 |
+
+**웹소켓 `/ws/chat`** (N-07-6)
+
+1. 연결한 뒤 10초 안에 `{ "type": "AUTH", "token": "<액세스 토큰>" }`을 보낸다. 주소에는 토큰을 넣지 않는다.
+2. 성공하면 `{ "type": "AUTH_OK" }`. 토큰이 틀리거나 계정이 잠금·탈퇴면 닫기 코드 `4401`.
+   - 🆕 12/01 신호를 보내기 직전에도 토큰 만료와 계정 상태를 다시 확인한다. 만료·잠금·탈퇴면 신호 없이 `4401`로 닫는다. 확인 중 DB 오류면 신호 없이 `1011`로 닫아, 화면이 다시 연결해 저장된 메시지를 다시 읽는다(`4401`이 아니면 다시 연결한다).
+3. 메시지가 저장(커밋)되면 방 주인과 접속한 관리자에게 `{ "type": "MESSAGE", "roomId": 3 }`을 보낸다. 본문은 CHAT-01·06으로 읽는다.
+4. 허용 출처는 `avenue.cors.allowed-origins`와 같다. 연결 목록은 서버 메모리에 있다(서버 한 대).
+5. 🆕 12/01 한 계정의 연결은 5개까지다. 6번째가 인증되면 가장 오래된 연결을 닫기 코드 `4409`로 닫는다. 화면은 `4409`를 받으면 다시 연결하지 않고 5초마다 확인한다.

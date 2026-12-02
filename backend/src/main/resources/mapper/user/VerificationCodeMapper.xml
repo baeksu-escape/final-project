@@ -24,6 +24,33 @@
          FETCH FIRST 1 ROWS ONLY
     </select>
 
+    <!-- FP-258 N-02-3 하루 발송 상한: since 뒤로 같은 채널·대상에 보낸 횟수(목적은 가리지 않고, 관리자 로그인 번호는 뺀다) -->
+    <select id="countSentSince" resultType="int">
+        SELECT COUNT(*)
+          FROM VERIFICATION_CODE
+         WHERE CHANNEL_CODE = #{channelCode}
+           AND TARGET_HMAC = #{targetHmac}
+           AND PURPOSE_CODE &lt;&gt; 'ADMIN_LOGIN'
+           AND CREATED_AT &gt;= #{since}
+    </select>
+
+    <!-- FP-295 N-02-3 재요청 대기: 같은 채널·대상에 마지막으로 보낸 시각(목적은 가리지 않고, 관리자 로그인 번호는 뺀다). 없으면 NULL -->
+    <select id="selectLatestSentAt" resultType="java.time.LocalDateTime">
+        SELECT MAX(CREATED_AT)
+          FROM VERIFICATION_CODE
+         WHERE CHANNEL_CODE = #{channelCode}
+           AND TARGET_HMAC = #{targetHmac}
+           AND PURPOSE_CODE &lt;&gt; 'ADMIN_LOGIN'
+    </select>
+
+    <!-- FP-295 N-02-3 서비스 전체 하루 발송 상한: since 뒤로 그 채널에서 만든 인증 기록 수(모든 대상·목적, 관리자 로그인 번호 포함) -->
+    <select id="countChannelSince" resultType="int">
+        SELECT COUNT(*)
+          FROM VERIFICATION_CODE
+         WHERE CHANNEL_CODE = #{channelCode}
+           AND CREATED_AT &gt;= #{since}
+    </select>
+
     <select id="selectById" resultType="com.baeksuescape.user.dto.VerificationCode">
         SELECT <include refid="codeColumns"/>
           FROM VERIFICATION_CODE
