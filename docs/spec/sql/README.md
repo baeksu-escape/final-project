@@ -23,7 +23,33 @@
 
 학습용 CSV를 회원 테이블에 적재하는 것이 아니며, 서비스 더미 회원(`MEM…`)은 모델 학습에 쓰지 않는다. 서비스용 더미도 원천에는 CSV 등이 있지만 DB에서 사용할 때 SQL 시드로 바꾼다. [기관 응답 더미](dummy_db/external_api/README.md)는 회원이 동의하고 불러오는 과정을 시연하기 위한 자료다.
 
+## 처음 준비하는 경우 (새 로컬 DB) — 여기서 시작
+
+내 PC의 Oracle에 **빈 스키마**를 새로 쓰는 경우다. 아래 순서대로 같은 스키마에서 SQL Developer 스크립트 실행(F5)으로 실행한다. 아래 「먼저 내 상황에 맞는 경로를 고른다」 표는 **이미 데이터가 있는 기존 DB**를 고칠 때만 본다(새 DDL에는 대부분 이미 반영돼 있다).
+
+**준비:** 이 저장소를 받은 상태에서 `docs/spec/sql/` 폴더 구조를 그대로 둔다(시드 파일이 서로의 상대 위치를 쓴다). 개인정보 암호화 키는 시드에 이미 반영돼 있어 SQL 실행에는 필요 없고, backend를 켤 때만 필요하다.
+
+**A. 기본 준비 (화면·로그인·점수 산출 확인용, 모델은 Mock `DEV-DUMMY`)**
+
+| 순서 | 실행할 파일 | 하는 일 |
+|---|---|---|
+| 1 | [avenue_ddl.sql](avenue_ddl.sql) | 테이블 50개와 기준 데이터(등급 구간 `CUT-0.4` ACTIVE, 모델 `DEV-DUMMY` ACTIVE, `LGBM-BASE-0.1` CANDIDATE 등) 생성 |
+| 2 | [dummy_db/run_seed_only.sql](dummy_db/run_seed_only.sql) | 더미 회원 400명·상품·피처 사전 시드 적재. 마지막에 `99_check.sql`이 행 수를 보여 준다 |
+| 3 | [add_glossary_term.sql](add_glossary_term.sql) | 금융 용어 사전 21행(N-30) |
+| 4 | [add_chatbot_preset_question.sql](add_chatbot_preset_question.sql) | 용어 도우미 질문 버튼 4행(N-32-1) |
+| 5 | [add_policy_rate_bok_base_rate.sql](add_policy_rate_bok_base_rate.sql) | 정책금리 34행(N-17) |
+
+시드에는 근무기간과 v3.7.0 소득·지출 값이 이미 들어 있어 `update_seed_*`·`alter_*` 파일은 실행하지 않는다. 3~5번은 데이터만 넣는 파일이라 `99_check.sql`의 해당 표 기대값 0과 다르게 나오는 것이 정상이다.
+
+**B. (선택) 실제 모델 0.3로 점수를 내려는 경우** — 먼저 fastapi_server에 모델 파일을 받아 `/v1/health`가 `"modelLoaded": true`, 모델 버전 0.3인지 확인한다([fastapi_server/README.md](../../../fastapi_server/README.md)). 그다음 위 A를 마친 DB에서 `register_model_lgbm_base_0_3.sql` → `load_model_eval_sample_lgbm_base_0_3.sql` → `update_model_metrics_same_label_lgbm_base_0_3.sql` → `activate_model_lgbm_base_0_3.sql` → `load_seed_assessment_lgbm_base_0_3.sql` 순서로 실행한다(자세한 조건은 아래 표 각 행). 이 단계를 안 해도 화면은 Mock 모델로 동작한다. 공용 DB는 따로 정한 일정에 맞춰 적용한다.
+
+실행하다 오류가 나면 다시 실행하거나 초기화하지 말고 어디까지 적용됐는지 먼저 확인한다(아래 「일반적인 최초 준비 순서」 끝의 COMMIT·IDENTITY 안내).
+
+> ⚠️ 위 순서는 각 SQL 파일의 머리말을 읽고 정리한 것이며, 빈 Oracle 스키마에서 처음부터 끝까지 실제로 실행해 확인하지는 않았다. 막히면 DB 담당(범영)에게 알려 달라.
+
 ## 먼저 내 상황에 맞는 경로를 고른다
+
+이미 사용 중인 DB(데이터가 있거나 옛 DDL로 만든 DB)에 무엇을 실행해야 하는지 고르는 표다. 새 로컬 DB는 위 「처음 준비하는 경우」를 따른다.
 
 | 상황 | 사용할 경로 | 주의할 점 |
 |---|---|---|
@@ -78,11 +104,11 @@
 
 ## 일반적인 최초 준비 순서
 
-1. 대상 Oracle 개발 스키마와 DDL 버전을 확인한다. 기준은 현재 `avenue_ddl.sql`의 Oracle 21c·50개 테이블이다(상권 5개 표 제거·빈 알림 표·평가 표본 표·채팅 표 2개 추가 후). 이미 사용 중인 DB라면 위 표의 ALTER·보정 경로를 먼저 검토한다.
-2. 빈 스키마에서 원본 `avenue_ddl.sql`을 실행한다. 테이블과 DDL에 내장된 기준 데이터가 생성된다. 최신 구조가 이미 있다면 생략한다.
-3. 같은 스키마에서 `dummy_db/run_seed_only.sql`을 실행한다. SQL Developer의 스크립트 실행(F5) 또는 SQL*Plus에서 해당 파일을 실행하며, 함께 제공된 시드 파일의 상대 위치를 유지한다.
-4. 마지막에 실행되는 `99_check.sql`의 기대·실제 테이블 수와 행 수를 직접 확인한다. 이는 결과 출력이며 모든 불일치를 자동 오류로 바꾸는 검사는 아니다. 생성 당시 기준은 `seed_report.json`에서 확인한다.
-5. 피처 사전 FS-DRAFT 39개와 FS-V1 38개는 `run_seed_only.sql`에서 회원·상품 시드 뒤, `99_check.sql` 전에 자동 적재된다. 전체 초기화 `run_all.sql`에도 같은 순서로 포함된다.
+실행 순서 자체는 위 「처음 준비하는 경우」에 있다. 기준은 현재 `avenue_ddl.sql`의 Oracle 21c·50개 테이블이다(상권 5개 표 제거·빈 알림 표·평가 표본 표·채팅 표 2개 추가 후). 이미 사용 중인 DB라면 위 표의 ALTER·보정 경로를 먼저 검토한다. 아래는 그 순서의 보충 설명이다.
+
+1. `dummy_db/run_seed_only.sql`은 SQL Developer의 스크립트 실행(F5) 또는 SQL*Plus에서 실행하며, 함께 제공된 시드 파일의 상대 위치를 유지한다.
+2. 마지막에 실행되는 `99_check.sql`의 기대·실제 테이블 수와 행 수를 직접 확인한다. 이는 결과 출력이며 모든 불일치를 자동 오류로 바꾸는 검사는 아니다. 생성 당시 기준은 `seed_report.json`에서 확인한다.
+3. 피처 사전 FS-DRAFT 39개와 FS-V1 38개는 `run_seed_only.sql`에서 회원·상품 시드 뒤, `99_check.sql` 전에 자동 적재된다. 전체 초기화 `run_all.sql`에도 같은 순서로 포함된다.
 
 생성기는 [seed/avenue_seed_dim_feature_fs_draft.sql](seed/avenue_seed_dim_feature_fs_draft.sql)을 변경 없이 `25_seed_dim_feature_fs_draft.sql`로, [seed/avenue_seed_dim_feature_fs_v1.sql](seed/avenue_seed_dim_feature_fs_v1.sql)을 `26_seed_dim_feature_fs_v1.sql`로 실행 묶음에 포함한다. 사전 검사는 `DIM_FEATURE`도 비어 있는지 확인하므로 기존 피처 행이나 이를 참조하는 평가 요인이 있으면 `run_seed_only.sql`은 중단된다. 평가 요인이 생긴 뒤에는 피처 시드의 DELETE가 FK 오류를 낼 수 있어 시드를 재실행하지 않는다. `99_check.sql`과 `seed_report.json`은 DIM_FEATURE 기대 행 수 77(FS-DRAFT 39 + FS-V1 38)을 표시한다.
 

@@ -217,6 +217,19 @@ class ChatWebSocketTest {
     }
 
     @Test
+    void 한_계정의_여섯_번째_연결은_가장_오래된_연결만_4409로_닫는다() throws Exception {
+        Client admin = login(1L, "ROLE_ADMIN");
+        List<Client> mine = new ArrayList<>();
+        for (int i = 0; i < 6; i++) mine.add(login(7L, "ROLE_USER"));
+
+        assertEquals(4409, mine.get(0).closed.get(5, TimeUnit.SECONDS).getCode());
+        publishSaved();
+        for (Client client : mine.subList(1, 6)) assertEquals(SIGNAL, client.next());
+        // 다른 계정의 연결은 개수에 넣지 않는다.
+        assertEquals(SIGNAL, admin.next());
+    }
+
+    @Test
     void JSON이_아닌_첫_메시지는_닫는다() throws Exception {
         Client client = connect(null);
 

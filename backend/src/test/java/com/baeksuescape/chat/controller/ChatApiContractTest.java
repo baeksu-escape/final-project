@@ -123,6 +123,17 @@ class ChatApiContractTest {
     }
 
     @Test
+    void 보내기_횟수를_넘으면_429() throws Exception {
+        willThrow(new ApiException(HttpStatus.TOO_MANY_REQUESTS, "CHAT_SEND_LIMIT", "시연용 제한"))
+                .given(chatService).sendAsUser(7L, "문의");
+
+        mvc.perform(asUser(json(post("/api/members/me/chat/messages"), "{\"content\":\"문의\"}")))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.code").value("CHAT_SEND_LIMIT"))
+                .andExpect(jsonPath("$.message").value("시연용 제한"));
+    }
+
+    @Test
     void 빈_메시지와_500자_초과는_400() throws Exception {
         mvc.perform(asUser(json(post("/api/members/me/chat/messages"), "{\"content\":\"   \"}")))
                 .andExpect(status().isBadRequest())

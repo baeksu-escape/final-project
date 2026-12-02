@@ -1,6 +1,7 @@
 package com.baeksuescape.chat.service;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -35,6 +36,9 @@ public class ChatService {
     static final int MESSAGE_PAGE_SIZE = 50;
     public static final int DEFAULT_ROOM_PAGE_SIZE = 20;
     static final int MAX_ROOM_PAGE_SIZE = 50;
+    // 회원이 USER_SEND_WINDOW 동안 보낼 수 있는 메시지 수. 시연에서 제한이 보이도록 작게 잡은 값이다(관리자 답장은 제한 없음).
+    static final int USER_SEND_LIMIT = 5;
+    static final Duration USER_SEND_WINDOW = Duration.ofMinutes(1);
 
     private final ChatMapper chatMapper;
     private final ApplicationEventPublisher eventPublisher;
@@ -53,7 +57,7 @@ public class ChatService {
         return page(room.getRoomId(), afterId, beforeId);
     }
 
-    // N-07-1 회원이 문의를 보낸다. 첫 메시지면 방을 만든다.
+    // N-07-1 회원이 문의를 보낸다. 첫 메시지면 방을 만든다. 1분에 USER_SEND_LIMIT건을 넘으면 429
     @Transactional
     public ChatDtos.Message sendAsUser(long userId, String content) {
         LocalDateTime now = LocalDateTime.now(clock);
@@ -142,6 +146,8 @@ public class ChatService {
     private ChatDtos.Message save(long roomId, long ownerUserId, long senderUserId, String senderType, String content,
             LocalDateTime now) {
         chatMapper.touchRoom(roomId, now);
+        // 방이 잠긴 뒤에 세야 동시에 보낸 요청이 함께 통과하지 않는다. 거절하면 위의 시각 변경도 되돌아간다.
+        if (SENDER_USER.equals(senderType)) requireUnderSendLimit(roomId, now);
         ChatMessageRow row = new ChatMessageRow();
         row.setRoomId(roomId);
         row.setSenderUserId(senderUserId);
@@ -151,6 +157,14 @@ public class ChatService {
         chatMapper.insertMessage(row);
         eventPublisher.publishEvent(new ChatMessageSavedEvent(roomId, ownerUserId));
         return toMessage(row);
+    }
+
+    // N-07-1 도배 방지(시연용 값): 이 방에 회원이 최근 1분 안에 보낸 글이 한도에 이르면 거절한다. DB로 세어 서버를 다시 켜도 유지된다.
+    private void requireUnderSendLimit(long roomId, LocalDateTime now) {
+        if (chatMapper.countUserMessagesSince(roomId, now.minus(USER_SEND_WINDOW)) >= USER_SEND_LIMIT) {
+            throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "CHAT_SEND_LIMIT",
+                    "시연용 제한: 메시지는 1분에 " + USER_SEND_LIMIT + "건까지 보낼 수 있습니다. 잠시 후 다시 보내 주세요.");
+        }
     }
 
     // afterId가 있으면 그 뒤의 새 메시지, 없으면 최신(beforeId가 있으면 그 앞) 메시지를 오래된 것부터 준다.

@@ -116,6 +116,42 @@ class ChatServiceTest {
     }
 
     @Test
+    void 최근_1분에_4건을_보냈으면_다섯_번째는_보낸다() {
+        given(mapper.selectRoomByUserId(7L)).willReturn(room(3L, 7L, "ACTIVE"));
+        given(mapper.countUserMessagesSince(3L, NOW.minusMinutes(1))).willReturn(4);
+
+        service.sendAsUser(7L, "다섯 번째");
+
+        verify(mapper).insertMessage(any());
+    }
+
+    @Test
+    void 최근_1분에_5건을_보냈으면_방을_잠근_뒤_429로_거절하고_저장하지_않는다() {
+        given(mapper.selectRoomByUserId(7L)).willReturn(room(3L, 7L, "ACTIVE"));
+        given(mapper.countUserMessagesSince(3L, NOW.minusMinutes(1))).willReturn(5);
+
+        ApiException e = assertThrows(ApiException.class, () -> service.sendAsUser(7L, "여섯 번째"));
+
+        assertEquals("CHAT_SEND_LIMIT", e.getCode());
+        assertEquals(429, e.getStatus().value());
+        InOrder order = inOrder(mapper);
+        order.verify(mapper).touchRoom(3L, NOW);
+        order.verify(mapper).countUserMessagesSince(3L, NOW.minusMinutes(1));
+        verify(mapper, never()).insertMessage(any());
+        verifyNoInteractions(publisher);
+    }
+
+    @Test
+    void 관리자_답장은_횟수를_세지_않는다() {
+        given(mapper.selectRoom(3L)).willReturn(room(3L, 7L, "ACTIVE"));
+
+        service.sendAsAdmin(1L, 3L, "답변");
+
+        verify(mapper, never()).countUserMessagesSince(anyLong(), any());
+        verify(mapper).insertMessage(any());
+    }
+
+    @Test
     void 이전_메시지는_최신_50개를_오래된_것부터_주고_더_있음을_알린다() {
         given(mapper.selectRoomByUserId(7L)).willReturn(room(3L, 7L, "ACTIVE"));
         // 최신 것부터 51개(100 → 50)

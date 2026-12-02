@@ -29,6 +29,9 @@ public interface ChatMapper {
     // 메시지 저장. 저장하면 row.messageId에 새 번호가 채워진다.
     int insertMessage(ChatMessageRow row);
 
+    // N-07-1 이 방에서 회원이 since보다 뒤에 보낸 메시지 수(보내기 횟수 제한)
+    int countUserMessagesSince(@Param("roomId") long roomId, @Param("since") LocalDateTime since);
+
     // afterId보다 새 메시지를 오래된 것부터 limit개
     List<ChatMessageRow> selectMessagesAfter(@Param("roomId") long roomId, @Param("afterId") long afterId, @Param("limit") int limit);
 
