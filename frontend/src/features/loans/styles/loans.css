@@ -60,3 +60,126 @@
 .loan-grid > :nth-child(9n+9) .loan-banner { --tone: var(--c-indigo); }
 .loan-banner { background: linear-gradient(135deg, color-mix(in srgb, var(--tone) 22%, var(--panel)), color-mix(in srgb, var(--tone) 6%, var(--panel))); }
 .loan-banner::before { width: 40px; height: 5px; }
+
+/* N-37-4 이자 미리 계산해 보기(12/02) — 왼쪽 입력, 오른쪽 상환 방식 세 줄. 고른 방식의 막대는 파랑, 나머지는 회색. 막대 길이는 --w(계산값)로만 넘긴다. */
+.loan-calc { font-variant-numeric: tabular-nums; }
+.loan-calc__layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 32px; align-items: start; }
+.loan-calc__controls { display: grid; gap: 16px; }
+.loan-calc__controls > .loan-hint { margin: 0; }
+.loan-calc__field { display: grid; gap: 8px; }
+.loan-calc__field > span { color: var(--mut); font-size: 13px; }
+.loan-calc__results { display: grid; margin: 0; padding: 0; list-style: none; }
+.loan-calc__results li { display: grid; gap: 6px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.loan-calc__results li:first-child { padding-top: 0; }
+.loan-calc__results li:last-child { border-bottom: 0; padding-bottom: 0; }
+.loan-calc__row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.loan-calc__row b { color: var(--fg); font-size: 16px; font-weight: 800; }
+.loan-calc__total { color: var(--fg2); font-size: 14px; font-weight: 700; white-space: nowrap; }
+.loan-calc__results li p { margin: 0; }
+.loan-calc__results .is-on .loan-calc__total { color: var(--pri); }
+.loan-calc__bar { display: block; height: 8px; overflow: hidden; border-radius: 999px; background: var(--panel2); }
+.loan-calc__bar > span { display: block; width: var(--w); height: 100%; border-radius: inherit; background: var(--mut2); transition: width .3s; }
+.loan-calc__results .is-on .loan-calc__bar > span { background: var(--pri); }
+.loan-calc__empty { margin: 0; padding: 16px; border-radius: var(--r); background: var(--panel2); }
+@media (max-width: 800px) {
+  .loan-calc__layout { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+}
+
+/* N-37-1 비교 화면(12/02) — 위: 흰 소개 카드(문구·칩·조회 폼), 가운데: 탭·정렬, 아래: 순위 행 목록과 안내. 색·간격은 토큰만, 숫자는 tabular-nums. */
+.loan-hero { display: grid; gap: 12px; padding: 32px; border: 1px solid var(--line); border-radius: 28px; background: var(--panel); }
+.loan-hero h1 { margin: 0; color: var(--fg); font-size: 32px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.25; }
+.loan-hero > p { margin: 0; color: var(--mut); }
+.loan-hero__chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.loan-hero__chips li { padding: 6px 12px; border-radius: 999px; background: var(--panel2); color: var(--fg2); font-size: 13px; font-weight: 700; }
+.loan-hero__chips .is-blue { background: color-mix(in srgb, var(--pri) 10%, var(--panel)); color: var(--pri); }
+.loan-form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) auto; gap: 16px; align-items: end; margin-top: 8px; padding: 20px; border-radius: var(--r-lg); background: var(--panel2); }
+.loan-form__field { display: grid; gap: 8px; }
+.loan-form__field > span { color: var(--fg2); font-size: 14px; font-weight: 600; }
+.loan-results__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.loan-results__head h2 { margin: 0; font-size: 22px; font-weight: 800; }
+.loan-results__head h2 .num { color: var(--pri); }
+.loan-results__head h2 small { color: var(--mut); font-size: 13px; font-weight: 600; }
+.loan-list { display: grid; padding: 8px 24px; border: 1px solid var(--line); border-radius: 28px; background: var(--panel); font-variant-numeric: tabular-nums; }
+.loan-row { display: grid; grid-template-columns: 28px 44px minmax(0, 1.5fr) minmax(0, 1.1fr) minmax(0, 1fr) 128px auto; align-items: center; gap: 16px; padding: 22px 0; border-bottom: 1px solid var(--line); }
+.loan-row:last-child { border-bottom: 0; }
+.loan-row__rank { color: var(--mut2); font-size: 20px; font-weight: 800; text-align: center; }
+.loan-row__main { display: grid; gap: 4px; min-width: 0; }
+.loan-row__main small { color: var(--mut); font-size: 12.5px; }
+.loan-row__main b { overflow: hidden; color: var(--fg); font-size: 17px; font-weight: 800; text-overflow: ellipsis; white-space: nowrap; }
+.loan-row__tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.loan-row__tags li { padding: 2px 8px; border-radius: var(--r-sm); background: var(--panel2); color: var(--fg2); font-size: 12px; font-weight: 600; }
+.loan-row__num { display: grid; gap: 4px; min-width: 0; }
+.loan-row__num span { color: var(--mut); font-size: 12.5px; }
+.loan-row__num strong { color: var(--fg); font-size: 16px; font-weight: 800; white-space: nowrap; }
+.loan-row__num .loan-row__rate { color: var(--pri); font-size: 18px; }
+.loan-row__status { padding: 6px 10px; border-radius: 999px; background: var(--panel2); color: var(--fg2); font-size: 12.5px; font-weight: 700; text-align: center; }
+.loan-row__status.is-ok { background: var(--ok-bg); color: var(--mint); }
+.loan-row__actions { display: flex; align-items: center; gap: 6px; }
+.loan-empty-box { display: grid; justify-items: start; gap: 12px; padding: 24px; border-radius: var(--r-lg); background: var(--panel2); }
+.loan-empty-box .loan-empty { margin: 0; }
+.loan-notes { display: grid; gap: 10px; padding: 24px 28px; border: 1px solid var(--line); border-radius: 28px; background: var(--panel); }
+.loan-notes h2 { margin: 0; font-size: 16px; font-weight: 800; }
+.loan-notes ul { display: grid; gap: 6px; margin: 0; padding-left: 20px; color: var(--fg2); font-size: 14px; }
+@media (max-width: 1100px) {
+  .loan-row { grid-template-columns: 28px 44px minmax(0, 1fr) minmax(0, 1fr); row-gap: 12px;
+    grid-template-areas: "rank logo main main" ". . rate limit" ". . status status" ". . actions actions"; }
+  .loan-row__rank { grid-area: rank; }
+  .loan-row .provider-icon { grid-area: logo; }
+  .loan-row__main { grid-area: main; }
+  .loan-row__num--rate { grid-area: rate; }
+  .loan-row__num--limit { grid-area: limit; }
+  .loan-row__status { grid-area: status; justify-self: start; }
+  .loan-row__actions { grid-area: actions; }
+}
+@media (max-width: 720px) {
+  .loan-hero { padding: 22px; }
+  .loan-row { grid-template-areas: "rank logo main main" ". . rate rate" ". . limit limit" ". . status status" ". . actions actions"; }
+  .loan-row__num { grid-template-columns: auto 1fr; align-items: baseline; justify-content: space-between; gap: 12px; }
+  .loan-row__num strong { text-align: right; }
+  .loan-hero h1 { font-size: 24px; }
+  .loan-form { grid-template-columns: minmax(0, 1fr); }
+  .loan-list { padding: 4px 16px; }
+}
+
+/* 대출 화면의 탭·정렬(공통 SegmentedControl을 이 화면 안에서만 다듬음, 12/02) — 알약 모양, 선택은 파랑 면·흰 글자,
+   올리면 옅은 파랑, 누르면 살짝 눌림, 키보드 포커스는 파랑 링. 공통 CSS는 건드리지 않는다. */
+.loans-page .segmented { gap: 6px; padding: 6px; border-radius: 999px; background: var(--panel2); font-variant-numeric: tabular-nums; }
+.loans-page .segmented__button { min-height: 40px; padding: 8px 18px; border-radius: 999px; background: transparent; color: var(--fg2); font-weight: 700; cursor: pointer;
+  transition: background .15s, color .15s, transform .1s, box-shadow .15s; }
+.loans-page .segmented__button:hover { background: color-mix(in srgb, var(--pri) 10%, var(--panel)); color: var(--pri); }
+.loans-page .segmented__button:active { transform: scale(0.96); }
+.loans-page .segmented__button[aria-pressed="true"] { background: var(--pri); color: var(--pri-fg); box-shadow: 0 4px 12px color-mix(in srgb, var(--pri) 30%, transparent); }
+.loans-page .segmented__button[aria-pressed="true"]:hover { background: var(--pri); color: var(--pri-fg); }
+.loans-page .segmented__button:focus { outline: none; }
+.loans-page .segmented__button:focus-visible { outline: 2px solid var(--pri); outline-offset: 2px; }
+.loan-form .segmented { background: var(--panel); }
+@media (prefers-reduced-motion: reduce) { .loans-page .segmented__button { transition: none; } .loans-page .segmented__button:active { transform: none; } }
+
+/* 업권 아이콘(12/02) — 같은 업권은 같은 아이콘·연한 배경. 은행 파랑 · 저축은행 초록 · 신협 옅은 회색 · 카드 주황 · 캐피탈 진한 회색(토큰 pri·mint·warn·fg) */
+.provider-icon { display: inline-grid; flex: none; place-items: center; width: var(--size, 44px); height: var(--size, 44px); border-radius: 50%; }
+.provider-icon svg { width: 52%; height: 52%; }
+.provider-icon--bank { background: color-mix(in srgb, var(--pri) 12%, var(--panel)); color: var(--pri); }
+.provider-icon--savings { background: color-mix(in srgb, var(--mint) 14%, var(--panel)); color: var(--mint); }
+.provider-icon--coop { background: var(--panel2); color: var(--mut); }
+.provider-icon--card { background: color-mix(in srgb, var(--warn) 14%, var(--panel)); color: var(--warn); }
+.provider-icon--capital { background: color-mix(in srgb, var(--fg) 9%, var(--panel)); color: var(--fg); }
+
+/* 한눈에 카드 안의 컴팩트 행(12/02) — 실제 목록 행과 같은 구성(아이콘·기관명·상품명·태그·금리·한도·[신청하기][상세][☆])을 두 줄로 줄인 모양. 위 일반 행 규칙보다 뒤에 둔다. */
+.loan-row--compact { align-items: center; grid-template-columns: 36px minmax(0, 1fr) minmax(0, 1fr) auto; grid-template-areas: "logo main main actions" "logo rate limit actions"; gap: 2px 12px; padding: 12px 0; border-bottom: 1px solid var(--line); border-radius: 0; background: transparent; }
+.loan-row--compact .loan-row__rank, .loan-row--compact .loan-row__status { display: none; }
+.loan-row--compact .provider-icon { grid-area: logo; align-self: center; }
+.loan-row--compact .loan-row__main { display: flex; flex-wrap: wrap; align-items: center; grid-area: main; gap: 2px 8px; }
+.loan-row--compact .loan-row__main b { font-size: 14.5px; }
+.loan-row--compact .loan-row__main small { flex: none; }
+.loan-row--compact .loan-row__tags li:nth-child(n+2) { display: none; }
+.loan-row--compact .loan-row__tags li { padding: 0; background: transparent; color: var(--mut2); font-size: 11.5px; font-weight: 500; }
+.loan-row--compact .loan-row__num { gap: 0; }
+.loan-row--compact .loan-row__num span { display: none; }
+.loan-row--compact .loan-row__num--rate { grid-area: rate; }
+.loan-row--compact .loan-row__num--limit { grid-area: limit; }
+.loan-row--compact .loan-row__num strong { font-size: 13.5px; }
+.loan-row--compact .loan-row__num .loan-row__rate { font-size: 14px; }
+.loan-row--compact .loan-row__actions { grid-area: actions; align-self: center; }
+@container (max-width: 520px) {
+  .loan-row--compact { grid-template-columns: 36px minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "logo main main" ". rate limit" ". actions actions"; row-gap: 6px; }
+}
