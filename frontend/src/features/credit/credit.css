@@ -106,8 +106,8 @@
 .shap-foot .hint { margin: 0; }
 
 /* 아래 두 칸 — 시뮬레이터 이동 | AI 쉬운 말로 보기 */
-/* 두 칸은 내용 길이만큼만(12/01) — 높이를 맞추면 짧은 AI 요약 카드 아래가 휑하게 빈다 */
-.credit-next { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-5); align-items: start; }
+/* 두 칸 높이를 같게(12/02) — 짧은 쪽 카드는 안쪽을 위·아래로 나눠 하단 안내가 카드 바닥에 붙는다 */
+.credit-next { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-5); align-items: stretch; }
 .credit-next > .card { min-width: 0; }
 .credit-next-card__title { margin: 0; color: var(--fg); font-size: 20px; font-weight: 800; line-height: 1.35; letter-spacing: -0.02em; }
 /* 시뮬레이터 이동 카드 — 위: 질문 | 버튼(사이 세로선), 아래: 예시 3줄(아이콘 · 이름/지금→바꾼 값 · 예상 변화 초록 칩) */

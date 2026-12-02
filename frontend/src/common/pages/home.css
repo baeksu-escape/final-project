@@ -339,3 +339,58 @@ a.dash-card:hover {
 .dash-start__steps li.is-on { color: var(--fg); background: var(--sel); }
 .dash-start__steps li.is-on b { background: var(--acc); color: var(--pri-fg); }
 .dash-start__steps li.is-done b { background: var(--mint); color: var(--pri-fg); }
+
+/* 한눈에 정돈(12/02) — 또래·직군 비교는 비교 분석 화면의 카드와 같은 모양(옅은 파랑 박스 16px · 차이 알약)을 줄인 것.
+   장식은 덜고 위계는 글자 크기·색으로 만든다: 제목·핵심 수치는 진하게, 부가 설명·태그는 작고 옅게. 파랑은 핵심 수치(점수·금리)에만 쓴다. */
+.peer-mini { container-type: inline-size; gap: 18px; font-variant-numeric: tabular-nums; }
+.peer-mini__head { display: grid; gap: 2px; }
+.peer-mini__headline { margin: 0; color: var(--fg); font-size: 18px; font-weight: 800; line-height: 1.4; letter-spacing: -0.02em; }
+.peer-mini__up { color: var(--mint); }
+.peer-mini__down { color: var(--bad); }
+.peer-mini__body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 20px; align-items: stretch; }
+.peer-mini__me { display: grid; align-content: center; gap: 4px; padding: 18px 20px; border-radius: 16px; background: color-mix(in srgb, var(--pri) 7%, var(--panel)); }
+.peer-mini__me > .hint { margin: 0; font-size: 12.5px; }
+.peer-mini__score { margin: 0; color: var(--pri); font-size: 30px; font-weight: 800; letter-spacing: -0.03em; white-space: nowrap; }
+.peer-mini__mine { display: grid; gap: 2px; margin-top: 8px; padding: 8px 12px; border-radius: 10px; background: var(--panel); color: var(--mut); font-size: 12px; }
+.peer-mini__mine b { color: var(--fg); }
+.peer-mini__mine .peer-mini__top { color: var(--pri); }
+.peer-mini__cmp { display: grid; align-content: center; }
+.peer-mini__cmp-head { display: flex; justify-content: space-between; gap: 8px; margin: 0 0 6px; color: var(--mut2); font-size: 11.5px; }
+.peer-mini__list { display: grid; margin: 0; padding: 0; list-style: none; }
+.peer-mini__list li { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 52px; border-top: 1px solid var(--line); }
+.peer-mini__name { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; min-width: 0; }
+.peer-mini__name b { color: var(--fg); font-size: 14px; font-weight: 700; }
+.peer-mini__name small { color: var(--mut); font-size: 12px; }
+.peer-mini__diff { min-width: 72px; padding: 4px 8px; border-radius: 999px; background: var(--panel2); color: var(--fg2); font-size: 13px; font-weight: 800; text-align: center; white-space: nowrap; }
+.peer-mini__diff.is-up { background: var(--ok-bg); color: var(--mint); }
+.peer-mini__diff.is-down { background: color-mix(in srgb, var(--bad) 10%, var(--panel)); color: var(--bad); }
+.peer-mini__foot { margin: 0; color: var(--mut2); font-size: 11.5px; }
+
+/* 내 점수 맞춤 대출상품 — 구분선 하나, 행은 박스 없이 얇은 선으로만 나눈다 */
+.peer-mini__loans { display: grid; gap: 2px; margin-top: auto; padding-top: 16px; border-top: 1px solid var(--line); }
+.peer-mini__loans-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 2px; }
+.peer-mini__loans-head h3 { margin: 0; color: var(--fg); font-size: 15px; font-weight: 800; }
+.peer-mini__loan-list { display: grid; }
+.peer-mini__loan-list .loan-row--compact:last-child { border-bottom: 0; padding-bottom: 0; }
+.peer-mini__loan-empty { display: grid; gap: 10px; padding: 12px 0 0; }
+.peer-mini__loan-empty p { margin: 0; color: var(--fg2); font-size: 13.5px; line-height: 1.5; }
+.peer-mini__loan-empty b { color: var(--fg); }
+.peer-mini__loan-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+@container (max-width: 440px) {
+  .peer-mini__body { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* 하단 서비스 바로가기 — 5색 파스텔 대신 흰 카드 한 가지, 파랑은 화살표에만. 분류 이름은 작은 회색, 설명은 진하게 */
+.dash-groups { gap: 16px; margin-top: 8px; }
+.dash-group,
+.dash-group--finance,
+.dash-group--loans,
+.dash-group--market,
+.dash-group--lounge { --tone: var(--pri); }
+.dash-group { min-height: 156px; padding: 24px; background: var(--panel); }
+.dash-group:hover { background: var(--panel); box-shadow: var(--shadow); }
+.dash-group__label { color: var(--mut); font-size: 13px; font-weight: 700; }
+.dash-group b { font-size: 16px; }
+.dash-group__items { color: var(--mut2); font-size: 13px; }
+.dash-group__arrow { top: 22px; right: 24px; }
+@media (prefers-reduced-motion: reduce) { .dash-group:hover { transform: none; } }

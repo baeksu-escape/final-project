@@ -9,6 +9,7 @@ import { ROLES } from '../config/roles.js'
 import { getHomePath } from '../auth/accessRules.js'
 import { fetchDiagnosisHistory } from '../../features/auth/api/diagnosisHistoryApi.js'
 import { fetchCreditReport } from '../../features/credit/api/creditApi.js'
+import PeerCompareMini from '../../features/comparison/components/PeerCompareMini.jsx'
 import './home.css'
 
 // UI 리뉴얼 — 로그인 후 홈. 내 점수(링)·점수 추이(곡선)·점수를 움직인 항목(막대)·다음 할 일·분류 바로가기를 넓게 보여 준다.
@@ -112,8 +113,8 @@ export default function HomePage() {
             )}
           </article>
 
-          {/* 자리 비워 둠: 다음에 해 볼 것 등 나중에 채울 카드 자리 */}
-          <article className="dash-card" aria-hidden="true" />
+          {/* 또래·직군 비교 축소형(12/02) — 상세는 비교 분석 화면 */}
+          <PeerCompareMini />
         </section>
 
         <section className="dash-grid dash-grid--mid">

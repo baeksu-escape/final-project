@@ -10,6 +10,7 @@ import { fetchCreditReport } from '../api/creditApi.js'
 import ScoreComparisonCard from '../components/ScoreComparisonCard.jsx'
 import CreditReportSummaryCard from '../components/CreditReportSummaryCard.jsx'
 import ShapFactorsCard from '../components/ShapFactorsCard.jsx'
+import { summaryChips } from '../components/summaryChips.js'
 import AiSummaryCard from '../../ai/components/AiSummaryCard.jsx'
 import '../credit.css'
 
@@ -92,7 +93,7 @@ export default function CreditReportPage() {
           <ShapFactorsCard shap={report.shap} alternativeScore={report.alternative?.score} />
           <div className="credit-next">
             <CreditReportSummaryCard />
-            <AiSummaryCard requestId={report.requestId} />
+            <AiSummaryCard requestId={report.requestId} chips={summaryChips(report)} />
           </div>
         </>
       )}

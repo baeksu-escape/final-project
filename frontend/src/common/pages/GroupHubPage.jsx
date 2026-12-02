@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { CountUp, ScoreRing } from '../components/viz.jsx'
+import { CountUp } from '../components/viz.jsx'
 import { NAV_GROUPS, PATHS } from '../config/navigation.js'
 import { useAuth } from '../auth/useAuth.js'
 import Button from '../components/Button.jsx'
@@ -8,6 +8,7 @@ import Notice from '../components/Notice.jsx'
 import ScoreGauge from '../../features/credit/components/ScoreGauge.jsx'
 import { fetchCreditReport } from '../../features/credit/api/creditApi.js'
 import { getScorePercentile } from '../../features/comparison/api/scorePercentileApi.js'
+import PeerPreview from '../../features/comparison/components/PeerPreview.jsx'
 import { forecastCashFlow, getCashFlowData } from '../../features/diagnosis/api/financeApi.js'
 import { getMemberFinancialHealth, getScenarioBase, recalculateMemberScenario } from '../../features/diagnosis/api/diagnosisApi.js'
 import { adaptAssetDebtData } from '../../features/diagnosis/adapters/financeAdapter.js'
@@ -160,12 +161,8 @@ const COPY = {
   comparison: {
     headline: '나와 비슷한 사람들은\n어느 정도일까요',
     body: '같은 직군·연령대 회원의 평균과 내 점수를 나란히 비교해, 내 위치와 차이를 한눈에 확인할 수 있어요.',
-    preview: ({ myScore, topPct, avgScore }) => (
-      <div className="hub-preview__rings">
-        <ScoreRing value={myScore} label="나" sub="대안 점수" />
-        <ScoreRing value={avgScore} label="같은 직군 평균" sub={`나는 상위 ${topPct.toFixed(1)}%`} tone="var(--line2)" />
-      </div>
-    ),
+    // 12/02 링 차트 대신 비교 분석 화면의 2단 구조(내 집단 평균 박스 | 평균 3줄과 차이)를 줄여 보여 준다
+    preview: ({ position }) => <PeerPreview position={position} />,
   },
   'asset-debt': {
     headline: '가진 것과 갚을 것,\n건강한 균형인가요',
@@ -299,7 +296,7 @@ export default function GroupHubPage({ groupKey }) {
       } else if (!Number.isInteger(response.myScore) || !Number.isFinite(workerGroup.topPct) || !Number.isFinite(workerGroup.avgScore)) {
         setPercentileState({ scope, status: 'error' })
       } else {
-        setPercentileState({ scope, status: 'ready', data: { myScore: response.myScore, topPct: workerGroup.topPct, avgScore: workerGroup.avgScore } })
+        setPercentileState({ scope, status: 'ready', data: { myScore: response.myScore, topPct: workerGroup.topPct, avgScore: workerGroup.avgScore, position: response } })
       }
     }).catch((error) => {
       if (active) setPercentileState({ scope, status: isMissingData(error) ? 'empty' : 'error' })
@@ -410,6 +407,8 @@ export default function GroupHubPage({ groupKey }) {
     setRetries((current) => ({ ...current, [retryKey]: current[retryKey] + 1 }))
   }
   if (!group) return null
+  // 함께 보면 좋아요 — 지금 보는 분류가 아닌, 하위 기능이 있는 다른 큰 분류(내 신용 ↔ 재무 진단)
+  const otherGroup = NAV_GROUPS.find((item) => item.key !== groupKey && item.items.length > 0 && ['credit', 'finance'].includes(item.key))
   return (
     <div className="hub">
       <header className="hub-hero">
@@ -451,15 +450,7 @@ export default function GroupHubPage({ groupKey }) {
                   ) : view.status === 'loading' ? (
                     <p className="hint" role="status">불러오는 중…</p>
                   ) : view.status === 'smallGroup' ? (
-                    <>
-                      {Number.isInteger(view.data?.myScore) && (
-                        <div className="hub-preview__rings">
-                          <ScoreRing value={view.data.myScore} label="나" sub="대안 점수" />
-                          <ScoreRing value={null} label="같은 직군 평균" sub="비교 회원 부족" tone="var(--line2)" />
-                        </div>
-                      )}
-                      <Notice type="info">같은 직군 회원이 {view.data?.minGroupSize}명 이상 모이면 평균과 내 위치를 보여 드려요.</Notice>
-                    </>
+                    <Notice type="info">같은 직군 회원이 {view.data?.minGroupSize}명 이상 모이면 평균과 내 위치를 보여 드려요.</Notice>
                   ) : view.status === 'empty' ? (
                     <p className="hint" role="status">
                       {['report', 'comparison', 'simulator'].includes(tab.key) ? '아직 점수가 없어요. ' : '입력하지 않은 항목이 있어요. '}
@@ -474,6 +465,26 @@ export default function GroupHubPage({ groupKey }) {
           </section>
         )
       })}
+
+      {/* 12/02 맨 아래 — 함께 보면 좋아요(다른 분류 · 이용 가이드) + 슬로건. 푸터는 공통 레이아웃이 그린다. */}
+      <section className="hub-more" aria-labelledby="hub-more-title">
+        <h2 id="hub-more-title" className="hub-more__title">함께 보면 좋아요</h2>
+        <div className="hub-more__cards">
+          {otherGroup && (
+            <Link to={otherGroup.path} className="hub-more__card">
+              <b>{otherGroup.label}</b>
+              <span>{otherGroup.description}</span>
+              <i aria-hidden="true">›</i>
+            </Link>
+          )}
+          <Link to={PATHS.DASHBOARD} className="hub-more__card">
+            <b>이용 가이드</b>
+            <span>처음이라면 세 단계로 내 점수를 받아 보세요</span>
+            <i aria-hidden="true">›</i>
+          </Link>
+        </div>
+        <p className="hub-more__slogan">금융 이력이 적어도,<br />나에게 맞는 길이 있어요</p>
+      </section>
     </div>
   )
 }
