@@ -8,7 +8,7 @@
 
 ## 상황에 맞는 실행 파일 선택
 
-- **일반적인 최초 준비:** `docs/spec/sql/setup_empty_db.sql` 하나를 F5로 실행한다. 그 파일이 원본 `avenue_ddl.sql`로 테이블을 만들고, `dummy_db/run_seed_only.sql`로 빈 시드 대상 테이블에 적재(FS-DRAFT 피처 39개·FS-V1 피처 38개 포함)한 뒤 `99_check.sql`로 결과를 보여 준다. 12/02 작성자가 로컬 빈 계정에서 이름 변경 전 파일(`setup_new_db.sql`)을 끝까지 실행했고, 오류 없이 끝났으며 `99_check`의 기대·실제 행 수가 일치했다(작성자 보고, 이름 변경 뒤에는 다시 실행하지 않음).
+- **일반적인 최초 준비:** `docs/spec/sql/setup_empty_db.sql` 하나를 F5로 실행한다. 그 파일이 원본 `avenue_ddl.sql`로 테이블을 만들고, `dummy_db/run_seed_only.sql`로 빈 시드 대상 테이블에 적재(FS-DRAFT 피처 39개·FS-V1 피처 38개 포함)한 뒤 `99_check.sql`로 결과를 보여 준다. 12/02 작성자가 로컬 빈 계정에서 `setup_empty_db.sql`(이름 변경 후)을 끝까지 실행했고, 오류 없이 끝났으며 `99_check`의 기대·실제 행 수가 모든 표에서 일치했다(작성자 보고). 이름 변경 전 파일(`setup_new_db.sql`)도 같은 결과였다.
 - **최신 테이블이 이미 있고 시드 대상만 비어 있음:** DDL을 다시 실행하지 않고 `run_seed_only.sql`만 실행한다. 기존 기준 데이터는 유지한다.
 - **데이터가 있는 DB의 구조 변경:** 해당 ALTER SQL만 적용한다. 이번 자산·대출 상태 변경은 아래 O-15 안내를 따른다. 기존 데이터 보정은 별도다.
 - **기존 DB의 상권 표 제거:** `../drop_unused_market_tables.sql`로 상권 전용 표 5개만 별도로 삭제한다. 최신 초기화 묶음은 이 5개 표를 만들거나 지우지 않는다.
