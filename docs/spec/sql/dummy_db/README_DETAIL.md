@@ -1,6 +1,6 @@
-# 서비스 DB DDL v0.3.2 더미 시드 — 상세
+> 짧은 안내는 [README.md](README.md)를 본다. 이 파일은 develop 원문 전문과 그 뒤의 정정 내용이다.
 
-> 짧은 안내는 [README.md](README.md)를 본다. 이 파일은 README에서 옮겨 둔 상세 내용이다.
+# 서비스 DB DDL v0.3.2 더미 시드 — 별도 개발 스키마 권장
 
 **기준 DDL은 `docs/spec/sql/avenue_ddl.sql`의 v0.3.2 기반 개정본(상권 5개 표 제거·빈 알림 표·평가 표본 표·채팅 표 2개 추가 후 50개 표)이다.** 옛 v2.4 묶음은 11/12 삭제했고 이력은 git에 남아 있다. 폴더·파일 이름에는 버전을 넣지 않고 버전은 문서에 적는다. 별도 Oracle 개발 사용자(스키마)에 적재하는 것을 권장한다.
 
@@ -8,7 +8,7 @@
 
 ## 상황에 맞는 실행 파일 선택
 
-- **일반적인 최초 준비:** 원본 `avenue_ddl.sql`로 테이블 생성 → 같은 스키마에서 `run_seed_only.sql`로 빈 시드 대상 테이블에 적재(FS-DRAFT 피처 39개·FS-V1 피처 38개, 금융 용어 21·질문 버튼 4·기준금리 34행 포함) → `99_check.sql` 결과 확인.
+- **일반적인 최초 준비:** 원본 `avenue_ddl.sql`로 테이블 생성 → 같은 스키마에서 `run_seed_only.sql`로 빈 시드 대상 테이블에 적재(FS-DRAFT 피처 39개·FS-V1 피처 38개 포함) → `99_check.sql` 결과 확인.
 - **최신 테이블이 이미 있고 시드 대상만 비어 있음:** DDL을 다시 실행하지 않고 `run_seed_only.sql`만 실행한다. 기존 기준 데이터는 유지한다.
 - **데이터가 있는 DB의 구조 변경:** 해당 ALTER SQL만 적용한다. 이번 자산·대출 상태 변경은 아래 O-15 안내를 따른다. 기존 데이터 보정은 별도다.
 - **기존 DB의 상권 표 제거:** `../drop_unused_market_tables.sql`로 상권 전용 표 5개만 별도로 삭제한다. 최신 초기화 묶음은 이 5개 표를 만들거나 지우지 않는다.
@@ -21,7 +21,7 @@
 
 `external_api/`는 INP-03(대안 데이터 불러오기)이 2차 mock 서버 전까지 읽는 기관 응답 더미(v3.6.1 형식, 회원 400명 전원)이며 형식은 `external_api/README.md`를 따른다.
 
-**11/30 시드 값 변경(N-05·N-12-2):** 시연 회원에도 학습 데이터 v3.7.0의 소득·지출 생성 규칙(지출 상한 제거, 소득 하한, 지출 비율 ×0.85·상한 0.9)을 적용하고 29세 이하의 총자산에 0.5를 곱했다(교육용 가정, `service_dummy_anchors.json`의 `young_asset_scale`). 바뀐 파일은 12(소득 49행)·14(총자산 242행)·15(지출 400행)·18(간편결제 2,182행)·19(사회보험 195행)와 `external_api/`의 간편결제·공공보험 응답이다. 행 수·ID, 계정·암호문·비밀번호, 대출·동의·신용 프로필은 그대로라 팀 키로 다시 만들지 않았다(5개 파일에는 암호화 값이 없다). **이미 시드를 적재한 DB**는 `../update_seed_user_input_v37.sql`을 실행한다. `build_db.py`는 활성 등급 구간 버전(CUT-0.4)의 3행만 `21_seed_score_band_offer.sql`에 쓴다. 폐기 버전까지 넣어 12행이 나오던 문제는 12/02에 고쳤다.
+**11/30 시드 값 변경(N-05·N-12-2):** 시연 회원에도 학습 데이터 v3.7.0의 소득·지출 생성 규칙(지출 상한 제거, 소득 하한, 지출 비율 ×0.85·상한 0.9)을 적용하고 29세 이하의 총자산에 0.5를 곱했다(교육용 가정, `service_dummy_anchors.json`의 `young_asset_scale`). 바뀐 파일은 12(소득 49행)·14(총자산 242행)·15(지출 400행)·18(간편결제 2,182행)·19(사회보험 195행)와 `external_api/`의 간편결제·공공보험 응답이다. 행 수·ID, 계정·암호문·비밀번호, 대출·동의·신용 프로필은 그대로라 팀 키로 다시 만들지 않았다(5개 파일에는 암호화 값이 없다). **이미 시드를 적재한 DB**는 `../update_seed_user_input_v37.sql`을 실행한다. `build_db.py`로 전체를 다시 만들 때는 `21_seed_score_band_offer.sql`이 3행이 아니라 12행으로 나오는 문제(등급 구간 버전 4개 × 3)가 있어 그 파일과 `99_check.sql`·`seed_report.json`의 차이를 확인한 뒤 커밋한다.
 
 ## 대출 없음 선택과 자산 미입력 (N-05-3·4·8, O-15 A안)
 
@@ -81,7 +81,7 @@ python -I -X utf8 docs/spec/sql/dummy_db/tools/build_db.py <service_dummy 폴더
    python -I -X utf8 docs/spec/sql/dummy_db/tools/build_db.py <service_dummy 폴더> docs/spec/sql/dummy_db --env-file "$env:USERPROFILE\avenue-secrets\avenue_dev.env"
    ```
 
-5. **커밋할 파일:** 이 폴더의 `00_drop_all.sql`, `01_create_tables.sql`, `10_seed_*.sql`~`29_seed_*.sql`, `99_check.sql`, `run_all.sql`(시드 적재용으로 바뀜), `run_seed_only.sql`, `seed_report.json`, `README.md`. env 파일은 절대 커밋하지 않는다.
+5. **커밋할 파일:** 이 폴더의 `00_drop_all.sql`, `01_create_tables.sql`, `10_seed_*.sql`~`26_seed_*.sql`, `99_check.sql`, `run_all.sql`(시드 적재용으로 바뀜), `run_seed_only.sql`, `seed_report.json`, `README.md`. env 파일은 절대 커밋하지 않는다.
 6. **키가 바뀌면** 4번을 다시 실행해 시드 전체를 새로 만들고 커밋한다. 이전 키로 만든 암호문·HMAC은 새 키로 복호화·검색되지 않는다. Spring도 같은 env 값을 써야 한다.
 
 **시연 계정(N-01-5):** 사용자는 직군별로 회원 ID 정렬 후 첫 회원 1명씩 3명이고, 관리자 1명을 새 행으로 추가해 모두 4개다. 네 계정은 같은 비밀번호를 쓴다.
@@ -122,7 +122,7 @@ python -I -X utf8 docs/spec/sql/dummy_db/tools/build_db.py <service_dummy 폴더
 
 **대출·동의 보존:** 전 회원에 대해 `USER_LOAN.MONTHLY_PAYMENT_AMT` 합계 = 원천 기준월 `debt_service_krw`를 검사한다(대출이 없으면 0). v0.3.2의 `USER_LOAN.CONSENT_ID`는 MANUAL이면 NULL, IMPORTED면 해당 LOANS 동의 ID로 연결한다. 저장소 시드의 IMPORTED 157행에는 동의 ID가 있다. 통신·간편결제·사회보험·신용 프로필의 IMPORTED 행과 USER_CONSENT는 응답 status와 무관하게 시작 동의 상태를 따른다. 동의 회원의 기관 응답이 OK가 아니면 정상 데이터로 간주하지 않고 중단한다.
 
-**점수대별 참고 범위(시연 가정, N-12·N-37):** 새 DB 상품의 `MIN_ALT_SCORE`는 은행(업권 0) 780, 상호금융(5) 665, 카드·저축은행·캐피탈(1·2·3) 0으로 둔다. 이는 실제 상품 심사 기준이 아니며 기존 상품 CSV 값은 바꾸지 않는다. 각 등급의 최저점 `MIN_SCORE`가 이 조건을 만족하는 상품만 모아 `SCORE_BAND_OFFER`의 최저/최고 금리와 최대 한도를 계산한다. `SCORE_BAND_OFFER`(21번 시드)는 활성 등급 구간 버전(`STATUS_CODE='ACTIVE'`, 현재 CUT-0.4)의 3행만 넣는다. 폐기된 버전의 구간은 넣지 않는다(12/02 결정, 이전 생성기는 12행을 냈다). 따라서 등급 내 모든 점수에서 해당 조건을 만족하는 범위다. 평균 금리는 그 최저·최고의 중간값으로 실제 고객 통계 평균이 아니다. 직군·소득 등 개별 신청 자격이나 승인 결과를 뜻하지 않는다.
+**점수대별 참고 범위(시연 가정, N-12·N-37):** 새 DB 상품의 `MIN_ALT_SCORE`는 은행(업권 0) 780, 상호금융(5) 665, 카드·저축은행·캐피탈(1·2·3) 0으로 둔다. 이는 실제 상품 심사 기준이 아니며 기존 상품 CSV 값은 바꾸지 않는다. 각 등급의 최저점 `MIN_SCORE`가 이 조건을 만족하는 상품만 모아 `SCORE_BAND_OFFER`의 최저/최고 금리와 최대 한도를 계산한다. 따라서 등급 내 모든 점수에서 해당 조건을 만족하는 범위다. 평균 금리는 그 최저·최고의 중간값으로 실제 고객 통계 평균이 아니다. 직군·소득 등 개별 신청 자격이나 승인 결과를 뜻하지 않는다.
 
 저장소 시드의 신용 프로필 318행에 카드 한도가 채워져 있다. `CARD_LIMIT_AMT`는 `(KC1000001 - L00000002) × 1000`원으로 계산하며 반올림하지 않는다. 원천 생성기의 총신용공여는 대출잔액·보증금액·카드 한도의 합이고 현재 보증 건수는 전원 0이다. 두 값 중 하나가 없거나 차이가 음수면 NULL이다. 보증금액이 생기면 이를 함께 빼야 한다. 이는 기존 시드의 가상 신용평가사 응답 매핑이며 프로필은 동의 회원의 `IMPORTED` 행이다. 1차 서비스에서는 신용평가사 API를 쓰지 않고 회원이 카드·신용 정보를 직접 입력하므로 `MANUAL`, `CONSENT_ID`는 NULL이다. 생성 보고서의 `card_spend_over_limit`는 월 사용액이 계산 한도를 초과한 행 수다. 재직/활동 기간 `WORK_PERIOD_MONTHS`는 시드 회원 400명 모두 나이·직군에 맞는 회원별 합성 값(3~371개월, 자영업자·프리랜서는 소득 12개월치에 맞춰 최소 12개월)이다(🆕 11/24, 계산식은 `build_db.py`의 `work_period_months`, 기존 DB는 `update_seed_user_work_period.sql`). 관리자 행은 NULL이다. `PASSWORD_HASH`는 시연 계정 4개(사용자 3·관리자 1)만 BCrypt 해시가 있고 나머지는 NULL이다.
 
@@ -134,7 +134,7 @@ python -I -X utf8 docs/spec/sql/dummy_db/tools/build_db.py <service_dummy 폴더
 
 ## 검사·적재
 
-생성기는 받은 DDL에서 타입·문자 길이·숫자 자릿수·NOT NULL·CHECK(Oracle NULL/UNKNOWN 포함)·PK·UNIQUE·복합 FK·조건부 UNIQUE INDEX를 읽어 검사한다. 모든 행 검증과 원천 대조가 끝나야 파일을 쓴다. SQL*Plus 2,499자 줄 제한도 생성 SQL에 적용한다. 당시 DDL v0.3.2는 11/12 범영 님이 Oracle 적재를 확인했으며 시드는 11/13 경환이 `run_all.sql`로 적재해 `99_check.sql`의 표 51개·표별 행 수 일치를 확인했다. 이는 상권 표 제거 전 기록이며, 현재 50개 표 개정본의 실제 Oracle 적재·삭제는 아직 확인하지 않았다.
+생성기는 받은 DDL에서 타입·문자 길이·숫자 자릿수·NOT NULL·CHECK(Oracle NULL/UNKNOWN 포함)·PK·UNIQUE·복합 FK·조건부 UNIQUE INDEX를 읽어 검사한다. 모든 행 검증과 원천 대조가 끝나야 파일을 쓴다. SQL*Plus 2,499자 줄 제한도 생성 SQL에 적용한다. 당시 DDL v0.3.2는 11/12 범영 님이 Oracle 적재를 확인했으며 시드는 11/13 경환이 `run_all.sql`로 적재해 `99_check.sql`의 표 51개·표별 행 수 일치를 확인했다. 이는 상권 표 제거 전 기록이며, 현재 47개 표 개정본의 실제 Oracle 적재·삭제는 아직 확인하지 않았다.
 
 성공한 출력의 `run_all.sql`은 `00_drop_all.sql` → 받은 DDL(내장 기준 INSERT 포함) → 회원·상품 시드 → FS-DRAFT·FS-V1 피처 시드 → `99_check.sql`을 실행한다. SQL Developer F5 또는 SQL*Plus `@run_all.sql`을 사용한다. `WHENEVER SQLERROR/OSERROR EXIT FAILURE ROLLBACK`이 있으나 **DDL과 이미 COMMIT한 데이터는 오류 후 ROLLBACK으로 되돌아오지 않는다.** 반드시 새 개발 스키마에서 실행한다.
 
@@ -153,3 +153,10 @@ python -B -m unittest discover -s docs/spec/sql/dummy_db/tools/tests -v
 전체 400명 검사도 실행하려면 `AVENUE_TEST_SERVICE_DUMMY`에 별도 재생성 원천 경로를 설정한다. 테스트 키로 만든 SQL은 테스트 임시 폴더에서만 사용한다.
 
 다음 사람 메모: 시드 재생성 후 00/99 비교 테스트가 자동으로 원래 바이트 비교로 돌아간다(재생성 전에는 건너뜀).
+
+## 정정·추가 (간략화 작업, FP-319)
+
+- 처음 준비는 [setup_new_db.sql](../setup_new_db.sql) 하나를 F5로 실행한다. 위 「일반적인 최초 준비」의 두 단계가 그 파일 안에서 차례로 실행된다.
+- 21번 시드는 활성 등급 구간 버전(`CUT-0.4`)의 3행만 쓴다. 위 "3행이 아니라 12행" 문장은 12/02에 고쳐졌다(이전 생성기는 12행을 냈다).
+- 현재 표는 50개 개정본이다. 위 "현재 47개 표 개정본"은 옛 값이다.
+- 생성기는 `10_seed_*.sql`~`29_seed_*.sql`(27~29 포함)을 묶는다. 위 "`10_seed_*.sql`~`26_seed_*.sql`"은 옛 값이다.
