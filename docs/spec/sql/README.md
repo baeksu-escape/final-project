@@ -8,7 +8,7 @@
 
 ## 처음 준비하는 경우 (새 로컬 DB)
 
-빈 Oracle 계정에서 [setup_new_db.sql](setup_new_db.sql) 하나를 SQL Developer에서 열어 F5로 실행한다. 이 파일이 표 50개와 기준 데이터를 만들고, 더미 시드를 적재한 뒤 `99_check.sql`로 행 수를 보여 준다. `docs/spec/sql/` 폴더 구조를 그대로 둔다. 암호화 키는 SQL 실행에 필요 없고 backend를 켤 때만 필요하다.
+빈 Oracle 계정에서 [setup_new_db.sql](setup_new_db.sql) 하나를 SQL Developer에서 열어 F5로 실행한다. 실행 후 맨 아래 `99_check.sql` 결과의 기대·실제 행 수가 기준 행 수와 같은지 확인한다. 빈 계정에서 `setup_new_db.sql`을 끝까지 실행한 기록은 저장소에 없다(검증 기록은 별도). 이 파일이 표 50개와 기준 데이터를 만들고, 더미 시드를 적재한 뒤 `99_check.sql`로 행 수를 보여 준다. `docs/spec/sql/` 폴더 구조를 그대로 둔다. 암호화 키는 SQL 실행에 필요 없고 backend를 켤 때만 필요하다.
 
 **B. (선택) 모델 0.3으로 점수 내기:** 선택 절차는 [README_DETAIL.md](README_DETAIL.md)의 「B. (선택) 실제 모델 0.3로 점수를 내려는 경우」 절을 본다.
 
@@ -18,7 +18,7 @@
 
 ## 공용 DB 적용 규칙
 
-팀원은 **로컬 DB**로 개발·테스트한다. 공용 DB(SQL Developer 접속 이름 BACKSU)는 최종 발표용이며 테스트에 쓰지 않는다.
+개발·단위 테스트는 **로컬 DB**에서 하고, 통합 테스트는 **공용 DB**(SQL Developer 접속 이름 BACKSU)에서 한다(팀 결정). 공용 DB는 최종 발표에도 쓴다.
 
 1. 기존 DB용 변경 SQL이 든 PR이 **병합되면 작성자가** 공용 DB에 실행하고, 맨 아래 확인 조회가 기대값과 같은지 본다.
 2. 실행한 뒤 **팀 디스코드 DB 변경 채널**에 한 줄(날짜 / 바뀐 것 / SQL / PR 번호)을 남기고, 그 글에 답글로 `공용 DB 적용 완료`를 단다. 형식은 [README_DETAIL.md](README_DETAIL.md).
