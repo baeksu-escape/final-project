@@ -3,7 +3,7 @@
 /* 모델 한쪽 점수 상자 */
 .credit-model__header { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; }
 .credit-model__header h3 { margin: 0; font-size: 17px; font-weight: 800; letter-spacing: -0.02em; }
-.credit-model__header p { margin: 2px 0 0; color: var(--mut); font-size: 13.5px; }
+.credit-model__header p { margin: 2px 0 0; color: var(--mut); font-size: var(--fs-sm); line-height: var(--lh-text); }
 
 /* 등급 배지 */
 .credit-grade { display: inline-flex; align-items: center; padding: 7px 16px; border-radius: 999px; font-size: 15px; font-weight: 800; white-space: nowrap; }

@@ -63,7 +63,7 @@ export default function LoanProductsPage() {
         <Button type="submit" variant="primary">내 한도 조회하기</Button>
       </form>
     </header>
-    <Notice>더미 상품 · 실제 상품 아님. UI 시연용 임시 자료이며 금리·한도는 같은 점수대의 참고 정보입니다. 점수 조건 충족은 대출 승인을 뜻하지 않습니다.</Notice>
+    <Notice>예시 상품이에요. 금리·한도는 참고용이고, 점수 조건 충족이 대출 승인을 뜻하지는 않아요.</Notice>
 
     <SegmentedControl label="상품 거르기" value={filter} onChange={setFilter} options={[
       { value: 'all', label: `전체 ${products.length}` }, { value: 'score', label: '점수 조건 충족' },

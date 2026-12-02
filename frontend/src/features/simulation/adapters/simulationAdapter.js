@@ -13,8 +13,8 @@ export const SLIDER_FIELDS = [
   { key: 'utilityUnpaidMonths', label: '공과금 미납 개월 수', min: 0, max: 12, unit: '개월' },
 ]
 export const MONEY_FIELDS = [
-  { key: 'cardLimitAmount', label: '카드 한도' },
-  { key: 'cardMonthlyUsage', label: '월 카드 사용액' },
+  { key: 'cardLimitAmount', label: '카드 한도', max: 999_999_999_999 },
+  { key: 'cardMonthlyUsage', label: '월 카드 사용액', max: 999_999_999_999 },
   { key: 'loanBalance', label: '대출 잔액' },
   { key: 'privateLenderBalance', label: '대부업 대출 잔액' },
 ]
@@ -46,6 +46,8 @@ const isStoredValue = (value) => Number.isSafeInteger(value) && value >= 0
 function isValidValue(key, value) {
   if (!Number.isSafeInteger(value) || value < 0) return false
   const slider = SLIDER_FIELDS.find((field) => field.key === key)
+  const money = MONEY_FIELDS.find((field) => field.key === key)
+  if (money?.max !== undefined && value > money.max) return false
   return !slider || value <= slider.max
 }
 
@@ -215,7 +217,7 @@ export function getInputErrors(values, baseline = null) {
     if (value === null || value === undefined) {
       if (!(baseline && baseline[key] == null)) errors[key] = '값을 입력해 주세요.'
     } else if (!(baseline && value === baseline[key] && isStoredValue(value)) && !isValidValue(key, value)) {
-      errors[key] = field.max === undefined ? '0 이상 정수로 입력해 주세요.' : `${field.min}~${field.max}${field.unit} 사이 정수로 입력해 주세요.`
+      errors[key] = field.max === undefined ? '0 이상 정수로 입력해 주세요.' : field.unit ? `${field.min}~${field.max}${field.unit} 사이 정수로 입력해 주세요.` : `0~${field.max.toLocaleString('ko-KR')}원 사이로 입력해 주세요.`
     }
   }
   if ((values?.cardLimitAmount == null) !== (values?.cardMonthlyUsage == null)) {

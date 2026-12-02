@@ -1,21 +1,16 @@
 /* N-18 신용케어 시뮬레이터 전용 스타일 — 문장형 조건(파랑 값 칩) → 이 점수가 되면 달라지는 것(흰 카드) → 감점 요인 → 대출 상품.
    기존 테마 토큰만 쓴다(주 색 --pri, 좋아짐 --mint, 나빠짐 --bad). 숫자는 모두 tabular-nums. */
 .sim-page { display: grid; gap: var(--sp-5); font-variant-numeric: tabular-nums; }
-.sim-hint { margin: 0; color: var(--mut); font-size: 13px; line-height: 1.55; }
-.sim-warn { margin: 0; color: var(--warn); font-size: 13px; }
+.sim-hint { margin: 0; color: var(--mut); font-size: var(--fs-sm); line-height: var(--lh-text); }
+.sim-warn { margin: 0; color: var(--warn); font-size: var(--fs-sm); line-height: var(--lh-text); }
 .sim-neg { color: var(--bad); }
 .sim-pos { color: var(--mint); }
 .sim-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
 .sim-reserve { visibility: hidden; }
 
-/* 맨 위 이동 줄 — 왼쪽 ‹ 내 신용, 오른쪽 영역별 영향도 › */
-.sim-topbar { display: flex; justify-content: space-between; align-items: center; gap: var(--sp-3); font-size: 14px; }
-.sim-topbar a { color: var(--fg2); text-decoration: none; font-weight: 600; }
-.sim-topbar a:hover { color: var(--pri); }
 
 /* 문장 카드 — 흰 면 위에 이름(파랑 작게) → 지금 점수 → 문장 */
 .sim-hero { display: grid; gap: var(--sp-3); padding: 32px clamp(20px, 4vw, 40px); border-radius: var(--r-lg); background: var(--panel); }
-.sim-hero__eyebrow { margin: 0; color: var(--pri); font-size: 14px; font-weight: 800; }
 .sim-hero__now { display: grid; gap: 4px; margin-top: var(--sp-3); }
 .sim-hero__now > p:first-child { margin: 0; color: var(--fg); font-size: 20px; font-weight: 700; }
 .sim-hero__now b { color: var(--pri); }
@@ -26,7 +21,7 @@
 .sim-line.is-focus { background: color-mix(in srgb, var(--pri) 6%, var(--panel)); }
 .sim-line__text { margin: 0; color: var(--fg); font-size: clamp(22px, 2.6vw, 32px); font-weight: 800; line-height: 1.6; letter-spacing: -0.03em; word-break: keep-all; }
 .sim-chip-value { display: inline-flex; align-items: center; margin: 0 2px; padding: 0 12px; border: 2px solid color-mix(in srgb, var(--pri) 35%, transparent); border-radius: 10px;
-  background: color-mix(in srgb, var(--pri) 8%, var(--panel)); color: var(--pri); font: inherit; line-height: 1.35; font-variant-numeric: tabular-nums; cursor: pointer;
+  background: color-mix(in srgb, var(--pri) 10%, var(--panel)); color: color-mix(in srgb, var(--pri) 78%, var(--fg)); font: inherit; font-weight: 800; line-height: 1.35; font-variant-numeric: tabular-nums; cursor: pointer;
   transition: border-color .15s, background .15s; }
 .sim-chip-value:hover, .sim-chip-value.is-open { border-color: var(--pri); }
 .sim-chip-value.is-changed { border-color: var(--pri); background: var(--pri); color: var(--pri-fg); }
@@ -44,38 +39,76 @@
 .sim-line__state { align-self: center; font-size: 13px; font-weight: 500; letter-spacing: 0; }
 
 /* 조절 칸 — 값 칩 바로 아래 회색 면: 이름·현재 값 → [−] 값 [+] + 빠른 선택(또는 금액 칸) */
-.sim-edit { display: grid; gap: var(--sp-3); margin: var(--sp-2) 0 var(--sp-3); padding: var(--sp-4); border-radius: var(--r); background: var(--panel2); }
+.sim-edit { display: grid; gap: var(--sp-3); margin: var(--sp-2) 0 var(--sp-3); padding: var(--sp-4); border: 1px solid color-mix(in srgb, var(--pri) 28%, var(--panel)); border-radius: var(--r); background: color-mix(in srgb, var(--pri) 4%, var(--panel)); }
 .sim-edit__count { display: grid; gap: var(--sp-2); }
 .sim-edit__head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px var(--sp-3); }
 .sim-edit__label { color: var(--fg); font-size: 14px; font-weight: 700; }
 .sim-edit__row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); }
 .sim-stepper { display: inline-grid; grid-template-columns: 36px minmax(72px, auto) 36px; align-items: center; gap: 6px; padding: 4px; border-radius: 999px; background: var(--panel); }
-.sim-stepper button { width: 36px; height: 36px; border: 0; border-radius: 50%; background: var(--panel2); color: var(--fg); font-family: inherit; font-size: 18px; font-weight: 700; cursor: pointer; }
+.sim-stepper button { width: 36px; height: 36px; border: 0; border-radius: 50%; background: color-mix(in srgb, var(--pri) 12%, var(--panel)); color: var(--pri); font-family: inherit; font-size: 18px; font-weight: 700; cursor: pointer; }
 .sim-stepper button:hover:not(:disabled) { color: var(--pri); }
 .sim-stepper button:disabled { opacity: .4; cursor: not-allowed; }
 .sim-stepper b { color: var(--fg); font-size: 17px; text-align: center; font-variant-numeric: tabular-nums; }
 .sim-stepper small { margin-left: 2px; color: var(--mut); font-size: 12px; font-weight: 600; }
 .sim-presets { display: flex; flex-wrap: wrap; gap: 6px; }
-.sim-presets button { min-width: 64px; min-height: 36px; padding: 4px 12px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--panel); color: var(--fg2);
+.sim-presets button { min-width: 64px; min-height: 36px; padding: 4px 12px; border: 1px solid var(--pri); border-radius: var(--r-sm); background: var(--panel); color: var(--fg2);
   font: inherit; font-size: 13.5px; font-variant-numeric: tabular-nums; cursor: pointer; }
-.sim-presets button:hover { border-color: var(--line2); color: var(--fg); }
-.sim-presets button[aria-pressed="true"] { border-color: var(--pri); background: color-mix(in srgb, var(--pri) 8%, var(--panel)); color: var(--pri); font-weight: 700; }
+.sim-presets button:hover { border-color: var(--pri); background: color-mix(in srgb, var(--pri) 8%, var(--panel)); color: var(--fg); }
+.sim-presets button[aria-pressed="true"] { border-color: var(--pri); background: var(--pri); color: var(--pri-fg); font-weight: 700; }
 .sim-edit__money { display: grid; gap: 4px; max-width: 360px; }
+/* 카드 한도 | 월 카드 사용액 — 문장 속 두 칩과 1:1로 나란히(좁은 화면에서만 세로). 메모·기본값 버튼은 가로 전체 */
+.sim-edit--pair { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--sp-5); }
+.sim-edit--pair > :not(.sim-edit__money) { grid-column: 1 / -1; }
+.sim-edit--pair .sim-edit__money { max-width: none; }
+@media (max-width: 640px) { .sim-edit--pair { grid-template-columns: 1fr; } }
+.sim-edit .money-input__control { border: 1px solid color-mix(in srgb, var(--pri) 45%, var(--panel)); background: var(--panel); color: var(--fg); font-variant-numeric: tabular-nums; }
+.sim-edit .money-input__control:focus { border-color: var(--pri); }
+.sim-edit .form-field__label { color: var(--fg2); font-weight: 700; }
 .sim-edit .field-error { margin: 0; }
 
 /* 조건 더하기 줄 — 왼쪽 이름, 가운데 + 칩, 오른쪽 되돌리기 */
 .sim-add { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); margin-top: var(--sp-4); padding-top: var(--sp-4); border-top: 1px solid var(--line); }
 .sim-add__label { color: var(--mut); font-size: 13px; font-weight: 600; }
 .sim-add__chips { display: flex; flex: 1 1 auto; flex-wrap: wrap; gap: 6px; }
-.sim-add__chip { padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); color: var(--fg2); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.sim-add__chip { padding: 6px 12px; border: 1px solid color-mix(in srgb, var(--pri) 45%, var(--panel)); border-radius: 999px; background: var(--panel); color: var(--fg2); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
 .sim-add__chip:hover { border-color: var(--pri); color: var(--pri); }
-.sim-reset { display: inline-flex; align-items: center; gap: 4px; padding: 6px 8px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--fg2); font: inherit; font-size: 13px; cursor: pointer; }
-.sim-reset svg { width: 15px; height: 15px; }
-.sim-reset:hover { background: var(--panel2); color: var(--fg); }
+/* 전체 초기화 — 결과 줄 오른쪽. 처음 상태면 옅은 회색(누를 수 없음), 바꾼 조건이 있으면 진한 면에 흰 글씨 */
+/* 문장 + 줄 도구 — 문장 바로 뒤에 [↺ 기본값으로]·[×]를 붙인다(오른쪽 끝에 흩어지지 않게) */
+.sim-line__main { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; }
+/* 조절 박스 안 [기본값으로] — 오른쪽 아래, 흰 바탕 + 파랑 라인 */
+.sim-edit__actions { display: flex; justify-content: flex-end; gap: 8px; justify-self: end; }
+.sim-edit__ok { display: inline-flex; align-items: center; min-height: 34px; padding: 0 18px; border: 1px solid var(--pri); border-radius: 999px; background: var(--pri); color: var(--pri-fg);
+  font: inherit; font-size: var(--fs-sm); font-weight: 700; cursor: pointer; transition: background .15s; }
+.sim-edit__ok:hover { background: color-mix(in srgb, var(--pri) 86%, #000); }
+.sim-edit__ok:focus-visible { outline: 3px solid color-mix(in srgb, var(--pri) 40%, transparent); outline-offset: 2px; }
+.sim-edit__reset { display: inline-flex; align-items: center; gap: 5px; justify-self: end; min-height: 34px; padding: 0 14px; border: 1px solid var(--pri); border-radius: 999px; background: var(--panel); color: var(--fg2);
+  font: inherit; font-size: var(--fs-sm); font-weight: 700; cursor: pointer; transition: background .15s, color .15s; }
+.sim-edit__reset svg { width: 15px; height: 15px; }
+.sim-edit__reset:hover { background: var(--pri); color: var(--pri-fg); }
+.sim-line__tools { display: inline-flex; align-items: center; gap: 6px; transition: opacity .15s; }
+.sim-line__tools.is-quiet { opacity: 0; }
+.sim-line:hover .sim-line__tools.is-quiet, .sim-line:focus-within .sim-line__tools.is-quiet { opacity: 1; }
+@media (hover: none) { .sim-line__tools.is-quiet { opacity: 1; } }
+.sim-line__tool { display: inline-flex; align-items: center; gap: 4px; min-height: 34px; padding: 0 12px; border: 1px solid color-mix(in srgb, var(--pri) 45%, var(--panel)); border-radius: 999px; background: var(--panel); color: var(--fg2);
+  font: inherit; font-size: var(--fs-sm); font-weight: 700; cursor: pointer; transition: border-color .15s, color .15s, background .15s; }
+.sim-line__tool svg { width: 15px; height: 15px; }
+.sim-line__tool--icon { width: 34px; padding: 0; justify-content: center; }
+.sim-line__tool:hover { border-color: var(--pri); background: var(--sel); color: var(--pri); }
+.sim-line__tool:focus-visible { outline: 3px solid color-mix(in srgb, var(--pri) 40%, transparent); outline-offset: 2px; }
+.sim-line--done .sim-line__main { opacity: .5; transition: opacity .2s ease, color .2s ease; }
+.sim-line--done:hover .sim-line__main, .sim-line--done:focus-within .sim-line__main, .sim-line--done.is-open .sim-line__main, .sim-line--done.is-focus .sim-line__main { opacity: 1; }
+.sim-add .sim-reset { margin-left: auto; }
+.sim-line__result-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-3); }
+.sim-reset { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 6px; min-height: 42px; padding: 0 18px; border: 1px solid color-mix(in srgb, var(--pri) 30%, var(--panel)); border-radius: 999px; background: var(--panel); color: var(--mut);
+  font: inherit; font-size: 15px; font-weight: 700; white-space: nowrap; cursor: not-allowed; transition: background .15s, color .15s, border-color .15s; }
+.sim-reset svg { width: 16px; height: 16px; }
+.sim-reset.is-active { border-color: var(--fg); background: var(--fg); color: var(--panel); cursor: pointer; }
+.sim-reset.is-active:hover { border-color: var(--fg2); background: var(--fg2); }
+.sim-reset:focus-visible { outline: 3px solid color-mix(in srgb, var(--pri) 40%, transparent); outline-offset: 2px; }
 
 /* 이 점수가 되면 달라지는 것 — 흰 카드. 제목 줄 오른쪽 등급, 0~1000 점수 막대, 숫자 3칸 */
 .sim-outlook { position: relative; }
-.sim-outlook__grade { position: absolute; top: 28px; right: 28px; margin: 0; color: var(--mut); font-size: 13px; }
+.sim-outlook__grade { position: absolute; top: 28px; right: 28px; margin: 0; color: var(--mut); font-size: var(--fs-sm); }
 .sim-outlook__grade b { color: var(--fg); }
 .sim-scale { position: relative; padding: 34px 0 4px; }
 .sim-scale__track { position: relative; height: 8px; border-radius: 999px; background: var(--panel2); }
@@ -96,9 +129,9 @@
 .sim-scale__axis { display: flex; justify-content: space-between; margin-top: 8px; color: var(--mut2); font-size: 12px; }
 .sim-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-3); margin: var(--sp-4) 0 0; }
 .sim-metrics > div { display: grid; align-content: start; gap: 4px; min-width: 0; padding: var(--sp-4) var(--sp-5); border-radius: var(--r); background: var(--panel2); }
-.sim-metrics dt { color: var(--mut); font-size: 13px; font-weight: 600; }
+.sim-metrics dt { color: var(--fg2); font-size: var(--fs-sm); font-weight: 600; }
 .sim-metrics dd { margin: 0; color: var(--fg); font-size: clamp(22px, 2.4vw, 30px); font-weight: 800; letter-spacing: -0.03em; white-space: nowrap; }
-.sim-metrics__sub { color: var(--mut); font-size: 12.5px; }
+.sim-metrics__sub { color: var(--mut); font-size: var(--fs-sm); line-height: var(--lh-text); }
 /* N-18-5 금융 이력 영향 · 대안 데이터 영향 — 2칸, 이름 왼쪽·점수 오른쪽 */
 .sim-impacts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-3); margin: var(--sp-3) 0 0; }
 .sim-impacts > div { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-2); padding: var(--sp-3) var(--sp-5); border-radius: var(--r); background: var(--panel2); }

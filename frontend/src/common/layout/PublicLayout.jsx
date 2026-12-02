@@ -1,3 +1,5 @@
+import logoLockup from '../../assets/logo-lockup.png'
+import logoLockupDark from '../../assets/logo-lockup-dark.png'
 import { useEffect } from 'react'
 import { Link, Outlet, useLocation } from 'react-router-dom'
 import { getHomePath } from '../auth/accessRules.js'
@@ -25,8 +27,8 @@ export default function PublicLayout() {
       {showBar && <header className="public-bar">
         <div className="public-bar__inner">
           <Link to={PATHS.HOME} className="app-header__brand">
-            <span className="app-header__logo" aria-hidden="true">A</span>
-            <span className="app-header__name">Avenue</span>
+            <img className="brand-lockup brand-lockup--light app-header__lockup" src={logoLockup} alt="Avenue" />
+            <img className="brand-lockup brand-lockup--dark app-header__lockup" src={logoLockupDark} alt="" />
           </Link>
           <MegaNav groups={NAV_GROUPS} label="서비스 메뉴" hrefFor={hrefFor} isActive={(group) => findNavGroup(pathname)?.key === group.key} />
           <div className="public-bar__actions">

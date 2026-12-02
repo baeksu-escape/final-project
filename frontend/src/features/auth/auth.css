@@ -1298,17 +1298,6 @@
   text-decoration: none;
 }
 
-.auth-split__logo span {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 9px;
-  background: var(--pri);
-  color: var(--pri-fg);
-  font-size: 17px;
-}
-
 /* [로그인]과 소셜 로그인 사이 — 얇은 선 가운데 '또는' */
 .auth-or {
   display: flex;

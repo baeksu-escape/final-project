@@ -38,9 +38,9 @@ public class ScenarioService {
     static final BigDecimal MIN_RATE_PCT_POINT = new BigDecimal("-5");
     static final BigDecimal MAX_RATE_PCT_POINT = new BigDecimal("10");
     static final BigDecimal MIN_INCOME_PCT = new BigDecimal("-100");
-    static final BigDecimal MAX_INCOME_PCT = new BigDecimal("100");
-    static final BigDecimal MIN_EXPENSE_PCT = new BigDecimal("-50");
-    static final BigDecimal MAX_EXPENSE_PCT = new BigDecimal("100");
+    static final BigDecimal MAX_INCOME_PCT = new BigDecimal("1000");
+    static final BigDecimal MIN_EXPENSE_PCT = new BigDecimal("-100");
+    static final BigDecimal MAX_EXPENSE_PCT = new BigDecimal("1000");
 
     /**
      * 적자일 때 부족액에 쓸 수 있다고 보는 총자산 비율(%). 저장된 자산은 총자산 하나뿐이라(전세보증금·자동차 등 포함) 일부만 쓸 수 있다고 본다.
@@ -86,9 +86,9 @@ public class ScenarioService {
         BigDecimal ratePctPoint = checkRange(req.getRatePctPoint(), MIN_RATE_PCT_POINT, MAX_RATE_PCT_POINT,
                 "ratePctPoint", "금리 변화는 -5~+10%p 사이로 입력해 주세요.");
         BigDecimal incomePct = checkRange(req.getIncomePct(), MIN_INCOME_PCT, MAX_INCOME_PCT,
-                "incomePct", "소득 변화는 -100~+100% 사이로 입력해 주세요.");
+                "incomePct", "소득 변화는 -100~+1000% 사이로 입력해 주세요.");
         BigDecimal expensePct = checkRange(req.getExpensePct(), MIN_EXPENSE_PCT, MAX_EXPENSE_PCT,
-                "expensePct", "지출 변화는 -50~+100% 사이로 입력해 주세요.");
+                "expensePct", "지출 변화는 -100~+1000% 사이로 입력해 주세요.");
 
         Baseline b = loadBaseline(userId);
         return calculate(b, ratePctPoint, incomePct, expensePct);

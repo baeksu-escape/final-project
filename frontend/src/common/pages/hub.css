@@ -454,6 +454,7 @@
 .hub-more__card b { color: var(--fg); font-size: 18px; font-weight: 800; }
 .hub-more__card span { color: var(--mut); font-size: 14px; line-height: 1.5; }
 .hub-more__card i { position: absolute; top: 50%; right: 24px; color: var(--pri); font-size: 28px; font-style: normal; transform: translateY(-50%); }
+.hub-more__accent { color: var(--pri); }
 .hub-more__slogan { margin: 32px 0 16px; color: var(--fg); font-size: clamp(26px, 4vw, 40px); font-weight: 800; line-height: 1.3; letter-spacing: -0.03em; text-align: center; }
 @media (max-width: 720px) {
   .hub-more { width: calc(100% - 32px); margin-top: 40px; }

@@ -1,3 +1,6 @@
+import { useLayoutEffect, useRef } from 'react'
+import logoLockup from '../../assets/logo-lockup.png'
+import logoLockupDark from '../../assets/logo-lockup-dark.png'
 import { Link, NavLink, useLocation } from 'react-router-dom'
 import { canSeeMainMenu } from '../auth/accessRules.js'
 import { useAuth } from '../auth/useAuth.js'
@@ -29,14 +32,36 @@ export default function AppHeader() {
 
   const isActive = (group) => currentGroup?.key === group.key
 
+  // 세부 메뉴 묶음의 가운데를 선택된 큰 분류(.mega__link) 글자의 가운데에 맞춘다. 화면 밖으로 잘리지 않게 양쪽 여백 안으로 묶는다(clamp).
+  const tabsRef = useRef(null)
+  useLayoutEffect(() => {
+    const place = () => {
+      const tabs = tabsRef.current
+      const link = document.querySelector('.mega__link[aria-current="page"]')
+      const inner = tabs?.parentElement
+      if (!tabs || !link || !inner) return
+      const style = getComputedStyle(inner)
+      const padLeft = parseFloat(style.paddingLeft) || 0
+      const room = inner.clientWidth - padLeft - (parseFloat(style.paddingRight) || 0)
+      const box = link.getBoundingClientRect()
+      const left = box.left + box.width / 2 - (inner.getBoundingClientRect().left + padLeft) - tabs.offsetWidth / 2
+      tabs.style.setProperty('--subnav-left', `${Math.round(Math.min(Math.max(left, 0), Math.max(room - tabs.offsetWidth, 0)))}px`)
+    }
+    place()
+    window.addEventListener('resize', place)
+    document.fonts?.ready.then(place)
+    return () => window.removeEventListener('resize', place)
+  }, [pathname, showMenu, subItems.length])
+
   return (
     <>
       <header className="app-header">
         <div className="app-header__inner">
           {/* 로고는 로그인한 뒤에도 메인(홍보) 페이지로 간다 */}
           <Link to={PATHS.HOME} className="app-header__brand">
-            <span className="app-header__logo" aria-hidden="true">A</span>
-            <span className="app-header__name">Avenue{admin && <small> 관리자</small>}</span>
+            <img className="brand-lockup brand-lockup--light app-header__lockup" src={logoLockup} alt="Avenue" />
+            <img className="brand-lockup brand-lockup--dark app-header__lockup" src={logoLockupDark} alt="" />
+            {admin && <span className="app-header__name"><small>관리자</small></span>}
           </Link>
           {showMenu && <MegaNav groups={groups} label={admin ? '관리자 메뉴' : '주 메뉴'} isActive={isActive} />}
           <div className="app-header__user">
@@ -58,9 +83,11 @@ export default function AppHeader() {
         {showMenu && subItems.length > 0 && (
           <nav className="app-subnav" aria-label={`${currentGroup.label} 세부 메뉴`}>
             <div className="app-subnav__inner">
-              {subItems.map((tab) => (
-                <NavLink key={tab.key} to={tab.path} className="app-subnav__link">{tab.label}</NavLink>
-              ))}
+              <div className="app-subnav__tabs" ref={tabsRef}>
+                {subItems.map((tab) => (
+                  <NavLink key={tab.key} to={tab.path} className="app-subnav__link">{tab.label}</NavLink>
+                ))}
+              </div>
             </div>
           </nav>
         )}

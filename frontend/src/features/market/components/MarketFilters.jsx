@@ -52,8 +52,7 @@ export default function MarketFilters({ metrics, metricKey, onMetric, categories
       {/* 1차 시연 후속: 고른 지표의 뜻을 마우스를 올리지 않아도 보이게 한 줄로 적는다 */}
       {selected && (
         <p className="market-filters__desc" role="status">
-          <b>{selected.metric.name}</b> — {selected.metric.desc} · {selected.metric.dir < 0 ? '낮을수록 좋음' : '높을수록 좋음'} · 서울 평균{' '}
-          <span className="market-num">{formatMetric(selected.metric, selected.seoul)}</span>
+          <b>{selected.metric.name}</b> {selected.metric.desc}. {selected.metric.dir < 0 ? '낮을수록 좋아요' : '높을수록 좋아요'}
         </p>
       )}
       <div className="market-filters__row">
