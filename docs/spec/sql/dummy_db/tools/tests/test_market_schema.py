@@ -91,10 +91,12 @@ class MarketSchemaTests(unittest.TestCase):
         self.assertEqual(report['rows']['DIM_FEATURE'], 77)
         self.assertEqual([line[2:] for line in files['run_all.sql'].decode('utf-8').splitlines() if line.startswith('@@')],
                          ['00_drop_all.sql', '01_create_tables.sql', '25_seed_dim_feature_fs_draft.sql',
-                          '26_seed_dim_feature_fs_v1.sql', '99_check.sql'])
+                          '26_seed_dim_feature_fs_v1.sql', '27_seed_glossary_term.sql', '28_seed_chatbot_preset_question.sql',
+                          '29_seed_policy_rate.sql', '99_check.sql'])
         seed_only = files['run_seed_only.sql'].decode('utf-8')
         self.assertEqual([line[2:] for line in seed_only.splitlines() if line.startswith('@@')],
-                         ['25_seed_dim_feature_fs_draft.sql', '26_seed_dim_feature_fs_v1.sql', '99_check.sql'])
+                         ['25_seed_dim_feature_fs_draft.sql', '26_seed_dim_feature_fs_v1.sql', '27_seed_glossary_term.sql',
+                          '28_seed_chatbot_preset_question.sql', '29_seed_policy_rate.sql', '99_check.sql'])
         self.assertIn("'DIM_FEATURE'", seed_only)
         self.assertEqual(files['00_drop_all.sql'].decode('utf-8'),
                          (DB_DIR / '00_drop_all.sql').read_text(encoding='utf-8'))

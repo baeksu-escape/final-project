@@ -229,8 +229,31 @@ class RunAllRuleTests(unittest.TestCase):
         self.assertIn('RAISE_APPLICATION_ERROR(-20002',script)
         self.assertIn('RAISE_APPLICATION_ERROR(-20003',script)
         for name in seeds:
-            table = 'DIM_FEATURE' if name.startswith('2') and '_seed_dim_feature_fs_' in name else name.split('_seed_',1)[1][:-4].upper()   # 피처 세트별 시드(25 FS-DRAFT, 26 FS-V1)
+            table = 'DIM_FEATURE' if name.startswith('2') and '_seed_dim_feature_fs_' in name else 'FACT_POLICY_RATE' if name=='29_seed_policy_rate.sql' else name.split('_seed_',1)[1][:-4].upper()   # 피처 세트별 시드(25 FS-DRAFT, 26 FS-V1), 29 기준금리는 파일 이름과 표 이름이 달라 따로 적는다
             self.assertIn("'"+table+"'",script)
+
+
+class ReferenceSeedTests(unittest.TestCase):
+    """N-30-1·N-32-1·N-17 기준 데이터 세 파일이 생성 묶음·최초 적재 검사·행 수 기대값에 들어가는지 확인한다(원천 자료 불필요)."""
+    def test_reference_seeds_are_bundled_and_counted(self):
+        """27~29는 루트 원본과 바이트 같고, 26 뒤·99 앞에 놓이며, 행 수 기대값 21·4·34를 99_check에 쓴다."""
+        tables,_=db.parse_ddl(DDL.read_text(encoding='utf-8-sig'))
+        empty={name:[] for name in tables}
+        files,_=db.bundle_files(DDL.read_bytes(),tables,empty,empty,[])
+        refs=[('27_seed_glossary_term.sql','add_glossary_term.sql','GLOSSARY_TERM',21),
+              ('28_seed_chatbot_preset_question.sql','add_chatbot_preset_question.sql','CHATBOT_PRESET_QUESTION',4),
+              ('29_seed_policy_rate.sql','add_policy_rate_bok_base_rate.sql','FACT_POLICY_RATE',34)]
+        seed_only=files['run_seed_only.sql'].decode('utf-8')
+        calls=[line[2:] for line in seed_only.splitlines() if line.startswith('@@')]
+        self.assertEqual(calls[-4:],[name for name,_,_,_ in refs]+['99_check.sql'])
+        self.assertLess(calls.index('26_seed_dim_feature_fs_v1.sql'),calls.index(refs[0][0]))
+        check=files['99_check.sql'].decode('utf-8')
+        for copy,source,table,rows in refs:
+            self.assertEqual(files[copy],(SCRIPT.parents[2]/source).read_bytes(),copy)
+            self.assertEqual(files[copy],(DDL.parent/copy).read_bytes(),copy)
+            self.assertIn(f"SELECT '{table}' AS TABLE_NAME, {rows} AS EXPECTED",check)
+            self.assertIn(f"'{table}'",seed_only)
+        self.assertIn(f"@@27_seed_glossary_term.sql",files['run_all.sql'].decode('utf-8'))
 
 
 class PrivacyTests(unittest.TestCase):
