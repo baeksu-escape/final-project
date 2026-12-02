@@ -957,7 +957,7 @@ ML-04의 그 밖의 오류를 화면에 전달하는 규칙(FP-170 구현). 시�
 - 인증: 로그인 필요(보안 설정 "그 밖의 `/api/**`"). 토큰이 없으면 `401 UNAUTHORIZED`다. 회원 데이터를 읽지 않으므로 관리자 계정도 부를 수 있다.
 - 요청 값은 없다. 사전 전체를 **용어 이름 순서**(`ORDER BY TERM`)로 한 번에 돌려준다(수십 행).
 - 사전이 비어 있어도 오류가 아니라 `{ "terms": [] }`다. 화면은 사전에 없는 말을 원래 말 그대로 보여 준다.
-- 기준 데이터: [`docs/spec/sql/add_glossary_term.sql`](../sql/add_glossary_term.sql)(합성 교육용 문구 21개, 다시 실행해도 됨). dummy_db 시드(run_seed_only.sql)에 들어 있어 setup_new_db.sql 한 번 실행으로 함께 적재된다. 공용 DB는 PR 작성자가 병합 후 실행한다(sql README 「공용 DB 적용 규칙」).
+- 기준 데이터: [`docs/spec/sql/add_glossary_term.sql`](../sql/add_glossary_term.sql)(합성 교육용 문구 21개, 다시 실행해도 됨). dummy_db 시드(run_seed_only.sql)에 들어 있어 setup_empty_db.sql 한 번 실행으로 함께 적재된다. 공용 DB는 PR 작성자가 병합 후 실행한다(sql README 「공용 DB 적용 규칙」).
 
 응답 `200`:
 
@@ -992,7 +992,7 @@ ML-04의 그 밖의 오류를 화면에 전달하는 규칙(FP-170 구현). 시�
 - **AI를 부르지 않고 질문 횟수도 줄지 않는다**(N-32-1). 호출 기록(`CHATBOT_QUESTION_LOG`)을 남기지 않는다. 화면은 한 번 받아 두고 버튼을 누를 때 받아 둔 `answer`를 보여 주면 된다.
 - 🆕 11/26 창을 처음 열 때 남은 자유 질문 횟수를 보여 주도록 `remainingCount`·`dailyLimit`을 함께 준다(값은 HELP-03과 같은 기준, 기록을 읽기만 함).
 - 등록된 버튼이 없으면 오류가 아니라 `{ "presets": [], ... }`다.
-- 기준 데이터: [`docs/spec/sql/add_chatbot_preset_question.sql`](../sql/add_chatbot_preset_question.sql)(합성 교육용 문구 4개, 표시 순서 1~4 기준으로 다시 실행해도 됨). dummy_db 시드(run_seed_only.sql)에 들어 있어 setup_new_db.sql 한 번 실행으로 함께 적재된다. 공용 DB 실행은 병합 후 PR 작성자(광희)가 한다(🆕 11/23 규칙).
+- 기준 데이터: [`docs/spec/sql/add_chatbot_preset_question.sql`](../sql/add_chatbot_preset_question.sql)(합성 교육용 문구 4개, 표시 순서 1~4 기준으로 다시 실행해도 됨). dummy_db 시드(run_seed_only.sql)에 들어 있어 setup_empty_db.sql 한 번 실행으로 함께 적재된다. 공용 DB 실행은 병합 후 PR 작성자(광희)가 한다(🆕 11/23 규칙).
 - 자유 질문은 아래 「N-32-2 용어 도우미 자유 질문 (HELP-03)」 절에 있다 🆕 11/26.
 
 응답 `200`:
