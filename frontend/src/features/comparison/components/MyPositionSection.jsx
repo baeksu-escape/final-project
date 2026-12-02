@@ -71,10 +71,10 @@ export default function MyPositionSection() {
             {avg !== null && <small>점</small>}
           </p>
           <p className="hint num">{(cell?.memberCount ?? 0).toLocaleString('ko-KR')}명 기준</p>
-          <p className="peer__mine num">
-            내 점수 <b>{position.myScore}점</b>
-            {cell && <> · <MyPlace group={cell} minGroupSize={position.minGroupSize} /></>}
-          </p>
+          <div className="peer__mine num">
+            <span className="peer__mine-score">내 점수<b>{position.myScore}점</b></span>
+            {cell && <span><MyPlace group={cell} minGroupSize={position.minGroupSize} /></span>}
+          </div>
         </div>
         <ul className="peer__list">
           {/* FP-318 검수: 오른쪽 차이는 내 집단 평균 − 각 평균(내 집단 평균 기준)이다. 줄마다 왼쪽의 '평균보다 n점'(내 점수 기준)과 헷갈리지 않게 머리 줄로 알린다. */}
@@ -87,15 +87,17 @@ export default function MyPositionSection() {
             return (
               <li key={label} className="peer__row">
                 <span>
-                  <b>{label}</b>
-                  <small className="num">{base === null ? '—' : `${base.toFixed(1)}점`}</small>
+                  <span className="peer__name">
+                    <b>{label}</b>
+                    <small className="num">{base === null ? '—' : `${base.toFixed(1)}점`}</small>
+                  </span>
                   {group && (
                     <small className="peer__place num">
                       {group.memberCount.toLocaleString('ko-KR')}명 중 <MyPlace group={group} minGroupSize={position.minGroupSize} />
                     </small>
                   )}
                 </span>
-                <b className={`num peer__diff${diff > 0 ? ' cmp-dir--up' : diff < 0 ? ' cmp-dir--down' : ''}`}>
+                <b className={`num peer__diff${diff > 0 ? ' cmp-dir--up' : diff < 0 ? ' cmp-dir--down' : ''}`} title={`내 집단 평균 − ${label}`}>
                   {diff === null ? '—' : diff === 0 ? '같음' : `${diff > 0 ? '+' : '−'}${Math.abs(diff).toFixed(1)}점`}
                 </b>
               </li>
@@ -103,7 +105,7 @@ export default function MyPositionSection() {
           })}
         </ul>
       </div>
-      <p className="hint">
+      <p className="peer__note">
         서비스에 쓰는 모델({position.modelVersion})로 점수를 낸 회원끼리 비교합니다(본인 포함, 탈퇴 회원 제외). 직군·연령대는 점수를 낼 때의 값이며,
         합성 데이터로 만든 참고 값입니다.
       </p>

@@ -11,7 +11,24 @@ const EMPTY = Object.freeze([])
 // 가상은행·가상신협은 bank, 그 밖(저축은행·카드·캐피탈)은 savings 배너 테마를 쓴다. 서버 응답에는 없는 화면 값이다.
 const providerTheme = (name) => (name.startsWith('가상은행') || name.startsWith('가상신협') ? 'bank' : 'savings')
 // 서버 상품에 화면 전용 값(배너 테마·점수 상한)을 붙인다.
-const toProduct = (item) => ({ ...item, providerTheme: providerTheme(item.providerName ?? ''), maxScore: 1000 })
+// 가상 기관명 뒤의 구분 알파벳(가상카드 A·가상저축은행 B …)은 화면에 보이지 않게 뗀다(12/02). 상품은 상품명으로 구분하고, DB·서버 값은 그대로 둔다. 테마는 원래 이름으로 정한다.
+const displayProvider = (name) => name.replace(/\s+[A-Z]$/, '')
+// 업권(아이콘·색 구분용) — 가상저축은행은 '가상은행'으로 시작하지 않아 순서에 상관없지만, 긴 이름부터 본다.
+const providerSector = (name) => (name.startsWith('가상저축은행') ? 'savings' : name.startsWith('가상은행') ? 'bank' : name.startsWith('가상신협') ? 'coop'
+  : name.startsWith('가상카드') ? 'card' : name.startsWith('가상캐피탈') ? 'capital' : 'etc')
+const toProduct = (item) => ({ ...item, providerName: displayProvider(item.providerName ?? ''), providerTheme: providerTheme(item.providerName ?? ''), providerSector: providerSector(item.providerName ?? ''), maxScore: 1000 })
+
+// 한눈에 '내 점수 맞춤 대출상품'용 추천 — 점수 조건과 내 직군이 맞는 상품 중, 업권(은행·저축은행·카드 …)이 겹치지 않게 업권마다 금리가 가장 낮은 것을 고른다.
+// 업권이 count보다 적으면 남은 상품을 금리 낮은 순으로 채운다. 시뮬레이터 하단 추천(selectRecommendations)과 별개다.
+export function pickDiverseRecommendations(products, score, workerTypeCode, count = 3) {
+  if (!Number.isInteger(score) || !workerTypeCode) return []
+  const eligible = products.filter((product) => matchesLoanScore(product, score) && product.workerTypeCodes?.includes(workerTypeCode))
+    .sort((a, b) => a.rateMinPct - b.rateMinPct)
+  const bestPerSector = []
+  for (const product of eligible) if (!bestPerSector.some((picked) => picked.providerSector === product.providerSector)) bestPerSector.push(product)
+  const picked = bestPerSector.slice(0, count)
+  return [...picked, ...eligible.filter((product) => !picked.includes(product))].slice(0, count)
+}
 
 // N-37-1 LOAN-01 대출 상품 전체 목록(PRODUCT_ID 순)을 조회한다. 필터·정렬은 화면에서 한다.
 export async function getLoanProducts() {

@@ -30,7 +30,8 @@ function errorMessage(error) {
 // N-31-2 AI 요약 카드 — RPT-04로 평가 한 건을 3문장으로 요약해 보여 준다.
 // 12/01 범영 결정: 리포트를 열면 바로 요약을 불러온다(버튼을 누르지 않아도). 이미 저장된 요약이 있으면 서버가 AI를 다시 부르지 않고 바로 돌려주고,
 // 처음 한 번만 AI가 만든다. 실패하면 [다시 시도] 버튼을 보여 준다(AI_UNAVAILABLE은 다시 눌러도 같아 버튼을 숨긴다).
-export default function AiSummaryCard({ requestId }) {
+// chips: [{ text, tone }] — 요약 상자 아래 핵심 진단 칩(없으면 안 그린다). 만드는 곳은 credit/components/summaryChips.js
+export default function AiSummaryCard({ requestId, chips = [] }) {
   const [summary, setSummary] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
@@ -70,8 +71,15 @@ export default function AiSummaryCard({ requestId }) {
     <Card title="쉬운 말로 보기" className="ai-summary-card">
       {summary ? (
         <>
-          <div className="panel-sunk">
-            <p className="ai-summary-card__text">{highlightSummary(summary)}</p>
+          <div className="ai-summary-card__main">
+            <div className="panel-sunk">
+              <p className="ai-summary-card__text">{highlightSummary(summary)}</p>
+            </div>
+            {chips.length > 0 && (
+              <ul className="ai-summary-card__chips" aria-label="핵심 진단 요약">
+                {chips.map((chip) => <li key={chip.text} className={`ai-chip ai-chip--${chip.tone}`}>{chip.text}</li>)}
+              </ul>
+            )}
           </div>
           <p className="hint">AI가 만든 요약이라 틀릴 수 있어요 · 점수에 작용한 정도이지 원인은 아니에요</p>
         </>
