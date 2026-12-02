@@ -8,7 +8,7 @@
 
 ## 처음 준비하는 경우 (새 로컬 DB)
 
-빈 Oracle 계정에서 [setup_empty_db.sql](setup_empty_db.sql) 하나를 SQL Developer에서 열어 F5로 실행한다. 실행 후 맨 아래 `99_check.sql` 결과의 기대·실제 행 수가 기준 행 수와 같은지 확인한다. 빈 계정에서 `setup_empty_db.sql`을 끝까지 실행한 기록은 저장소에 없다(검증 기록은 별도). 이 파일이 표 50개와 기준 데이터를 만들고, 더미 시드를 적재한 뒤 `99_check.sql`로 행 수를 보여 준다. `docs/spec/sql/` 폴더 구조를 그대로 둔다. 암호화 키는 SQL 실행에 필요 없고 backend를 켤 때만 필요하다.
+빈 Oracle 계정에서 [setup_empty_db.sql](setup_empty_db.sql) 하나를 SQL Developer에서 열어 F5로 실행한다. 실행 후 맨 아래 `99_check.sql` 결과의 기대·실제 행 수가 기준 행 수와 같은지 확인한다. 12/02 작성자가 로컬 빈 계정에서 이름 변경 전 파일(`setup_new_db.sql`)을 끝까지 실행했고, 오류 없이 끝났으며 `99_check`의 기대·실제 행 수가 일치했다(작성자 보고, 이름 변경 뒤에는 다시 실행하지 않음). 이 파일이 표 50개와 기준 데이터를 만들고, 더미 시드를 적재한 뒤 `99_check.sql`로 행 수를 보여 준다. `docs/spec/sql/` 폴더 구조를 그대로 둔다. 암호화 키는 SQL 실행에 필요 없고 backend를 켤 때만 필요하다.
 
 **B. (선택) 모델 0.3으로 점수 내기:** 선택 절차는 [README_DETAIL.md](README_DETAIL.md)의 「B. (선택) 실제 모델 0.3로 점수를 내려는 경우」 절을 본다.
 
