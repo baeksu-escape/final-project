@@ -753,7 +753,11 @@ def build_seed_rows(source, tables, base_rows, keys, demo_password=None):
             for order,text in enumerate(copy[4],1):
                 add('LOAN_PRODUCT_FEATURE',dict(PRODUCT_ID=index,DISPLAY_ORDER=order,FEATURE_TEXT=text))
         else: missing.append('LOAN_PRODUCT_FEATURE')
-    for index,band in enumerate(rows['SCORE_GRADE_BAND'],1):
+    # 점수대 오퍼(SCORE_BAND_OFFER)는 활성 등급 구간 버전(STATUS_CODE='ACTIVE')의 구간만 쓴다. 활성 버전이 정확히 1개가 아니면 멈춘다.
+    active_versions=[v['CUTOFF_VERSION'] for v in rows['SCORE_CUTOFF_VERSION'] if v['STATUS_CODE']=='ACTIVE']
+    if len(active_versions)!=1: raise ValueError('활성 등급 구간 버전은 정확히 1개여야 합니다')
+    active_bands=[b for b in rows['SCORE_GRADE_BAND'] if b['CUTOFF_VERSION']==active_versions[0]]
+    for index,band in enumerate(active_bands,1):
         # N-12·N-37 구간 최저점에서도 신청 조건을 만족하는 더미 상품만 모아 참고 범위를 계산한다.
         eligible=[r for r in generated['LOAN_PRODUCT'] if r['MIN_ALT_SCORE']<=band['MIN_SCORE']]
         if not eligible: raise ValueError('점수대에 해당하는 더미 상품이 없음')
