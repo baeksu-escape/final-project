@@ -49,6 +49,8 @@ public class NaverOAuthClient implements SocialOAuthClient {
                 .queryParam("response_type", "code")
                 .queryParam("client_id", keys.getClientId().trim())
                 .queryParam("redirect_uri", redirectUri)
+                // N-01-6 팀 합의: 버튼을 누를 때마다 네이버 로그인을 새로 하게 한다(재인증).
+                .queryParam("auth_type", "reauthenticate")
                 .queryParam("state", state)
                 .encode()
                 .build()

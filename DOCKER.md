@@ -129,6 +129,7 @@ Docker Desktop을 로그인할 때 켜려면 Settings → General → "Start Doc
 - 간편 로그인 — `application.properties`의 모드를 따른다. 🆕 12/01 FP-291
   - **개발용(DEV, 기본)**: 가짜 제공자라 따로 등록할 것이 없다. 끝나면 `http://localhost:18888/oauth/callback`으로 돌아온다.
   - **실제 연동(REAL, Google·카카오·네이버)**: 컨테이너의 콜백 주소가 `http://localhost:18888/oauth/callback`(STS·Vite와 다름)이라, 각 제공자 콘솔의 리디렉션 URI에 이 주소도 등록해야 한다. 클라이언트 ID·시크릿(`AVENUE_SOCIAL_GOOGLE_CLIENT_ID` 등)은 `.env`에 적으면 backend로 넘어간다. 값이 없으면 그 제공자 버튼만 "쓸 수 없음"으로 돌아온다. 자세한 것은 `backend/src/main/resources/application.properties.example`.
+  - **다른 PC·기기에서 시연(ngrok 등 공개 https 주소)** 🆕 12/03: Google은 `192.168.x.x` 같은 사설 IP·http 콜백을 막는다(`device_id and device_name are required for private IP`). `ngrok http 18888`로 받은 `https://xxxx.ngrok-free.app`을 쓰려면 `.env`에 `AVENUE_AUTH_SOCIAL_CALLBACKURL=https://xxxx.ngrok-free.app/oauth/callback`과 `AVENUE_CORS_ALLOWEDORIGINS=https://xxxx.ngrok-free.app`(견본은 `.env.example`)을 적고 `docker compose up -d`로 backend를 다시 만든다. 같은 콜백 주소를 세 제공자 콘솔에도 등록하고 그 주소로 접속한다. CORS 줄이 없으면 로그인 POST가 403이다. 끝나면 두 줄을 지우고 다시 `docker compose up -d`(기본 `localhost:18888`로 돌아온다). 서비스가 인터넷에 공개되므로 시연 때만 켠다.
 - 시뮬레이터·신용 리포트 계산 결과는 저장되지 않는다(시연 계산). 모델 파일·DB만 같으면 STS로 켠 것과 같은 숫자가 나온다.
 
 ## 7. 시연 전 확인 (12/07)
