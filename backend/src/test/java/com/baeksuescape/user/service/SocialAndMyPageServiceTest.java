@@ -199,12 +199,13 @@ class SocialAndMyPageServiceTest {
         assertThat(myPage.profile(7L).profile().phone()).isNull();
     }
 
+    // FP-322 가림 해제(MEM-02)를 없앴다 — 내 정보 응답 어디에도 원래 이름·휴대폰·이메일이 없고, 원래 값을 주는 서비스 메서드도 없다.
     @Test
-    void 가림_해제는_비밀번호가_맞을_때만_원래_값을_준다() {
+    void 내_정보_응답에는_원래_값이_없고_가림_해제_메서드도_없다() {
         given(userMapper.selectById(7L)).willReturn(UserFixtures.user(7L, "employee"));
-        assertThat(codeOf(() -> myPage.unmask(7L, new MyPageDtos.Unmask("wrong1234")))).isEqualTo("400 INVALID_PASSWORD");
-        assertThat(myPage.unmask(7L, new MyPageDtos.Unmask(PASSWORD)).profile())
-                .isEqualTo(new MyPageDtos.UnmaskedProfile("홍길동", "010-1234-5678", "employee@example.com"));
+        assertThat(myPage.profile(7L).toString()).doesNotContain("홍길동", "01012345678", "010-1234-5678", "employee@example.com");
+        assertThat(java.util.Arrays.stream(MyPageService.class.getMethods()).map(java.lang.reflect.Method::getName))
+                .doesNotContain("unmask");
     }
 
     @Test

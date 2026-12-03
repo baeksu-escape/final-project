@@ -8,7 +8,6 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
-import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
@@ -48,11 +47,7 @@ public class MyPageController {
         return myPageService.profile(user.userId());
     }
 
-    // MEM-02 N-04-2 가림 해제
-    @PostMapping("/profile/unmask")
-    public MyPageDtos.UnmaskedResponse unmask(@AuthenticationPrincipal AuthUser user, @RequestBody MyPageDtos.Unmask request) {
-        return myPageService.unmask(user.userId(), request);
-    }
+    // FP-322 MEM-02 가림 해제(POST /profile/unmask)는 마이페이지 내정보의 비밀번호 확인과 함께 없앴다. 원래 이름·휴대폰·이메일을 주는 경로는 없다.
 
     // MEM-03 N-04-3 이메일 변경
     @PutMapping("/email")

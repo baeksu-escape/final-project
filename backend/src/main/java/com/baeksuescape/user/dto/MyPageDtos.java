@@ -15,16 +15,7 @@ public final class MyPageDtos {
     public record ProfileResponse(Profile profile) {
     }
 
-    // MEM-02 가림 해제 결과(원래 값, 휴대폰은 010-1234-5678 꼴).
-    public record UnmaskedProfile(String name, String phone, String email) {
-    }
-
-    public record UnmaskedResponse(UnmaskedProfile profile) {
-    }
-
-    // MEM-02 가림 해제 요청
-    public record Unmask(String password) {
-    }
+    // FP-322 MEM-02 가림 해제(원래 값 응답·요청 DTO)는 경로와 함께 없앴다.
 
     // MEM-03 이메일 변경
     public record EmailChange(

@@ -351,14 +351,16 @@ class UserApiContractTest {
                 .andExpect(jsonPath("$.profile.jobType").value("EMPLOYEE"));
     }
 
+    // FP-322 가림 해제 경로(MEM-02 POST /profile/unmask)는 없앴다 — 비밀번호를 보내도 원래 값을 주지 않는다(성공 응답 없음).
     @Test
-    void 가림_해제_이메일_비밀번호_변경과_직군_선택() throws Exception {
-        given(myPageService.unmask(eq(7L), any())).willReturn(new MyPageDtos.UnmaskedResponse(
-                new MyPageDtos.UnmaskedProfile("홍길동", "010-1234-5678", "employee@example.com")));
+    void 가림_해제_경로는_없다() throws Exception {
         mvc.perform(asUser(json(post("/api/members/me/profile/unmask"), "{\"password\":\"demo1234\"}")))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.profile.phone").value("010-1234-5678"));
+                .andExpect(result -> assertThat(result.getResponse().getStatus()).isIn(404, 405))
+                .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("profile"))));
+    }
 
+    @Test
+    void 이메일_비밀번호_변경과_직군_선택() throws Exception {
         mvc.perform(asUser(json(put("/api/members/me/email"), "{\"email\":\"new@example.com\",\"emailVerificationToken\":\"t\"}")))
                 .andExpect(status().isOk()).andExpect(content().json("{}"));
         mvc.perform(asUser(json(put("/api/members/me/password"), "{\"currentPassword\":\"demo1234\",\"newPassword\":\"newpass99\"}")))
