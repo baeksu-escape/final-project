@@ -7,7 +7,7 @@ import java.util.regex.Pattern;
 public final class AccountRules {
 
     public static final int BIRTH_YEAR_MIN = 1930;
-    public static final int MIN_SIGNUP_AGE = 20;
+    public static final int MIN_SIGNUP_AGE = 19;
     public static final int NICKNAME_MIN = 2;
     // N-02-1 닉네임: 한글(완성형)·영문·숫자 2~7자(11/18 화면 확인 후속, 프론트 validation.js NICKNAME_PATTERN과 같음).
     // DDL(2~12자)보다 좁게 막는 것이라 새로 가입할 때만 적용한다. 관리자 자동 닉네임('관리자'+4자리)은 이 검사를 거치지 않는다.
@@ -113,7 +113,7 @@ public final class AccountRules {
         return digits != null && PHONE.matcher(digits).matches();
     }
 
-    // 가입할 수 있는 가장 늦은 출생연도(올해 − 20). 팀 결정 A안: 생일은 따지지 않는다.
+    // 가입할 수 있는 가장 늦은 출생연도(올해 − 19, 연 나이 19세 이상, FP-325). 팀 결정 A안: 생일은 따지지 않는다.
     public static int maxBirthYear(int thisYear) {
         return thisYear - MIN_SIGNUP_AGE;
     }
