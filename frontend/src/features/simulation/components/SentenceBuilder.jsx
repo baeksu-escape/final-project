@@ -62,7 +62,7 @@ export default function SentenceBuilder({ lines, values, baseline, inputErrors, 
               <div id={panelId} className={`sim-edit${line.money && line.keys.length > 1 ? ' sim-edit--pair' : ''}`} role="group" aria-label={`${line.chip} 조절`}>
                 {line.money ? line.keys.map((key) => (
                   <div key={key} className="sim-edit__money">
-                    <MoneyInput label={MONEY_LABELS[key]} value={values[key]} onChange={(v) => onChange(key, v)} error={inputErrors[key]} placeholder="미입력"
+                    <MoneyInput label={MONEY_LABELS[key]} value={values[key]} onChange={(v) => onChange(key, v)} error={inputErrors[key]} placeholder="미입력" max={MONEY_MAX[key]}
                       onBlur={() => { if (MONEY_MAX[key] !== undefined && values[key] > MONEY_MAX[key]) onChange(key, MONEY_MAX[key]) }} />
                     <span className="sim-hint">내 현재 값 {Number.isSafeInteger(baseline?.[key]) ? `${baseline[key].toLocaleString('ko-KR')}원` : '없음'}{MONEY_MAX[key] !== undefined && ` · 최대 ${MONEY_MAX[key].toLocaleString('ko-KR')}원`}</span>
                   </div>

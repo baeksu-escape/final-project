@@ -5,7 +5,8 @@ import FieldError from './FieldError.jsx'
 // 금액 입력(원 단위) — 화면에는 천 단위 쉼표로 보이고, onChange에는 숫자(원)를, 비우면 null을 넘긴다. 숫자 외 문자는 무시하고 15자리를 넘는 입력은 받지 않는다. 막힌 입력은 칸 테두리를 잠깐 빨갛게 표시한다(이유는 화면 낭독기로 읽음).
 // 사용 예: <MoneyInput label="월 소득" value={income} onChange={setIncome} error={errors.income} />
 // onBlur(선택): 칸을 벗어날 때 부른다 — 범위를 넘은 값을 경계값으로 맞추는 화면이 쓴다.
-export default function MoneyInput({ label, value, onChange, onBlur, error, name, placeholder, disabled = false }) {
+// max(선택): 이 값(원)을 넘는 입력은 받지 않는다 — 넘게 치거나 붙여 넣으면 그 입력을 되돌리고 안내한다.
+export default function MoneyInput({ label, value, onChange, onBlur, max, error, name, placeholder, disabled = false }) {
   const id = useId()
   const errorId = `${id}-error`
   const blockedId = `${id}-blocked`
@@ -47,6 +48,13 @@ export default function MoneyInput({ label, value, onChange, onBlur, error, name
 
   // 숫자만 변환해 기존 숫자·null 계약으로 전달하고, 값이 같아 다시 그려지지 않아도 커서를 복원한다.
   const updateValue = (input, rawText, cursor, insertedText = null) => {
+    if (max !== undefined && (parseDigits(rawText) ?? 0) > max) {
+      input.value = text
+      input.setSelectionRange(previousSelection.current.start, previousSelection.current.end)
+      cursorRef.current = null
+      showBlocked(`최대 ${max.toLocaleString('ko-KR')}원까지 입력할 수 있어요.`)
+      return
+    }
     if ((rawText.match(/\d/g) ?? []).length > 15) {
       input.value = text
       input.setSelectionRange(previousSelection.current.start, previousSelection.current.end)

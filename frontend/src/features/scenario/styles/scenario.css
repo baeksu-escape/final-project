@@ -6,7 +6,6 @@
 .sc-heading p { margin: 0; color: var(--mut); }
 .sc-hint { margin: 0; color: var(--mut); font-size: var(--fs-sm); line-height: var(--lh-text); }
 .sc-neg { color: var(--bad); }
-.sc-pos { color: var(--mint); }
 .sc-mut { color: var(--mut); }
 .sc-num, .sc-num-text { font-variant-numeric: tabular-nums; }
 

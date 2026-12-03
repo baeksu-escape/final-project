@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef } from 'react'
-import logoLockup from '../../assets/logo-lockup.png'
-import logoLockupDark from '../../assets/logo-lockup-dark.png'
+import logoLockup from '../../assets/logo-wordmark.png'
+import logoLockupDark from '../../assets/logo-wordmark-dark.png'
 import { Link, NavLink, useLocation } from 'react-router-dom'
 import { canSeeMainMenu } from '../auth/accessRules.js'
 import { useAuth } from '../auth/useAuth.js'
