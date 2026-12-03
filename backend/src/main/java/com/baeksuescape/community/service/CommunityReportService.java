@@ -10,8 +10,8 @@ import static com.baeksuescape.community.service.CommunityCodes.VISIBLE;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
-import java.util.Objects;
 import java.util.List;
+import java.util.Objects;
 
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
@@ -109,7 +109,6 @@ public class CommunityReportService {
             notificationService.notifyQuietly(target.ownerUserId(), "REPORT_RESULT", "내 " + noun + "이 신고가 쌓여 숨겨졌어요", content, link);
         }
         List<Long> reporterUserIds = reportMapper.selectReporterUserIdsByTarget(target.targetType(), target.targetId());
-        if (reporterUserIds == null) return;
         reporterUserIds.stream().filter(Objects::nonNull).distinct()
                 .filter(userId -> !Objects.equals(userId, target.ownerUserId()))
                 .forEach(userId -> notificationService.notifyQuietly(userId, "REPORT_RESULT",
