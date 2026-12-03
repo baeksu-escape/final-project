@@ -3,7 +3,7 @@
 > A팀(우찬·경환) API의 요청·응답 상세다. 관리: A팀. 작성 규칙은 [README](README.md) 3장, 전체 목록과 ID는 [API 정의서](api_definition.md)에 있다.
 >
 > - **원본:** 우찬 님 「A팀 API 명세 — 반영 요청(11/16)」. develop `bfe6b94`(PR #50·#52·#53 병합 후)의 실제 Spring Controller·DTO에서 뽑은 내용이다. 🆕 11/18 이 파일로 옮겼다(그 전에는 정의서에 요약만 있었다). 그 뒤 코드가 바뀌면 A팀이 이 파일을 고친다.
-> - 🆕 최근 변경 (12/03, FP-322): MEM-02 가림 해제는 비밀번호 확인 없이 본인만(요청 본문 없음). MEM-09 `POST /api/members/me/job-change` 추가 — 마이페이지 직군 변경은 [점수 산출하기] 때 확정. MEM-05는 첫 선택·입력 저장 전 다시 고르기만 받고, 저장한 회원은 409 `JOB_TYPE_LOCKED`(다시 사용)
+> - 🆕 최근 변경 (12/03, FP-322): MEM-02 가림 해제는 비밀번호 확인 없이 본인만(요청 본문 없음). MEM-09 `POST /api/members/me/job-change` 추가 — 마이페이지 직군 변경은 [점수 산출하기] 때 확정. MEM-05는 첫 선택·입력 저장 전 다시 고르기만 받고, 저장한 회원은 409 `JOB_TYPE_LOCKED`(다시 사용). MEM-09의 이미 쓰인 requestId는 직군 변경 재전송일 때만 처음 결과, 일반 산출 번호 등은 409 `REQUEST_ID_CONFLICT`
 > - 🆕 최근 변경 (12/01, FP-291 리뷰): 연결 키 30분(AUTH-05·06), AUTH-06 소셜 가입 중 동시 연결 409 `SOCIAL_ALREADY_LINKED`(가입 전체 되돌림), 시작 주소 같은 IP 1분 30회 초과면 콜백 `error=social_busy`
 > - 🆕 최근 변경 (12/01, FP-291 3차): 간편 로그인 REAL 모드에 카카오·네이버 추가(Google과 같은 state·nonce·502 규칙). AUTH-04 응답 `profile.nickname` 추가(카카오 닉네임, 이메일은 `null`일 수 있음)
 > - 🆕 최근 변경 (12/01, FP-291): 간편 로그인 REAL 모드(Google) — 시작 주소가 Google로 보내고, AUTH-04 요청에 `state`·`nonce` 추가(REAL 필수, 2차: 시작한 브라우저만 교환 — 로그인 CSRF 막기, 시작 주소 `?nonce=`), 새 오류 400 `INVALID_SOCIAL_STATE`·`SOCIAL_PROVIDER_NOT_CONFIGURED`, 502 `SOCIAL_PROVIDER_FAILED`, REAL 응답 `devMode: false`(AUTH-04·05)
@@ -152,7 +152,7 @@
 | MEM-06 | `GET /api/members/me/diagnoses` | — | [B팀 명세서](api_spec_b.md) 3-4 | ↗ B팀(범영) 구현 완료(FP-142), A팀 화면 연결됨 🆕 11/18 |
 | MEM-07 | `DELETE /api/members/me` | `{ password }` | `{}` | ✅ |
 | MEM-08 | `PATCH /api/members/me/nickname` | `{ nickname }` | `{}` | ✅ 🆕 11/23 FP-222 규칙은 AUTH-06과 같다(한글·영문·숫자 2~7자, '탈퇴'로 시작 불가, 틀리면 400 `INVALID_INPUT` `nickname` 칸). 지금 닉네임과 같으면 400 `SAME_NICKNAME`(`nickname` 칸), 다른 회원이 쓰면 409 `DUPLICATE_NICKNAME`(저장 직전 겹침도 같음). 화면은 AUTH-13으로 먼저 확인한다 |
-| MEM-09 | `POST /api/members/me/job-change` | `{ requestId, jobType, input }` (input은 INP-02 본문) | RPT-01과 같음 | ✅ 🆕 12/03 FP-322 N-04-8 마이페이지 직군 변경은 새 직군으로 데이터를 모두 입력하고 [점수 산출하기]를 마쳐야 확정된다. 한 트랜잭션으로 직군 변경 → 입력 저장(INP-02 규칙) → 점수 산출(RPT-01)을 하고 SCORED일 때만 남긴다(NOT_SCORABLE·오류면 모두 되돌리고 응답은 그대로). 입력 기준월이 저장한 가장 최근 기준월보다 앞이면 400 `INVALID_INPUT`(`baseMonth`), 같은 직군 400 `SAME_JOB_TYPE`, 그사이 바뀜 409 `JOB_TYPE_ALREADY_SELECTED`, 입력 미완료 409 `INPUT_INCOMPLETE`. 같은 requestId 재전송은 처음 결과. 바꾸면 커밋 뒤 `SYSTEM_LOG` INFO(가린 아이디·직군 코드) |
+| MEM-09 | `POST /api/members/me/job-change` | `{ requestId, jobType, input }` (input은 INP-02 본문) | RPT-01과 같음 | ✅ 🆕 12/03 FP-322 N-04-8 마이페이지 직군 변경은 새 직군으로 데이터를 모두 입력하고 [점수 산출하기]를 마쳐야 확정된다. 한 트랜잭션으로 직군 변경 → 입력 저장(INP-02 규칙) → 점수 산출(RPT-01)을 하고 SCORED일 때만 남긴다(NOT_SCORABLE·오류면 모두 되돌리고 응답은 그대로). 입력 기준월이 저장한 가장 최근 기준월보다 앞이면 400 `INVALID_INPUT`(`baseMonth`), 같은 직군 400 `SAME_JOB_TYPE`, 그사이 바뀜 409 `JOB_TYPE_ALREADY_SELECTED`, 입력 미완료 409 `INPUT_INCOMPLETE`. 이미 쓰인 requestId는 이 직군 변경 요청의 재전송일 때만 처음 결과(그 평가가 이 회원의 SCORED이고, 평가 직군 = 요청 직군 = 지금 직군이며, 바로 앞 평가가 없거나 직군이 다를 때. DB 변경 없이 평가 행으로 판별, 12/03 FP-322 검수), 일반 산출(RPT-01)·다른 회원·다른 직군의 번호면 409 `REQUEST_ID_CONFLICT` "이미 쓰인 요청 번호입니다.". 바꾸면 커밋 뒤 `SYSTEM_LOG` INFO(가린 아이디·직군 코드) |
 
 - MEM-07: 비밀번호가 없는 간편 로그인 전용 계정은 비밀번호 대신 "토큰 발급 10분 이내"로 확인한다. 지나면 403 `RECENT_LOGIN_REQUIRED`(`password` 칸 오류).
 - MEM-07 처리: 상태 `WITHDRAWN` + 개인정보 표시값 덮어쓰기, 소셜 연결·인증 기록·동의로 불러온 데이터 삭제, 직접 입력·평가는 보관. 시스템 로그 INFO 1건.
