@@ -1,5 +1,6 @@
 import { Card } from '../../../common/components/index.js'
 import GlossaryTip from '../../ai/components/GlossaryTip.jsx'
+import { useState } from 'react'
 
 // 음수는 다른 금액과 같은 '−'(빼기 기호)로 — toLocaleString의 '-'(하이픈)를 쓰지 않는다
 const won = (value) => (Number.isFinite(value) ? `${value < 0 ? '−' : ''}${Math.abs(Math.round(value)).toLocaleString('ko-KR')}원` : '—')
@@ -21,6 +22,7 @@ const ROWS = [
 // N-17-5 결과 — 제목·기준 배지 → 이 상황의 남는 돈(큰 금액)과 지금 대비 변화 → 소득 사용 비율 막대 → 요약 문장 → 지금과 비교 표 → 안내.
 // 숫자는 서버 계산 그대로이고, 문장·비율은 그 숫자로 만든다.
 export default function ScenarioResult({ result, assumptions, conditions, stale, calcError }) {
+  const [open, setOpen] = useState(false)
   const { current, changed } = result
   const surplus = changed.monthlySurplusAmount
   const diff = result.surplusDiffAmount
@@ -69,10 +71,12 @@ export default function ScenarioResult({ result, assumptions, conditions, stale,
       </section>
       {/* 하단 안내와 [계산 기준 보기]를 한 줄로 — 펼치면 아래에 계산 가정 목록 */}
       {assumptions.length > 0 ? (
-        <details className="sc-assumptions">
-          <summary><span>월 소득은 최근 12개월 평균이에요. 참고용 계산이라 실제 심사 결과와는 달라요.</span><span className="sc-assumptions__toggle">계산 기준 보기</span></summary>
-          <ul className="sc-hint">{assumptions.map((item, index) => <li key={index}>{item}</li>)}</ul>
-        </details>
+        <div className={open ? 'sc-assumptions is-open' : 'sc-assumptions'}>
+          <button type="button" className="sc-assumptions__head" aria-expanded={open} aria-controls="sc-assumptions-list" onClick={() => setOpen((v) => !v)}>
+            <span>월 소득은 최근 12개월 평균이에요. 참고용 계산이라 실제 심사 결과와는 달라요.</span><span className="sc-assumptions__toggle">계산 기준 보기</span>
+          </button>
+          <ul id="sc-assumptions-list" className="sc-hint sc-assumptions__list">{assumptions.map((item, index) => <li key={index}>{item}</li>)}</ul>
+        </div>
       ) : <p className="sc-hint">월 소득은 최근 12개월 평균이에요. 참고용 계산이라 실제 심사 결과와는 달라요.</p>}
     </Card>
   )

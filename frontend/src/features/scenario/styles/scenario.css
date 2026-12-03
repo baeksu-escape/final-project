@@ -93,9 +93,8 @@
 .sc-status--warn { color: var(--warn); }
 
 /* 결과 — 큰 금액 → 변화 배지 → 비율 막대 → 요약 → 표. 다시 계산하는 동안은 살짝 흐리게 */
-/* 왼쪽 카드 높이에 맞춰 늘어난 만큼은 표와 하단 안내 사이로 — 안내 줄이 카드 바닥 선에 붙는다 */
+/* 안내 줄은 표 바로 아래에 두고 늘어난 높이는 카드 아래 빈 공간으로 둔다 — 펼쳐도 문장 위치가 그대로다 */
 .sc-result .card__body { flex: 1; gap: var(--sp-2); }
-.sc-result .card__body > :last-child { margin-top: auto; }
 .sc-result.is-stale .card__body > :not(.sc-result__state) { opacity: .6; transition: opacity .2s; }
 /* 핵심 결론 묶음 — 이름(작게) → 큰 금액 → 변화 배지·지금 값 한 줄. 묶음 안은 촘촘히, 묶음 아래는 넉넉히 */
 .sc-result__label { margin: 0 0 -4px; color: var(--pri); font-size: 13.5px; font-weight: 700; }
@@ -142,13 +141,14 @@
 .sc-table tbody tr:last-child > * { border-bottom: 0; }
 .sc-table td.sc-mut { color: var(--mut); }
 /* 하단 안내 한 줄 — 왼쪽 안내 문구, 오른쪽 [계산 기준 보기 ▾] */
+/* 펼쳐도 카드가 밀리지 않게 목록 높이를 미리 잡는다. */
 .sc-assumptions { margin-top: var(--sp-1); }
-.sc-assumptions summary { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--sp-1) var(--sp-3); list-style: none; color: var(--mut); font-size: 12.5px; line-height: 1.5; cursor: pointer; }
-.sc-assumptions summary::-webkit-details-marker { display: none; }
+.sc-assumptions__head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--sp-1) var(--sp-3); width: 100%; padding: 0; border: 0; background: none; text-align: left; font: inherit; font-size: 12.5px; line-height: 1.5; color: var(--mut); cursor: pointer; }
 .sc-assumptions__toggle { flex: none; color: var(--fg2); font-weight: 600; }
 .sc-assumptions__toggle::after { content: ' ▾'; }
-.sc-assumptions[open] .sc-assumptions__toggle::after { content: ' ▴'; }
-.sc-assumptions ul { margin: var(--sp-1) 0 0; padding-left: 1.2em; }
+.sc-assumptions.is-open .sc-assumptions__toggle::after { content: ' ▴'; }
+.sc-assumptions__list { margin: var(--sp-1) 0 0; padding-left: 1.2em; visibility: hidden; }
+.sc-assumptions.is-open .sc-assumptions__list { visibility: visible; }
 
 /* 큰 금액의 기본 글자색(--fg)보다 뒤에 둬야 빨강이 이긴다 */
 .sc-result__big.sc-neg { color: var(--bad); }
