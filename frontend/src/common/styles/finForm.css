@@ -1000,6 +1000,12 @@
   text-align: left;
 }
 
+/* N-05-3·N-05-5 목록 항목의 글자 입력과 안내 문구는 금액 칸처럼 오른쪽에 맞춘다. */
+.data-input-page .editable-list__item .text-input__control,
+.data-input-page .editable-list__item .text-input__control::placeholder {
+  text-align: right;
+}
+
 .data-input-page .date-select__part .text-input__control,
 .data-input-page .date-select__part .text-input__control::placeholder {
   text-align: right;
