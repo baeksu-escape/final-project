@@ -58,7 +58,7 @@ function arc(from, to, max, radius) {
 
 // N-16-1·N-16-2 종합 상태 줄과 지표 게이지 카드 3장. 그래프 범위를 넘거나 계산할 수 없는 경우를 안내한다.
 //   statusKey: 페이지가 정한 상태(결과가 있으면 overallRisk, 없으면 invalid·failed·pending) — 상태 배너와 같은 값
-export default function AssetDebtRatios({ result, statusKey }) {
+export default function AssetDebtRatios({ result, statusKey, blankLabels = [] }) {
   const incomplete = result != null && METRICS.some(({ key }) => result.ratios?.[key]?.value == null)
   const overall = result?.overallRisk ?? 'unavailable'
   const messageKey = statusKey ?? overall
@@ -68,7 +68,8 @@ export default function AssetDebtRatios({ result, statusKey }) {
     <section className={`ad-overall ad-risk--${overall}`} aria-label="건전성 진단 종합">
       <div className="ad-overall__text">
         <h2>건전성 진단</h2>
-        <p>{OVERALL_MESSAGES[messageKey] ?? OVERALL_MESSAGES.unavailable}</p>
+        {/* N-16-3 비어 있는 입력 항목만 종합 진단 안내에 표시한다. */}
+        <p>{messageKey === 'unavailable' && blankLabels.length > 0 ? `판단할 수 있는 지표가 부족해요. ${blankLabels.join('·')} 입력값을 확인해 주세요.` : OVERALL_MESSAGES[messageKey] ?? OVERALL_MESSAGES.unavailable}</p>
         {incomplete && <p className="ad-hint">계산할 수 없는 지표는 빼고 보여 드려요.</p>}
       </div>
       <Chip>종합 {waiting?.chip ?? LABELS[overall] ?? '계산 불가'}</Chip>

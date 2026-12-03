@@ -440,7 +440,6 @@ export default function GroupHubPage({ groupKey }) {
               <Link to={tab.path} className="hub-section__cta" data-hub-reveal>{tab.label} 바로가기 <span aria-hidden="true">›</span></Link>
               {copy && (
                 <div className="hub-preview" data-hub-reveal>
-                  <span className="hub-preview__badge">미리보기</span>
                   {!view ? copy.preview({}) : view.status === 'ready' ? (
                     <>
                       {copy.preview(view.data)}

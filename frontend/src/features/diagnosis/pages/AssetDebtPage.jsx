@@ -66,6 +66,7 @@ export default function AssetDebtPage() {
 
   const baseline = load.key === key && !load.error ? load.data : null
   const values = !baseline ? null : draft.key === key ? draft.values : Object.fromEntries(FIELDS.map(({ key: field }) => [field, baseline[field]]))
+  const blankLabels = values ? FIELDS.filter(({ key: field }) => values[field] == null).map(({ label }) => label) : []
   const invalid = Boolean(values) && FIELDS.some(({ key: field }) => values[field] != null && (!Number.isSafeInteger(values[field]) || values[field] < 0))
   const valuesSignature = JSON.stringify(values)
 
@@ -151,7 +152,7 @@ export default function AssetDebtPage() {
       </div>
       {/* 오른쪽: 종합 상태 → 게이지 3장 → 평균 비교 → 재무 요약 정보 */}
       <div className="ad-main">
-        <AssetDebtRatios result={result} statusKey={bannerKey} />
+        <AssetDebtRatios result={result} statusKey={bannerKey} blankLabels={blankLabels} />
         <AssetDebtPeerComparison values={values} peer={baseline.peer} workerLabel={workerLabel} />
         <Card title="재무 요약 정보" className="ad-summary-section">
           <div className="ad-summary-grid">
