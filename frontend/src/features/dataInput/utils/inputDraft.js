@@ -1,4 +1,5 @@
 import { SESSION_DRAFT_PREFIX } from '../../../common/auth/sessionDrafts.js'
+import { JOB_TYPES } from '../../../common/config/jobTypes.js'
 import { LAST_INPUT_STEP } from '../config/inputSteps.js'
 
 // N-05 입력 임시저장 — 단계를 넘기거나 값을 고칠 때 입력값과 단계를 브라우저(sessionStorage)에 보관한다.
@@ -52,4 +53,12 @@ export function clearDraft(userId, jobType) {
   } catch {
     // 저장소를 쓸 수 없으면 지울 것도 없다.
   }
+}
+
+// FP-322 직군 변경을 끝내거나 그만둘 때 — 이 회원의 세 직군 임시저장본 중 keepJobType이 아닌 것을 모두 지운다(keepJobType이 없으면 모두).
+// 예전에 메뉴로 나가 남은 다른 직군의 변경 중 입력도 함께 지운다.
+export function clearOtherDrafts(userId, keepJobType = null) {
+  Object.values(JOB_TYPES)
+    .filter((jobType) => jobType !== keepJobType)
+    .forEach((jobType) => clearDraft(userId, jobType))
 }

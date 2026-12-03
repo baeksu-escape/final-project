@@ -90,6 +90,13 @@
   gap: 18px;
 }
 
+/* FP-322 직군 변경(마이페이지 모드) 안내 두 줄 — 화면 gap(18px) 대신 문단 간격으로 붙여 한 덩어리로 보이게 한다. */
+.job-select-page__intro {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+
 .job-select-form {
   display: flex;
   flex-direction: column;
@@ -303,8 +310,9 @@
   visibility: hidden;
 }
 
-/* FP-322 잠긴 칸의 '해당 없음'은 금액 칸처럼 오른쪽 정렬(잠긴 숫자·글자·기간·월 칸은 TextInput, 종류 칸은 Select로 그린다). 색은 바꾸지 않는다. */
-.data-input-page .text-input__control:disabled, .data-input-page .select__control:disabled { text-align: right; text-align-last: right; }
+/* FP-322 잠긴 칸의 '해당 없음'은 금액 칸처럼 오른쪽 정렬(잠긴 숫자·글자·기간·월 칸은 TextInput, 종류 칸은 Select로 그린다). 색은 바꾸지 않는다.
+   선택 칸(대출 종류·고정/변동 등)은 평소('선택하세요'·고른 값)에도 오른쪽 정렬 — 공통 finForm.css의 왼쪽 정렬을 이 화면에서만 덮는다(select 태그로 우선순위를 높임). */
+.data-input-page .text-input__control:disabled, .data-input-page select.select__control { text-align: right; text-align-last: right; }
 
 /* FP-260 9차 좁은 화면(600px 이하)에서는 대안 데이터를 불러온 뒤에도 한 열로 둔다.
    공통 finForm.css의 '불러온 뒤 2열(1fr 280px)' 규칙이 화면 폭과 관계없이 걸려 390 폭에서 왼쪽 열이 66px로 줄었다.

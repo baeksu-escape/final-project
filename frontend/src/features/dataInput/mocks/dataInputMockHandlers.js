@@ -14,7 +14,7 @@ import { addMonths } from '../validation/inputRules.js'
 import { validateFinancialInput } from '../validation/inputValidation.js'
 import { INPUT_ERROR_CODE, SCORE_ERROR_CODES, toServerFieldErrors } from '../validation/serverErrors.js'
 import { createAltDataRows } from './altDataMock.js'
-import { recordMockAssessment } from './assessmentMockStore.js'
+import { listMockAssessments, recordMockAssessment } from './assessmentMockStore.js'
 import { mockScoreSettings } from './scoreMockData.js'
 import {
   createConsent,
@@ -45,6 +45,9 @@ let networkErrorShown = false
 // FP-298 MEM-05 지금 직군과 같은 직군으로 바꾸려 할 때의 오류 코드·문구(서버 MyPageService와 같음).
 const SAME_JOB_TYPE_CODE = 'SAME_JOB_TYPE'
 const SAME_JOB_TYPE_MESSAGE = '지금 직군과 같습니다. 다른 직군을 골라 주세요.'
+// FP-322 MEM-05 입력을 저장한 뒤(또는 평가가 있을 때) 다른 직군으로 바꾸려 할 때의 오류 코드·문구(서버 MyPageService와 같음).
+const JOB_TYPE_LOCKED_CODE = 'JOB_TYPE_LOCKED'
+const JOB_TYPE_LOCKED_MESSAGE = '입력을 저장한 뒤에는 마이페이지 [직군 변경하기]에서 바꿔 주세요.'
 
 // 문자열로 정해지는 min~max 정수 — 같은 요청이면 같은 mock 점수가 나온다. 실제 점수 계산이 아니다.
 function mockScore(seedText, min, max) {
@@ -260,9 +263,9 @@ function registerConsentDeleteHandler(consentId) {
 }
 
 registerMockHandlers({
-  // N-05-1 직군 선택·N-04-8 직군 변경(MEM-05, FP-298 서버 규칙과 같음) — 비어 있으면 저장, 다른 직군이면 저장한 입력·평가가 있어도 바꾼다.
-  // 같은 직군·틀린 값은 400이다. 저장한 입력·점수 결과는 그대로 둔다. 기간은 직군과 상관없이 하나라 그대로 쓰고,
-  // 급여소득자 → 다른 직군일 때만 남은 달 소득을 더 입력해야 한다(급여소득자는 기준월 한 달, 그 밖은 12개월).
+  // N-05-1 직군 선택(MEM-05, 서버 규칙과 같음) — 비어 있으면 저장하고, 저장한 입력도 평가도 없으면 다른 직군으로 다시 고를 수 있다.
+  // FP-322 입력을 저장했거나 평가가 있으면 409 JOB_TYPE_LOCKED — 그 뒤의 직군 변경은 MEM-09(아래 job-change)로만 한다.
+  // mock에서 '평가 있음'은 화면에서 산출한 기록이 있거나 처음부터 점수가 있는 데모 계정(hasScore)일 때다. 같은 직군·틀린 값은 400이다.
   'PATCH /api/members/me/job-type': ({ body, token }) => {
     const user = patchMockAccountUser(token)
     if (user.role !== ROLES.USER) throw new ApiError(403, '일반 사용자만 직군을 선택할 수 있습니다.')
@@ -274,6 +277,10 @@ registerMockHandlers({
         code: SAME_JOB_TYPE_CODE,
         fieldErrors: [{ field: 'jobType', message: SAME_JOB_TYPE_MESSAGE }],
       })
+    }
+    const hasAssessment = user.hasScore === true || listMockAssessments(user.userId).length > 0
+    if (user.jobType && (savedBaseMonthsOf(user).length > 0 || hasAssessment)) {
+      throw new ApiError(409, JOB_TYPE_LOCKED_MESSAGE, { code: JOB_TYPE_LOCKED_CODE })
     }
     return { user: patchMockAccountUser(token, { jobType: body.jobType }) }
   },

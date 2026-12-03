@@ -25,7 +25,7 @@ import {
   getStepTitle,
 } from '../config/inputSteps.js'
 import { FROM_DATA_INPUT, FROM_MY_PAGE } from '../dataInputPaths.js'
-import { clearDraft, loadDraft, saveDraft } from '../utils/inputDraft.js'
+import { clearDraft, clearOtherDrafts, loadDraft, saveDraft } from '../utils/inputDraft.js'
 import { buildPayload, createEmptyValues, getSectionStatus, toValues, withFixedMonthRows, withMinimumRows } from '../utils/inputValues.js'
 import { createRequestId } from '../utils/requestId.js'
 import { monthRule } from '../validation/inputRules.js'
@@ -347,9 +347,10 @@ export default function DataInputPage() {
   const handleBackToJobSelect = () =>
     navigate(PATHS.SELECT_JOB, { state: jobChange ? { from: FROM_MY_PAGE, jobType: jobChange } : { from: FROM_DATA_INPUT } })
 
-  // FP-322 [변경 취소] — 바꿀 직군의 임시저장본을 지우고 마이페이지 내정보로 돌아간다. 서버에는 아무것도 저장하지 않았다.
+  // FP-322 [변경 취소] — 바꿀 직군(과 예전에 남은 다른 직군)의 임시저장본을 지우고 마이페이지 내정보로 돌아간다. 서버에는 아무것도 저장하지 않았다.
+  // 지금 직군의 임시저장본은 지금 직군 입력을 고치던 것이라 남긴다.
   const handleCancelJobChange = () => {
-    clearDraft(user.userId, jobChange)
+    clearOtherDrafts(user.userId, user.jobType)
     navigate(MY_PAGE_PROFILE, { replace: true })
   }
 
@@ -489,9 +490,8 @@ export default function DataInputPage() {
       requestIdRef.current = null
       if (result.gradeStatusCode === GRADE_STATUS.SCORED) {
         if (jobChange) {
-          // 직군이 바뀌었으므로 두 직군의 임시저장본을 지우고 로그인 상태의 직군도 바꾼다.
-          clearDraft(user.userId, jobChange)
-          clearDraft(user.userId, user.jobType)
+          // 직군이 바뀌었으므로 이 회원의 임시저장본을 모두 지우고 로그인 상태의 직군도 바꾼다.
+          clearOtherDrafts(user.userId)
           updateUser({ jobType: jobChange, hasScore: true })
         } else {
           updateUser({ hasScore: true })

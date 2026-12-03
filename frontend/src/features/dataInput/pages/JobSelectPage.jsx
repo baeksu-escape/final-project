@@ -8,7 +8,7 @@ import { PATHS } from '../../../common/config/navigation.js'
 import { isAdmin } from '../../../common/config/roles.js'
 import { saveJobType } from '../api/dataInputApi.js'
 import { DATA_INPUT_PATHS, FROM_DATA_INPUT, FROM_MY_PAGE } from '../dataInputPaths.js'
-import { clearDraft } from '../utils/inputDraft.js'
+import { clearDraft, clearOtherDrafts } from '../utils/inputDraft.js'
 import '../dataInput.css'
 
 // N-05-1 직군 선택 화면 — 일반 사용자가 세 직군 중 하나를 골라 저장하면 데이터 입력 화면으로 보낸다.
@@ -56,8 +56,11 @@ export default function JobSelectPage() {
 
   // 데이터 입력으로 돌아간다([취소], 같은 직군을 다시 골랐을 때). 임시저장본은 그대로 남는다.
   const backToDataInput = () => navigate(DATA_INPUT_PATHS.DATA_INPUT, { replace: true })
-  // FP-322 마이페이지 내정보로 돌아간다([취소]). 직군·임시저장본은 그대로다.
-  const backToMyPage = () => navigate(MY_PAGE_PROFILE, { replace: true })
+  // FP-322 마이페이지 내정보로 돌아간다([취소]). 직군은 그대로고, 바꾸려던 직군의 임시저장본은 지운다(지금 직군의 임시저장본은 남긴다).
+  const backToMyPage = () => {
+    clearOtherDrafts(user.userId, user.jobType)
+    navigate(MY_PAGE_PROFILE, { replace: true })
+  }
 
   // 고른 직군을 저장한다. 성공하면 '저장됨'과 로그인 상태의 직군을 한 번에 바꿔 데이터 입력 화면으로 이동시킨다.
   // 같은 직군이면 저장하지 않고 돌아간다. 다른 직군으로 바꾸면 입력 항목이 달라지므로 이전 직군의 임시저장본을 지운다(새 직군은 1단계부터).
@@ -94,12 +97,13 @@ export default function JobSelectPage() {
       {!fromMyPage && <JourneySteps current={1} />}
       <h1 className="job-select-page__title">{fromMyPage ? '직군 변경' : '직군 선택'}</h1>
       {fromMyPage ? (
-        <>
+        // 두 줄을 한 덩어리 안내로 보이게 묶는다(줄 사이는 화면 gap 대신 좁은 간격).
+        <div className="job-select-page__intro">
           <p className="job-select-page__message">지금 직군은 고를 수 없어요. 바꿀 직군을 골라 주세요.</p>
           <p className="job-select-page__message">
             새 직군으로 데이터를 모두 입력하고 [점수 산출하기]를 마쳐야 바뀝니다. 그 전에 그만두면 아무것도 바뀌지 않습니다.
           </p>
-        </>
+        </div>
       ) : (
         <>
           <p className="job-select-page__message">
