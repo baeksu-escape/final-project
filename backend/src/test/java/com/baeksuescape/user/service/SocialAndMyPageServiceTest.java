@@ -199,13 +199,20 @@ class SocialAndMyPageServiceTest {
         assertThat(myPage.profile(7L).profile().phone()).isNull();
     }
 
-    // FP-322 가림 해제(MEM-02)를 없앴다 — 내 정보 응답 어디에도 원래 이름·휴대폰·이메일이 없고, 원래 값을 주는 서비스 메서드도 없다.
+    // FP-322 가림 해제(MEM-02)는 비밀번호 없이 본인(토큰의 USER_ID) 원래 값을 준다. 내 정보(MEM-01) 응답은 여전히 가린 값만 싣는다.
     @Test
-    void 내_정보_응답에는_원래_값이_없고_가림_해제_메서드도_없다() {
+    void 가림_해제는_비밀번호_없이_본인_원래_값을_주고_내_정보는_가린_값만() {
         given(userMapper.selectById(7L)).willReturn(UserFixtures.user(7L, "employee"));
+        given(userMapper.selectById(8L)).willReturn(UserFixtures.user(8L, "other"));
+        assertThat(myPage.unmask(7L).profile()).isEqualTo(new MyPageDtos.UnmaskedProfile("홍길동", "010-1234-5678", "employee@example.com"));
+        verify(userMapper, never()).selectById(8L);
         assertThat(myPage.profile(7L).toString()).doesNotContain("홍길동", "01012345678", "010-1234-5678", "employee@example.com");
-        assertThat(java.util.Arrays.stream(MyPageService.class.getMethods()).map(java.lang.reflect.Method::getName))
-                .doesNotContain("unmask");
+    }
+
+    @Test
+    void 가림_해제는_없는_회원이면_401() {
+        given(userMapper.selectById(9L)).willReturn(null);
+        assertThat(codeOf(() -> myPage.unmask(9L))).isEqualTo("401 UNAUTHORIZED");
     }
 
     @Test

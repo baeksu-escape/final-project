@@ -8,16 +8,19 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.baeksuescape.assessment.dto.ScoreDtos;
 import com.baeksuescape.global.security.AuthUser;
 import com.baeksuescape.global.security.JwtTokenProvider;
 import com.baeksuescape.user.dto.AuthResponses;
 import com.baeksuescape.user.dto.MyPageDtos;
+import com.baeksuescape.user.service.JobChangeService;
 import com.baeksuescape.user.service.MyPageService;
 import com.baeksuescape.user.service.WithdrawalService;
 
@@ -34,11 +37,14 @@ public class MyPageController {
     private final MyPageService myPageService;
     private final WithdrawalService withdrawalService;
     private final JwtTokenProvider tokenProvider;
+    private final JobChangeService jobChangeService;
 
-    public MyPageController(MyPageService myPageService, WithdrawalService withdrawalService, JwtTokenProvider tokenProvider) {
+    public MyPageController(MyPageService myPageService, WithdrawalService withdrawalService, JwtTokenProvider tokenProvider,
+            JobChangeService jobChangeService) {
         this.myPageService = myPageService;
         this.withdrawalService = withdrawalService;
         this.tokenProvider = tokenProvider;
+        this.jobChangeService = jobChangeService;
     }
 
     // MEM-01 N-04-1 내 정보 조회(가린 값)
@@ -47,7 +53,11 @@ public class MyPageController {
         return myPageService.profile(user.userId());
     }
 
-    // FP-322 MEM-02 가림 해제(POST /profile/unmask)는 마이페이지 내정보의 비밀번호 확인과 함께 없앴다. 원래 이름·휴대폰·이메일을 주는 경로는 없다.
+    // MEM-02 N-04-2 가림 해제 — 본인의 원래 이름·휴대폰·이메일. FP-322 비밀번호 확인을 없애 요청 본문이 없다(보내도 읽지 않는다).
+    @PostMapping("/profile/unmask")
+    public MyPageDtos.UnmaskedResponse unmask(@AuthenticationPrincipal AuthUser user) {
+        return myPageService.unmask(user.userId());
+    }
 
     // MEM-03 N-04-3 이메일 변경
     @PutMapping("/email")
@@ -84,5 +94,12 @@ public class MyPageController {
     @PatchMapping("/job-type")
     public AuthResponses.Me selectJobType(@AuthenticationPrincipal AuthUser user, @RequestBody MyPageDtos.JobType request) {
         return myPageService.selectJobType(user.userId(), request);
+    }
+
+    // MEM-09 N-04-8 직군 변경 확정(FP-322) — 새 직군·새 입력을 받아 직군 변경·입력 저장·점수 산출을 한 번에 한다.
+    // 응답은 RPT-01과 같다. SCORED일 때만 바뀌고, 산출 불가(NOT_SCORABLE)·오류면 아무것도 바뀌지 않는다.
+    @PostMapping("/job-change")
+    public ScoreDtos.ScoreResponse changeJob(@AuthenticationPrincipal AuthUser user, @RequestBody MyPageDtos.JobChange request) {
+        return jobChangeService.change(user.userId(), request);
     }
 }

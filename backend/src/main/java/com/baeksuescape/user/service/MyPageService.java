@@ -74,7 +74,15 @@ public class MyPageService {
                 account.getWorkerTypeCode()));
     }
 
-    // FP-322 MEM-02 가림 해제(비밀번호가 맞으면 원래 값을 주던 기능)는 없앴다. 화면에는 MEM-01의 가린 값만 보인다.
+    // MEM-02 가림 해제 — 로그인한 본인(토큰의 USER_ID)의 원래 이름·휴대폰·이메일을 준다. 화면 [표시]를 누를 때만 부른다.
+    // FP-322 내정보 비밀번호 확인을 없애며 비밀번호 확인도 뺐다(본인 토큰만 필요, 비로그인 401·관리자 403은 보안 설정이 막는다).
+    public MyPageDtos.UnmaskedResponse unmask(long userId) {
+        UserAccount account = require(userId);
+        return new MyPageDtos.UnmaskedResponse(new MyPageDtos.UnmaskedProfile(
+                crypto.decrypt(account.getNameEnc()),
+                formatPhone(crypto.decrypt(account.getPhoneEnc())),
+                crypto.decrypt(account.getEmailEnc())));
+    }
 
     // MEM-03 이메일 변경 — 새 이메일의 인증 토큰(CHANGE_EMAIL)을 한 번 쓰고 암호문·HMAC을 함께 바꾼다.
     // FP-299 N-28-1 바꿨으면 트랜잭션이 끝난 뒤 INFO "이메일 변경 (ab***)"을 남긴다(이메일은 넣지 않는다).
@@ -181,5 +189,13 @@ public class MyPageService {
     private boolean passwordMatches(UserAccount account, String password) {
         return password != null && !password.isEmpty() && account.getPasswordHash() != null
                 && passwordEncoder.matches(password, account.getPasswordHash());
+    }
+
+    // 숫자만 있는 휴대폰에 하이픈을 넣는다(프론트 mock formatPhone과 같음). 예) 01012345678 → 010-1234-5678. 없으면 null.
+    static String formatPhone(String phone) {
+        if (phone == null || phone.isEmpty()) return null;
+        if (phone.length() < 7) return phone;
+        int middleEnd = phone.length() == 11 ? 7 : 6;
+        return phone.substring(0, 3) + "-" + phone.substring(3, middleEnd) + "-" + phone.substring(middleEnd);
     }
 }
