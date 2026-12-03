@@ -14,7 +14,7 @@ import { addMonths } from '../validation/inputRules.js'
 import { validateFinancialInput } from '../validation/inputValidation.js'
 import { INPUT_ERROR_CODE, SCORE_ERROR_CODES, toServerFieldErrors } from '../validation/serverErrors.js'
 import { createAltDataRows } from './altDataMock.js'
-import { recordMockAssessment } from './assessmentMockStore.js'
+import { listMockAssessments, recordMockAssessment } from './assessmentMockStore.js'
 import { mockScoreSettings } from './scoreMockData.js'
 import {
   createConsent,
@@ -35,7 +35,8 @@ const savedIncomes = new Map()
 // N-05-9 유효한 동의 없이 불러오려 할 때 쓰는 오류 코드(DDL v0.3.2 W3: 불러온 행은 동의 ID가 꼭 있어야 한다).
 const CONSENT_REQUIRED_CODE = 'CONSENT_REQUIRED'
 
-// N-05-8 점수 산출 결과 — requestId → { userId, response }. 같은 회원이 같은 requestId를 다시 보내면 처음 결과를 그대로 돌려준다.
+// N-05-8 점수 산출 결과 — requestId → { userId, response, jobType, jobChange }. 같은 회원이 같은 requestId를 다시 보내면 처음 결과를 그대로 돌려준다.
+// FP-322 jobChange: 직군 변경 확정(MEM-09)으로 남은 결과인지 — job-change 재전송은 이것만 처음 결과를 준다(서버는 평가 직군·진단 내역 순서로 판별).
 const scoreResults = new Map()
 // requestId는 소문자 UUID다(B팀 명세서 v0.2 3-1).
 const REQUEST_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
@@ -45,6 +46,9 @@ let networkErrorShown = false
 // FP-298 MEM-05 지금 직군과 같은 직군으로 바꾸려 할 때의 오류 코드·문구(서버 MyPageService와 같음).
 const SAME_JOB_TYPE_CODE = 'SAME_JOB_TYPE'
 const SAME_JOB_TYPE_MESSAGE = '지금 직군과 같습니다. 다른 직군을 골라 주세요.'
+// FP-322 MEM-05 입력을 저장한 뒤(또는 평가가 있을 때) 다른 직군으로 바꾸려 할 때의 오류 코드·문구(서버 MyPageService와 같음).
+const JOB_TYPE_LOCKED_CODE = 'JOB_TYPE_LOCKED'
+const JOB_TYPE_LOCKED_MESSAGE = '입력을 저장한 뒤에는 마이페이지 [직군 변경하기]에서 바꿔 주세요.'
 
 // 문자열로 정해지는 min~max 정수 — 같은 요청이면 같은 mock 점수가 나온다. 실제 점수 계산이 아니다.
 function mockScore(seedText, min, max) {
@@ -151,6 +155,63 @@ function invalidInputError(fieldErrors) {
   return new ApiError(400, message, { code: INPUT_ERROR_CODE, message, fieldErrors })
 }
 
+// INP-02 요청 본문을 그 직군의 화면 규칙으로 검사한다(서버 DataInputRules와 같은 칸별 오류). 오류가 있으면 400을 던진다.
+function validateInputBody(body, jobType) {
+  if (!body?.baseMonth) {
+    throw invalidInputError([{ field: BASE_MONTH_FIELD.key, message: '기준월을 입력해 주세요.' }])
+  }
+  if (body.jobType !== jobType) throw new ApiError(400, '직군 정보가 맞지 않습니다.')
+  const sections = getSectionsForJob(jobType)
+  const values = toValues(body, sections)
+  const errors = validateFinancialInput(values, sections)
+  if (Object.keys(errors).length > 0) throw invalidInputError(toServerFieldErrors(errors, values))
+}
+
+// 검사한 본문을 기준월별로 저장하고(같은 기준월이면 덮어씀, D-16) 소득은 달별로 둔다. 저장 시각을 돌려준다.
+function storeInput(userId, jobType, body) {
+  const savedAt = new Date().toISOString()
+  const saved = { ...structuredClone(body), savedAt }
+  savedByMonth.set(userId, { ...savedByMonth.get(userId), [body.baseMonth]: saved })
+  saveIncomes(userId, jobType, body)
+  return savedAt
+}
+
+// 산출 결과를 남긴다 — 같은 요청 번호 재전송용 결과, 진단 내역 mock 기록(산출 당시 직군), SCORED면 '점수 있음'.
+function recordScore(token, userId, jobType, requestId, response, jobChange = false) {
+  scoreResults.set(requestId, { userId, response, jobType, jobChange })
+  // FP-298 진단 내역 mock이 쓰도록 산출 당시 직군과 함께 남긴다(서버 ASSESSMENT.WORKER_TYPE_CODE, 직군을 바꿔도 그대로).
+  recordMockAssessment(userId, {
+    diagnosisId: requestId,
+    calculatedAt: response.calculatedAt,
+    existingScore: response.traditional.score,
+    alternativeScore: response.alternative.score,
+    modelVersion: 'DEV-DUMMY',
+    gradeStatusCode: response.gradeStatusCode,
+    notScorableReasonCode: response.notScorableReasonCode,
+    jobType,
+  })
+  if (response.gradeStatusCode === GRADE_STATUS.SCORED) patchMockAccountUser(token, { hasScore: true })
+}
+
+// 요청 번호를 확인하고, 같은 회원이 다시 보낸 번호면 처음 결과를 돌려준다(없으면 null). 다른 회원 번호면 409.
+function previousScoreOf(user, requestId) {
+  if (!REQUEST_ID_PATTERN.test(requestId ?? '')) throw new ApiError(400, '요청 번호(requestId)가 올바르지 않습니다.')
+  const previous = scoreResults.get(requestId)
+  if (!previous) return null
+  if (previous.userId !== user.userId) {
+    throw new ApiError(409, '이미 쓰인 요청 번호입니다.', { code: SCORE_ERROR_CODES.REQUEST_ID_CONFLICT })
+  }
+  return structuredClone(previous.response)
+}
+
+// 'NETWORK_ERROR_ONCE' 시나리오면 처음 한 번만 연결 실패를 낸다.
+function failNetworkOnce() {
+  if (mockScoreSettings.scenario === 'NETWORK_ERROR_ONCE' && !networkErrorShown) {
+    networkErrorShown = true
+    throw new ApiError(0, '서버에 연결할 수 없습니다.')
+  }
+}
+
 // 직군을 고른 일반 사용자인지 확인한다.
 function requireUserWithJob(token) {
   const user = patchMockAccountUser(token)
@@ -203,9 +264,9 @@ function registerConsentDeleteHandler(consentId) {
 }
 
 registerMockHandlers({
-  // N-05-1 직군 선택·N-04-8 직군 변경(MEM-05, FP-298 서버 규칙과 같음) — 비어 있으면 저장, 다른 직군이면 저장한 입력·평가가 있어도 바꾼다.
-  // 같은 직군·틀린 값은 400이다. 저장한 입력·점수 결과는 그대로 둔다. 기간은 직군과 상관없이 하나라 그대로 쓰고,
-  // 급여소득자 → 다른 직군일 때만 남은 달 소득을 더 입력해야 한다(급여소득자는 기준월 한 달, 그 밖은 12개월).
+  // N-05-1 직군 선택(MEM-05, 서버 규칙과 같음) — 비어 있으면 저장하고, 저장한 입력도 평가도 없으면 다른 직군으로 다시 고를 수 있다.
+  // FP-322 입력을 저장했거나 평가가 있으면 409 JOB_TYPE_LOCKED — 그 뒤의 직군 변경은 MEM-09(아래 job-change)로만 한다.
+  // mock에서 '평가 있음'은 화면에서 산출한 기록이 있거나 처음부터 점수가 있는 데모 계정(hasScore)일 때다. 같은 직군·틀린 값은 400이다.
   'PATCH /api/members/me/job-type': ({ body, token }) => {
     const user = patchMockAccountUser(token)
     if (user.role !== ROLES.USER) throw new ApiError(403, '일반 사용자만 직군을 선택할 수 있습니다.')
@@ -217,6 +278,10 @@ registerMockHandlers({
         code: SAME_JOB_TYPE_CODE,
         fieldErrors: [{ field: 'jobType', message: SAME_JOB_TYPE_MESSAGE }],
       })
+    }
+    const hasAssessment = user.hasScore === true || listMockAssessments(user.userId).length > 0
+    if (user.jobType && (savedBaseMonthsOf(user).length > 0 || hasAssessment)) {
+      throw new ApiError(409, JOB_TYPE_LOCKED_MESSAGE, { code: JOB_TYPE_LOCKED_CODE })
     }
     return { user: patchMockAccountUser(token, { jobType: body.jobType }) }
   },
@@ -255,18 +320,8 @@ registerMockHandlers({
   // FP-86: 서버처럼 화면과 같은 규칙으로 다시 검사하고, 오류가 있으면 400과 칸별 오류(fieldErrors)를 돌려준다.
   'PUT /api/members/me/financial-input': ({ body, token }) => {
     const user = requireUserWithJob(token)
-    if (!body?.baseMonth) {
-      throw invalidInputError([{ field: BASE_MONTH_FIELD.key, message: '기준월을 입력해 주세요.' }])
-    }
-    if (body.jobType !== user.jobType) throw new ApiError(400, '직군 정보가 맞지 않습니다.')
-    const sections = getSectionsForJob(user.jobType)
-    const values = toValues(body, sections)
-    const errors = validateFinancialInput(values, sections)
-    if (Object.keys(errors).length > 0) throw invalidInputError(toServerFieldErrors(errors, values))
-    const savedAt = new Date().toISOString()
-    const saved = { ...structuredClone(body), savedAt }
-    savedByMonth.set(user.userId, { ...savedByMonth.get(user.userId), [body.baseMonth]: saved })
-    saveIncomes(user.userId, user.jobType, body)
+    validateInputBody(body, user.jobType)
+    const savedAt = storeInput(user.userId, user.jobType, body)
     return { savedAt, status: statusOf(user, body.baseMonth), savedBaseMonths: savedBaseMonthsOf(user) }
   },
 
@@ -277,35 +332,61 @@ registerMockHandlers({
   'POST /api/members/me/score-calculation': ({ body, token }) => {
     const user = requireUserWithJob(token)
     const requestId = body?.requestId
-    if (!REQUEST_ID_PATTERN.test(requestId ?? '')) throw new ApiError(400, '요청 번호(requestId)가 올바르지 않습니다.')
-    const previous = scoreResults.get(requestId)
-    if (previous) {
-      if (previous.userId !== user.userId) {
-        throw new ApiError(409, '이미 쓰인 요청 번호입니다.', { code: SCORE_ERROR_CODES.REQUEST_ID_CONFLICT })
-      }
-      return structuredClone(previous.response)
-    }
-    if (mockScoreSettings.scenario === 'NETWORK_ERROR_ONCE' && !networkErrorShown) {
-      networkErrorShown = true
-      throw new ApiError(0, '서버에 연결할 수 없습니다.')
-    }
+    const previous = previousScoreOf(user, requestId)
+    if (previous) return previous
+    failNetworkOnce()
     if (!isInputComplete(statusOf(user)) || !hasAllAltDataConsents(user)) {
       throw new ApiError(409, '입력 완료 현황 6개 항목을 모두 채워 주세요.', { code: SCORE_ERROR_CODES.INPUT_INCOMPLETE })
     }
     const response = buildScoreResponse(user, requestId)
-    scoreResults.set(requestId, { userId: user.userId, response })
-    // FP-298 진단 내역 mock이 쓰도록 산출 당시 직군과 함께 남긴다(서버 ASSESSMENT.WORKER_TYPE_CODE, 직군을 바꿔도 그대로).
-    recordMockAssessment(user.userId, {
-      diagnosisId: requestId,
-      calculatedAt: response.calculatedAt,
-      existingScore: response.traditional.score,
-      alternativeScore: response.alternative.score,
-      modelVersion: 'DEV-DUMMY',
-      gradeStatusCode: response.gradeStatusCode,
-      notScorableReasonCode: response.notScorableReasonCode,
-      jobType: user.jobType,
-    })
-    if (response.gradeStatusCode === GRADE_STATUS.SCORED) patchMockAccountUser(token, { hasScore: true })
+    recordScore(token, user.userId, user.jobType, requestId, response)
+    return structuredClone(response)
+  },
+
+  // FP-322 MEM-09 N-04-8 직군 변경 확정(서버 JobChangeService와 같은 규칙) — 새 직군·새 입력으로 점수를 내고, SCORED일 때만
+  // 직군·입력·산출 기록을 바꾼다. 산출 불가(NOT_SCORABLE)·오류면 아무것도 남기지 않는다(서버는 한 트랜잭션을 되돌린다).
+  'POST /api/members/me/job-change': ({ body, token }) => {
+    const user = requireUserWithJob(token)
+    const requestId = body?.requestId
+    const previous = previousScoreOf(user, requestId)
+    const nextJobType = body?.jobType
+    if (previous) {
+      // FP-322 같은 직군 변경 요청의 재전송만 처음 결과 — 일반 산출·다른 직군의 번호면 409(직군이 안 바뀌었는데 화면만 바뀌지 않게).
+      const first = scoreResults.get(requestId)
+      if (!first.jobChange || first.jobType !== nextJobType || user.jobType !== nextJobType) {
+        throw new ApiError(409, '이미 쓰인 요청 번호입니다.', { code: SCORE_ERROR_CODES.REQUEST_ID_CONFLICT })
+      }
+      return previous
+    }
+    if (!Object.values(JOB_TYPES).includes(nextJobType)) {
+      throw new ApiError(400, '직군을 선택해 주세요.', { code: 'INVALID_INPUT', fieldErrors: [{ field: 'jobType', message: '직군을 선택해 주세요.' }] })
+    }
+    if (nextJobType === user.jobType) {
+      throw new ApiError(400, SAME_JOB_TYPE_MESSAGE, {
+        code: SAME_JOB_TYPE_CODE,
+        fieldErrors: [{ field: 'jobType', message: SAME_JOB_TYPE_MESSAGE }],
+      })
+    }
+    // 점수는 저장한 기준월 중 가장 최근 달로 내므로, 그보다 앞 달로는 바꿀 수 없다(옛 직군 입력으로 계산되지 않게).
+    const latest = savedBaseMonthsOf(user).at(-1)
+    const input = body?.input
+    if (latest && input?.baseMonth && input.baseMonth < latest) {
+      throw invalidInputError([{ field: BASE_MONTH_FIELD.key, message: `직군을 바꿀 때는 기준월을 ${latest} 이후로 입력해 주세요.` }])
+    }
+    validateInputBody(input, nextJobType)
+    failNetworkOnce()
+    const status = {
+      sections: getSectionStatus(input, getSectionsForJob(nextJobType)),
+      altData: statusOf(user).altData,
+    }
+    if (!isInputComplete(status) || !hasAllAltDataConsents(user)) {
+      throw new ApiError(409, '입력 완료 현황 6개 항목을 모두 채워 주세요.', { code: SCORE_ERROR_CODES.INPUT_INCOMPLETE })
+    }
+    const response = buildScoreResponse(user, requestId)
+    if (response.gradeStatusCode !== GRADE_STATUS.SCORED) return structuredClone(response)
+    patchMockAccountUser(token, { jobType: nextJobType })
+    storeInput(user.userId, nextJobType, input)
+    recordScore(token, user.userId, nextJobType, requestId, response, true)
     return structuredClone(response)
   },
 

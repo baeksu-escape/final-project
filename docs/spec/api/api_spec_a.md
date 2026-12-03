@@ -3,6 +3,7 @@
 > A팀(우찬·경환) API의 요청·응답 상세다. 관리: A팀. 작성 규칙은 [README](README.md) 3장, 전체 목록과 ID는 [API 정의서](api_definition.md)에 있다.
 >
 > - **원본:** 우찬 님 「A팀 API 명세 — 반영 요청(11/16)」. develop `bfe6b94`(PR #50·#52·#53 병합 후)의 실제 Spring Controller·DTO에서 뽑은 내용이다. 🆕 11/18 이 파일로 옮겼다(그 전에는 정의서에 요약만 있었다). 그 뒤 코드가 바뀌면 A팀이 이 파일을 고친다.
+> - 🆕 최근 변경 (12/03, FP-322): MEM-02 가림 해제는 비밀번호 확인 없이 본인만(요청 본문 없음). MEM-09 `POST /api/members/me/job-change` 추가 — 마이페이지 직군 변경은 [점수 산출하기] 때 확정. MEM-05는 첫 선택·입력 저장 전 다시 고르기만 받고, 저장한 회원은 409 `JOB_TYPE_LOCKED`(다시 사용). MEM-09의 이미 쓰인 requestId는 직군 변경 재전송일 때만 처음 결과, 일반 산출 번호 등은 409 `REQUEST_ID_CONFLICT`
 > - 🆕 최근 변경 (12/01, FP-291 리뷰): 연결 키 30분(AUTH-05·06), AUTH-06 소셜 가입 중 동시 연결 409 `SOCIAL_ALREADY_LINKED`(가입 전체 되돌림), 시작 주소 같은 IP 1분 30회 초과면 콜백 `error=social_busy`
 > - 🆕 최근 변경 (12/01, FP-291 3차): 간편 로그인 REAL 모드에 카카오·네이버 추가(Google과 같은 state·nonce·502 규칙). AUTH-04 응답 `profile.nickname` 추가(카카오 닉네임, 이메일은 `null`일 수 있음)
 > - 🆕 최근 변경 (12/01, FP-291): 간편 로그인 REAL 모드(Google) — 시작 주소가 Google로 보내고, AUTH-04 요청에 `state`·`nonce` 추가(REAL 필수, 2차: 시작한 브라우저만 교환 — 로그인 CSRF 막기, 시작 주소 `?nonce=`), 새 오류 400 `INVALID_SOCIAL_STATE`·`SOCIAL_PROVIDER_NOT_CONFIGURED`, 502 `SOCIAL_PROVIDER_FAILED`, REAL 응답 `devMode: false`(AUTH-04·05)
@@ -144,13 +145,14 @@
 | ID | 메서드 · 경로 | 요청 | 응답 | 상태 |
 |---|---|---|---|---|
 | MEM-01 | `GET /api/members/me/profile` | — | `{ profile: { loginId, nickname, name, phone, email, joinedAt, jobType } }` (마스킹) | ✅ |
-| MEM-02 | `POST /api/members/me/profile/unmask` | `{ password }` | `{ profile: { name, phone, email } }` | ✅ |
+| MEM-02 | `POST /api/members/me/profile/unmask` | 없음 | `{ profile: { name, phone, email } }` | ✅ 🆕 12/03 FP-322 비밀번호 확인을 없앴다 — 요청 본문 없이 로그인한 본인(토큰의 USER_ID) 원래 이름·휴대폰·이메일만 준다(비로그인 401·관리자 403). 화면은 내정보 [표시]를 누를 때만 부르고, MEM-01은 가린 값만 싣는다 |
 | MEM-03 | `PUT /api/members/me/email` | `{ email, emailVerificationToken }` | `{}` | ✅ 🆕 11/26 FP-258 2차 이메일은 앞뒤 공백을 빼고 소문자로 바꿔 판정·저장(규칙은 AUTH-06과 같음) |
 | MEM-04 | `PUT /api/members/me/password` | `{ currentPassword, newPassword }` | `{}` | ✅ (ROLE_USER 전용) |
-| MEM-05 | `PATCH /api/members/me/job-type` | `{ jobType }` | `{ user }` | ✅ N-05-1 직군 선택·N-04-8 직군 변경. 비어 있으면 저장 · 다른 직군이면 저장한 데이터 입력·평가가 있어도 바꾸고 입력·평가 행은 그대로 둔다 · 같은 직군이면 400 `SAME_JOB_TYPE`, 틀린 값이면 400 `INVALID_INPUT`(둘 다 `fieldErrors` `jobType`) · 동시에 바뀌어 반영하지 못하면 409 `JOB_TYPE_ALREADY_SELECTED` · 바꾸면 `SYSTEM_LOG` INFO(가린 아이디·직군 코드만) (11/28 변경 FP-298, 이전: 저장한 회원은 409 `JOB_TYPE_LOCKED`, 같은 직군 200) 🆕 11/28 |
+| MEM-05 | `PATCH /api/members/me/job-type` | `{ jobType }` | `{ user }` | ✅ N-05-1 직군 선택. 비어 있으면 저장 · 저장한 데이터 입력도 평가도 없으면 다른 직군으로 다시 고른다(데이터 입력 1단계 [이전]) · 입력을 저장했거나 평가가 있으면 409 `JOB_TYPE_LOCKED` "입력을 저장한 뒤에는 마이페이지 [직군 변경하기]에서 바꿔 주세요."(직군 변경 N-04-8은 MEM-09) · 같은 직군이면 400 `SAME_JOB_TYPE`, 틀린 값이면 400 `INVALID_INPUT`(둘 다 `fieldErrors` `jobType`) · 동시에 바뀌어 반영하지 못하면 409 `JOB_TYPE_ALREADY_SELECTED` · 다시 고르면 `SYSTEM_LOG` INFO(가린 아이디·직군 코드만) 🆕 12/03 FP-322 (11/28~12/03 FP-298: 저장한 회원도 변경, 그 전 FP-227: 저장한 회원은 409 `JOB_TYPE_LOCKED`) |
 | MEM-06 | `GET /api/members/me/diagnoses` | — | [B팀 명세서](api_spec_b.md) 3-4 | ↗ B팀(범영) 구현 완료(FP-142), A팀 화면 연결됨 🆕 11/18 |
 | MEM-07 | `DELETE /api/members/me` | `{ password }` | `{}` | ✅ |
 | MEM-08 | `PATCH /api/members/me/nickname` | `{ nickname }` | `{}` | ✅ 🆕 11/23 FP-222 규칙은 AUTH-06과 같다(한글·영문·숫자 2~7자, '탈퇴'로 시작 불가, 틀리면 400 `INVALID_INPUT` `nickname` 칸). 지금 닉네임과 같으면 400 `SAME_NICKNAME`(`nickname` 칸), 다른 회원이 쓰면 409 `DUPLICATE_NICKNAME`(저장 직전 겹침도 같음). 화면은 AUTH-13으로 먼저 확인한다 |
+| MEM-09 | `POST /api/members/me/job-change` | `{ requestId, jobType, input }` (input은 INP-02 본문) | RPT-01과 같음 | ✅ 🆕 12/03 FP-322 N-04-8 마이페이지 직군 변경은 새 직군으로 데이터를 모두 입력하고 [점수 산출하기]를 마쳐야 확정된다. 한 트랜잭션으로 직군 변경 → 입력 저장(INP-02 규칙) → 점수 산출(RPT-01)을 하고 SCORED일 때만 남긴다(NOT_SCORABLE·오류면 모두 되돌리고 응답은 그대로). 입력 기준월이 저장한 가장 최근 기준월보다 앞이면 400 `INVALID_INPUT`(`baseMonth`), 같은 직군 400 `SAME_JOB_TYPE`, 그사이 바뀜 409 `JOB_TYPE_ALREADY_SELECTED`, 입력 미완료 409 `INPUT_INCOMPLETE`. 이미 쓰인 requestId는 이 직군 변경 요청의 재전송일 때만 처음 결과(그 평가가 이 회원의 SCORED이고, 평가 직군 = 요청 직군 = 지금 직군이며, 바로 앞 평가가 없거나 직군이 다를 때. DB 변경 없이 평가 행으로 판별, 12/03 FP-322 검수), 일반 산출(RPT-01)·다른 회원·다른 직군의 번호면 409 `REQUEST_ID_CONFLICT` "이미 쓰인 요청 번호입니다.". 바꾸면 커밋 뒤 `SYSTEM_LOG` INFO(가린 아이디·직군 코드) |
 
 - MEM-07: 비밀번호가 없는 간편 로그인 전용 계정은 비밀번호 대신 "토큰 발급 10분 이내"로 확인한다. 지나면 403 `RECENT_LOGIN_REQUIRED`(`password` 칸 오류).
 - MEM-07 처리: 상태 `WITHDRAWN` + 개인정보 표시값 덮어쓰기, 소셜 연결·인증 기록·동의로 불러온 데이터 삭제, 직접 입력·평가는 보관. 시스템 로그 INFO 1건.
@@ -224,10 +226,10 @@
 | HTTP | code | 언제 |
 |---|---|---|
 | 400 | `INVALID_INPUT` | 입력 형식 오류(`fieldErrors` 포함) |
-| 400 | `INVALID_PASSWORD` | 비밀번호 확인 실패(MEM-02·MEM-07 등) |
+| 400 | `INVALID_PASSWORD` | 비밀번호 확인 실패(MEM-07 등, 🆕 12/03 FP-322 MEM-02는 비밀번호 확인 없음) |
 | 400 | `INVALID_VERIFICATION_CODE`, `VERIFICATION_CODE_EXPIRED`, `VERIFICATION_ATTEMPTS_EXCEEDED` | 인증번호 틀림·만료·5회 초과 (🆕 11/18 휴대폰 인증 포함 — 휴대폰·이메일은 세 경우 모두 `INVALID_VERIFICATION_CODE`) |
 | 400 | `EMAIL_VERIFICATION_REQUIRED`, `SAME_EMAIL`, `SAME_PASSWORD`, `SAME_NICKNAME` 🆕 11/23 | 이메일 인증 누락, 같은 값으로 변경(`SAME_NICKNAME`은 MEM-08). 🆕 11/30 `SAME_PASSWORD`는 MEM-04와 AUTH-10 재설정이 같은 문구로 쓴다(FP-297) |
-| 400 | `SAME_JOB_TYPE` 🆕 11/28 | 지금 직군과 같은 직군으로 변경(MEM-05) — "지금 직군과 같습니다. 다른 직군을 골라 주세요." |
+| 400 | `SAME_JOB_TYPE` 🆕 11/28 | 지금 직군과 같은 직군으로 변경(MEM-05·MEM-09) — "지금 직군과 같습니다. 다른 직군을 골라 주세요." |
 | 400 | `ADMIN_CHALLENGE_INVALID`, `PASSWORD_SETUP_INVALID` | 관리자 1회용 토큰 만료·재사용 |
 | 400 | `ACCESS_REASON_REQUIRED` | ADM-08 사유 없음 |
 | 400 | `INVALID_SOCIAL_CODE`, `SOCIAL_LINK_EXPIRED` | 간편 로그인 코드·연결 키 문제 |
@@ -242,8 +244,8 @@
 | 404 | `NOT_FOUND`, `ACCOUNT_NOT_FOUND` | 대상 없음 |
 | 404 | `PRODUCT_NOT_FOUND` | 없는 대출 상품 코드 (LOAN-02·04·05) 🆕 11/19 |
 | 409 | `DUPLICATE_LOGIN_ID`, `DUPLICATE_EMAIL`, `DUPLICATE_NICKNAME`, `NICKNAME_UNAVAILABLE` | 중복 |
-| 409 | `JOB_TYPE_REQUIRED`, `JOB_TYPE_ALREADY_SELECTED` | 직군 선택 전 저장 / 직군을 바꾸는 사이 다른 요청이 먼저 바꿈(MEM-05) |
-| 409 | ~~`JOB_TYPE_LOCKED`~~ | 11/28부터 쓰지 않는다 — 저장했거나 평가가 있는 회원도 직군을 바꿀 수 있다(MEM-05, FP-298). (이전: "입력을 저장한 뒤에는 직군을 바꿀 수 없습니다.") 🆕 11/28 |
+| 409 | `JOB_TYPE_REQUIRED`, `JOB_TYPE_ALREADY_SELECTED` | 직군 선택 전 저장 / 직군을 바꾸는 사이 다른 요청이 먼저 바꿈(MEM-05·MEM-09) |
+| 409 | `JOB_TYPE_LOCKED` | 입력을 저장했거나 평가가 있는 회원의 MEM-05 직군 변경 — "입력을 저장한 뒤에는 마이페이지 [직군 변경하기]에서 바꿔 주세요." 직군 변경은 MEM-09로만 한다(12/03 FP-322 다시 사용. 11/28~12/03 FP-298에는 쓰지 않았다) 🆕 12/03 |
 | 409 | `CONSENT_REQUIRED` | 동의 없이 불러오기 |
 | 409 | `CREDIT_PROFILE_IMPORTED` | 같은 기준일에 불러온 신용 정보가 있어 직접 입력 저장 불가 |
 | 409 | `SOCIAL_ALREADY_LINKED` | 이미 연결된 간편 로그인 — AUTH-05 연결, 🆕 12/01 AUTH-06 소셜 가입 중 같은 소셜 계정이 먼저 연결됨(동시 요청, 가입 전체 되돌림) (FP-291 리뷰) |
