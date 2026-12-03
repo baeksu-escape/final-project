@@ -123,7 +123,7 @@ public final class AccountRules {
         if (birthYear == null) return "출생연도를 넣어 주세요.";
         int max = maxBirthYear(thisYear);
         if (birthYear < BIRTH_YEAR_MIN || birthYear > max) {
-            return "올해 기준 " + MIN_SIGNUP_AGE + "세 이상(" + max + "년생까지)만 가입할 수 있습니다. 출생연도를 확인해 주세요.";
+            return "2026년 기준 " + MIN_SIGNUP_AGE + "세 이상(" + max + "년생까지)만 가입할 수 있습니다. 출생연도를 확인해 주세요.";
         }
         return null;
     }

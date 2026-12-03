@@ -158,7 +158,7 @@ export function validateBirthYear(value) {
   const maxYear = getMaxBirthYear()
   const year = Number(text)
   if (!/^\d{4}$/.test(text) || year < BIRTH_YEAR_MIN || year > maxYear) {
-    return `올해 기준 ${MIN_SIGNUP_AGE}세 이상(${maxYear}년생까지)만 가입할 수 있습니다. 출생연도를 확인해 주세요.`
+    return `2026년 기준 ${MIN_SIGNUP_AGE}세 이상(${maxYear}년생까지)만 가입할 수 있습니다. 출생연도를 확인해 주세요.`
   }
   return ''
 }
@@ -259,7 +259,7 @@ export function validateBirthDate(value) {
   if (month < 1 || month > 12) return '월은 1~12 사이로 입력해 주세요.'
   if (day < 1 || day > new Date(year, month, 0).getDate()) return `${month}월은 ${new Date(year, month, 0).getDate()}일까지 있습니다.`
   const { min, max } = getBirthDateRange()
-  if (text > max) return `올해 기준 ${MIN_SIGNUP_AGE}세 이상만 가입할 수 있습니다.`
+  if (text > max) return `2026년 기준 ${MIN_SIGNUP_AGE}세 이상만 가입할 수 있습니다.`
   if (text < min) return `${BIRTH_YEAR_MIN}년 1월 1일 이후로 골라 주세요.`
   return ''
 }
