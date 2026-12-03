@@ -104,6 +104,7 @@ export default function AltDataImport({ baseMonth, imported, onImported, onDisco
   const busy = pendingKey !== null || bulkRunning || locked
   const sectionRef = useRef(null)
   const progressRef = useRef(null)
+  const bulkConsentFormRef = useRef(null)
   // [동의하고 불러오기]를 누르면, 그리고 다 불러오면 아래 [다음] 버튼까지 부드럽게 내려간다(버튼 줄이 없으면 이 영역 끝까지)
   useEffect(() => {
     if (bulkStatus === null) return
@@ -213,6 +214,11 @@ export default function AltDataImport({ baseMonth, imported, onImported, onDisco
   const bulkConsentAll = bulkConsentKeys.length > 0 && bulkConsentKeys.every((key) => bulkConsentChecked.includes(key))
   const toggleBulkConsent = (key, checked) =>
     setBulkConsentChecked((prev) => (checked ? [...prev.filter((item) => item !== key), key] : prev.filter((item) => item !== key)))
+  // N-05-9 전체 동의를 선택하면 갱신된 창에서 불러오기 버튼을 보여 준다.
+  const toggleAllBulkConsent = (checked) => {
+    setBulkConsentChecked(checked ? bulkConsentKeys : [])
+    if (checked) requestAnimationFrame(() => requestAnimationFrame(() => bulkConsentFormRef.current?.querySelector('button[type="submit"]')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })))
+  }
   // [취소]·Esc·배경 클릭 — 아무것도 저장하지 않고 닫는다.
   const closeBulkConsent = () => setBulkConsent(null)
   // [동의하고 불러오기] — 창을 닫고 동의 저장 → 불러오기를 종류마다 차례로 한다(importMany).
@@ -489,11 +495,11 @@ export default function AltDataImport({ baseMonth, imported, onImported, onDisco
       {/* FP-260 N-05-9 일괄 불러오기 동의 창 — 동의가 없는 종류만 모아 종류별 창과 같은 항목·문구로 보여 주고, 종류마다 [필수] 체크를 받는다. */}
       <Modal open={bulkConsent !== null} title={`정보 제공 동의 (${bulkConsentKeys.length}개)`} onClose={closeBulkConsent}>
         {bulkConsent && (
-          <form className="alt-data-consent" onSubmit={handleBulkAgree} noValidate>
+          <form ref={bulkConsentFormRef} className="alt-data-consent" onSubmit={handleBulkAgree} noValidate>
             <Checkbox
               label="[필수] 아래 기관의 정보 제공에 모두 동의합니다."
               checked={bulkConsentAll}
-              onChange={(checked) => setBulkConsentChecked(checked ? bulkConsentKeys : [])}
+              onChange={toggleAllBulkConsent}
             />
             {bulkConsent.needConsent.map((source) => (
               <div key={source.key}>
