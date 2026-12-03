@@ -1,11 +1,11 @@
-import { apiGet, apiPatch, apiPost, apiPut, apiRequest } from '../../../common/api/client.js'
+import { apiGet, apiPatch, apiPut, apiRequest } from '../../../common/api/client.js'
 // mock 모드에서 쓸 응답을 등록한다(VITE_USE_MOCK=false면 등록돼도 쓰이지 않는다).
 import '../mocks/myPageMockHandlers.js'
 
 // N-04 마이페이지 API 경로. TODO(D-20) docs/spec/api/api_spec_a.md가 정해지면 경로와 요청·응답 필드를 맞춘다.
 export const MY_PAGE_API = Object.freeze({
+  // FP-322 가림 해제(MEM-02, /profile/unmask)는 내정보 비밀번호 확인과 함께 없앴다. 내 정보는 늘 가린 값만 받는다.
   PROFILE: '/api/members/me/profile',
-  PROFILE_UNMASK: '/api/members/me/profile/unmask',
   EMAIL: '/api/members/me/email',
   PASSWORD: '/api/members/me/password',
   // FP-222 MEM-08 닉네임 변경
@@ -17,11 +17,6 @@ export const MY_PAGE_API = Object.freeze({
 // N-04-1 내 정보 조회 — → { profile: { loginId, nickname, name, phone, email, joinedAt, jobType } } (이름·휴대폰·이메일은 가린 값)
 export function fetchMyProfile() {
   return apiGet(MY_PAGE_API.PROFILE)
-}
-
-// N-04-2 가림 해제 — { password } → { profile: { name, phone, email } }
-export function requestUnmaskProfile(password) {
-  return apiPost(MY_PAGE_API.PROFILE_UNMASK, { password })
 }
 
 // N-04-3 이메일 변경 — { email, emailVerificationToken } → {}

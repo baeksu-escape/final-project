@@ -70,13 +70,6 @@ registerMockHandlers({
     }
   },
 
-  // N-04-2 가림 해제 — 비밀번호가 맞을 때만 원래 값을 돌려준다. 401은 로그아웃을 일으키므로 400을 쓴다. 휴대폰이 없으면 null이다.
-  'POST /api/members/me/profile/unmask': ({ body, token }) => {
-    const account = requireAccountByToken(token)
-    if (!matchesPassword(account, body?.password)) throw new ApiError(400, '비밀번호가 올바르지 않습니다.')
-    return { profile: { name: account.user.name, phone: formatPhone(account.phone), email: account.email } }
-  },
-
   // N-04-3 이메일 변경 — 새 이메일의 인증 토큰(목적 CHANGE_EMAIL)을 한 번 쓰고 저장한다.
   // FP-258 서버처럼 앞뒤 공백을 빼고 소문자로 바꾼 이메일로 판정·저장한다.
   'PUT /api/members/me/email': ({ body, token }) => {

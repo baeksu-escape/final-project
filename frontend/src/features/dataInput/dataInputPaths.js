@@ -7,3 +7,5 @@ export const DATA_INPUT_PATHS = Object.freeze({
 
 // FP-227 데이터 입력 1단계 [이전]으로 직군 선택에 갈 때 넘기는 표시(location.state.from). 직군 선택 화면은 이때만 직군이 있는 사용자를 머물게 한다.
 export const FROM_DATA_INPUT = 'data-input'
+// FP-322 N-04-8 마이페이지 [직군 변경하기] → 안내 [확인]으로 직군 선택에 갈 때 넘기는 표시. 지금 직군은 고를 수 없고, 저장·취소하면 마이페이지 내정보로 돌아간다.
+export const FROM_MY_PAGE = 'my-page'
