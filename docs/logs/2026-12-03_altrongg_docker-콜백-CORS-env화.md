@@ -25,7 +25,10 @@
 
 ## 확인
 - 확인함: `docker compose --env-file /dev/null config` — 변수가 없으면 콜백·CORS가 `localhost:18888` 기본값, 두 변수를 지정하면 지정한 ngrok 주소로 치환됨(출력은 두 줄만 확인).
-- 확인 못 함: 실제 ngrok·제공자 콘솔 동작, ngrok 주소에서의 로그인 POST 403 여부·웹소켓 연결(서버 PC·시연 PC에서 직접 확인해야 한다).
+- 확인함: 개발 PC에서 `ngrok http 18888`로 공개 주소를 받아 `.env` 두 줄에 넣고 `docker compose up -d` 후, backend가 새 값을 읽는 것(`docker compose config`), ngrok 주소의 CORS 사전 요청 200과 `Access-Control-Allow-Origin` 일치, 세 제공자 시작 주소의 `redirect_uri`가 ngrok 콜백 주소인 것을 확인했다(12/03).
+- 확인함: 제공자 콘솔에 ngrok 콜백 주소를 등록한 뒤 ngrok 주소에서 Google·카카오·네이버 소셜 로그인이 모두 정상 작동함을 사용자가 직접 확인했다(12/03).
+- 확인 못 함: ngrok 주소에서의 1:1 채팅 웹소켓(`/ws/`) 연결, 서버 PC·다른 기기에서의 시연.
+- 겪은 문제: 시연 PC용 `netsh portproxy`(127.0.0.1:18888)가 남아 있으면 frontend가 18888을 못 열어 시작되지 않는다. 무료 ngrok은 에이전트 3.30.0 미만이면 `ERR_NGROK_121`로 거절되므로 `ngrok update`가 필요하다.
 
 ## 다음 사람이 알아야 할 것
 - ngrok 무료 주소는 실행마다 바뀔 수 있어 매번 `.env` 두 줄과 콘솔 3곳을 고쳐야 한다. 시연이 끝나면 `.env` 두 줄을 지우고 `docker compose up -d`로 되돌린다.
