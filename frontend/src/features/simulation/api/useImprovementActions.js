@@ -11,8 +11,8 @@ import { getSimulationInputs, recalculateCreditCare } from './simulationApi.js'
 const FIELDS = Object.fromEntries([...SLIDER_FIELDS, ...MONEY_FIELDS].map((field) => [field.key, field]))
 const MAX = 3
 
-// 같은 회원·같은 저장값·같은 출발 점수면 이전 계산 결과를 다시 쓴다(리포트를 열 때마다 SIM-02를 최대 9번 부르지 않게 한다).
-// SIM-01 응답이 달라지면(입력·점수 변경) 키가 달라져 다시 계산한다. 실패는 저장하지 않는다. 새로고침하면 사라지는 메모리 캐시다.
+// 같은 회원·같은 기준 평가와 저장값·출발 점수면 이전 계산 결과를 다시 쓴다(리포트를 열 때마다 SIM-02를 최대 9번 부르지 않게 한다).
+// SIM-01의 기준 평가·입력·점수가 달라지면 다시 계산한다. 실패는 저장하지 않는다. 새로고침하면 사라지는 메모리 캐시다.
 const resultCache = new Map()
 
 // 직접 입력 항목의 목표 값 — 지금보다 나아질 때만 후보가 된다(null이면 후보 아님). 대출 잔액은 절반을 만원 단위로 내린다
@@ -38,17 +38,23 @@ const formatInput = (key, value) => {
 export async function loadImprovementActions(userId) {
   // SIM-01은 가벼워 매번 읽고, 값이 그대로면 무거운 SIM-02 계산은 건너뛴다. 진행 중인 계산도 같이 쓴다.
   const base = await getSimulationInputs(userId)
-  const key = JSON.stringify([base.currentScore, base.inputs])
+  const key = JSON.stringify([base.baseRequestId, base.currentScore, base.inputs])
   const cached = resultCache.get(userId)
   if (cached?.key === key) return cached.promise
-  const promise = computeImprovementActions(base.inputs)
+  let partialFailure = false
+  const promise = computeImprovementActions(base.inputs, () => { partialFailure = true }).then((items) => {
+    if (partialFailure && resultCache.get(userId)?.promise === promise) resultCache.delete(userId)
+    return items
+  })
   resultCache.set(userId, { key, promise })
   // 실패한 결과는 남기지 않아 다음에 다시 시도한다
   promise.catch(() => { if (resultCache.get(userId)?.promise === promise) resultCache.delete(userId) })
   return promise
 }
 
-async function computeImprovementActions(baseline) {
+// N-18-8·N-18-9 바꿀 수 있는 후보별 점수 변화를 계산하고 표시할 항목을 고른다.
+// 일부 후보가 실패하면 성공한 결과는 보여 주고 캐시에서 제외하도록 알린다.
+async function computeImprovementActions(baseline, onPartialFailure) {
   // 예시가 있는 항목 전부를 후보로 — 감점 상위 3개에 없더라도 바꾸면 오를 수 있다. 저장값보다 나아지는 예시만 남는다(addDeductionExamples 규칙).
   const candidates = [
     ...(addDeductionExamples(Object.keys(DEDUCTION_ACTIONS).map((featureCode) => ({ featureCode, label: featureCode, shapScore: 0 })), baseline, baseline) ?? [])
@@ -64,6 +70,7 @@ async function computeImprovementActions(baseline) {
     return { id, kind: 'SCORE', title: FIELDS[key]?.label ?? key, detail: `지금 ${formatInput(key, baseline[key])} → ${formatInput(key, target)}`,
       gain: response.after.score - response.before.score }
   }))
+  if (settled.some((result) => result.status === 'rejected')) onPartialFailure()
   // 계산에 실패한 후보는 조용히 뺀다(다른 후보는 그대로 보여 준다). 전부 실패하면 '예시 없음'이 아니라 실패로 알린다
   if (candidates.length > 0 && settled.every((result) => result.status === 'rejected')) throw settled[0].reason
   const scored = settled.filter((result) => result.status === 'fulfilled' && result.value.gain > 0).map((result) => result.value)
