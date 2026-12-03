@@ -171,6 +171,8 @@ public class SocialLoginService {
         authLog.record(SystemLogService.Type.AUTH, AuthEventLog.AUTH_SOURCE,
                 "간편 로그인 연결 (" + pending.providerCode() + ", " + SystemLogService.maskLoginId(account.getLoginId()) + ")", account.getUserId());
         AuthResponses.Login login = authService.confirmLogin(account);
+        // N-38-3·N-01-6 연결이 끝난 뒤 알림을 보낸다(알림 실패는 연결 결과에 영향을 주지 않는다).
+        authService.notifySocialLinked(account.getUserId());
         return new AuthResponses.Login(login.accessToken(), login.user(), isDevMode());
     }
 

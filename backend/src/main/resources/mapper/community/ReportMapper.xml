@@ -40,6 +40,14 @@
            AND R.STATUS_CODE IN ('RECEIVED', 'IN_REVIEW')
     </select>
 
+    <!-- N-33-2·N-38-3 자동 숨김 알림은 미처리 신고의 신고자에게 보낸다. null ID는 서비스에서 제외한다. -->
+    <select id="selectReporterUserIdsByTarget" resultType="java.lang.Long">
+        SELECT R.REPORTER_USER_ID
+          FROM CONTENT_REPORT R
+         WHERE <include refid="targetWhere"/>
+           AND R.STATUS_CODE IN ('RECEIVED', 'IN_REVIEW')
+    </select>
+
     <select id="countOpenTargets" resultType="int">
         SELECT COUNT(*)
           FROM (SELECT DISTINCT TARGET_TYPE_CODE, POST_ID, COMMENT_ID
