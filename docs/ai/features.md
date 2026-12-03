@@ -168,6 +168,7 @@
     - 세 제공자 모두 Redirect URI 두 개를 등록한다: `http://localhost:5173/oauth/callback`(STS)·`http://localhost:18888/oauth/callback`(Docker)
     - 카카오: [앱 > 플랫폼 키 > REST API 키]에서 Redirect URI와 카카오 로그인용 클라이언트 시크릿을 설정한다. 동의항목 닉네임은 필수로 둔다.
   - **테스트 사용자 제한:** Google 동의 화면이 "테스트" 상태이면 콘솔에 등록한 테스트 사용자 계정만 로그인된다.
+  - **재인증(팀 합의):** 시작 주소가 제공자로 보내는 인가 주소에 옵션을 붙여, 브라우저에 제공자 로그인 세션이 있어도 Google은 매번 계정 선택 화면(`prompt=select_account`), 카카오는 로그인을 새로(`prompt=login`), 네이버는 재인증(`auth_type=reauthenticate`)을 요구한다. DEV는 그대로다. 🆕 12/03
   - **로그인 CSRF 막기:** 간편 로그인 버튼을 누른 브라우저 탭이 일회용 값(nonce)을 sessionStorage에 두고 시작 주소에 붙인다. 서버는 그 해시를 state와 묶어 둔다. 교환 때 같은 값이 와야만 제공자를 부른다. 다른 브라우저나 다른 사람이 연 콜백 주소는 "요청이 만료되었습니다. 처음부터 다시" 안내로 거절한다. DEV는 지금처럼 이 값을 보지 않는다. 🆕 12/01 2차
   - **결정(12/01 우찬):** `USER_SOCIAL_ACCOUNT.PROVIDER_USER_ID`에는 Google의 `sub`를 그대로 저장한다. 비밀 값이 아니고 DEV(`dev-google-user`)와 같은 방식이다. 카카오는 숫자 `id`를 문자열로, 네이버는 `response.id`를 저장한다. DDL 주석의 "결정 예정" 문구는 고치지 않았다.
   - **확인 상태:** Google·카카오는 실제 로그인을 확인했다. 네이버는 코드·단위 시험만 했다(실제 키 확인 전).

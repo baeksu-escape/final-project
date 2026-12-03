@@ -56,6 +56,8 @@ public class GoogleOAuthClient implements SocialOAuthClient {
                 .queryParam("client_id", keys.getClientId().trim())
                 .queryParam("redirect_uri", redirectUri)
                 .queryParam("scope", SCOPE)
+                // N-01-6 팀 합의: 로그인된 브라우저여도 어느 계정으로 접속할지 선택 화면을 항상 보여 준다.
+                .queryParam("prompt", "select_account")
                 .queryParam("state", state)
                 .encode()
                 .build()

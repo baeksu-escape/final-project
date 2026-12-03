@@ -48,6 +48,8 @@ public class KakaoOAuthClient implements SocialOAuthClient {
                 .queryParam("response_type", "code")
                 .queryParam("client_id", keys.getClientId().trim())
                 .queryParam("redirect_uri", redirectUri)
+                // N-01-6 팀 합의: 버튼을 누를 때마다 카카오 로그인을 새로 하게 한다.
+                .queryParam("prompt", "login")
                 .queryParam("state", state)
                 .encode()
                 .build()

@@ -130,6 +130,7 @@ class KakaoOAuthClientTest {
         assertThat(query).containsEntry("response_type", "code")
                 .containsEntry("client_id", CLIENT_ID)
                 .containsEntry("redirect_uri", REDIRECT)
+                .containsEntry("prompt", "login")
                 .containsEntry("state", "state-k1")
                 .doesNotContainKey("scope");
         assertThat(uri).doesNotContain(CLIENT_SECRET);

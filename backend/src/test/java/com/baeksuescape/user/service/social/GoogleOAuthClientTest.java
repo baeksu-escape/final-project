@@ -127,6 +127,7 @@ class GoogleOAuthClientTest {
                 .containsEntry("client_id", CLIENT_ID)
                 .containsEntry("redirect_uri", REDIRECT)
                 .containsEntry("scope", "openid%20email%20profile")
+                .containsEntry("prompt", "select_account")
                 .containsEntry("state", "state-123");
         assertThat(uri).doesNotContain(CLIENT_SECRET);
     }
