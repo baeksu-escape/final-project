@@ -2,9 +2,10 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../../../common/auth/useAuth.js'
 import { Button, Card, Notice, Toast } from '../../../common/components/index.js'
+import BannerArt from '../../../common/components/BannerArt.jsx'
 import { PATHS } from '../../../common/config/navigation.js'
 import { getLoanProducts, matchesLoanScore } from '../../loans/api/loanCatalog.js'
-import LoanProductCard from '../../loans/components/LoanProductCard.jsx'
+import LoanProductRow from '../../loans/components/LoanProductRow.jsx'
 import { HIDDEN_INVALID_MESSAGES, getInputErrors, sameInputs, selectRecommendations } from '../adapters/simulationAdapter.js'
 import { useSimulation } from '../api/useSimulation.js'
 import DeductionList from '../components/DeductionList.jsx'
@@ -24,6 +25,8 @@ export default function SimulationPage() {
   const products = useLoanProducts()
   // 처음 문장 줄 + [조건 더하기]로 붙인 줄, 지금 조절 칸이 열린 줄, 예시 값으로 강조할 줄
   const [addedIds, setAddedIds] = useState([])
+  // [×]로 문장에서 뺀 줄 — 처음 줄도 뺄 수 있다. [조건 더하기]나 예시 값으로 다시 붙이면 돌아온다
+  const [hiddenIds, setHiddenIds] = useState([])
   const [openId, setOpenId] = useState(null)
   const [focusIds, setFocusIds] = useState([])
   const [toast, setToast] = useState('')
@@ -69,7 +72,7 @@ export default function SimulationPage() {
 
   // 보여 줄 줄 — 처음 줄 + 붙인 줄 + 내 현재 값과 다른 값이 있는 줄(되돌리기 전까지 사라지지 않게), 정의 순서대로
   const changedIds = SENTENCE_LINES.filter((line) => line.keys.some((key) => values[key] !== sim.baseline?.[key])).map((line) => line.id)
-  const shownIds = new Set([...DEFAULT_LINE_IDS, ...addedIds, ...changedIds])
+  const shownIds = new Set([...DEFAULT_LINE_IDS, ...addedIds, ...changedIds].filter((id) => changedIds.includes(id) || !hiddenIds.includes(id)))
   const lines = SENTENCE_LINES.filter((line) => shownIds.has(line.id))
   // 맨 위 "지금 내 점수" 아래 안내 — 지금 조건 기준(아직 계산 전)일 때만 보인다. 계산 뒤 감점 요인은 바꿔 본 조건 기준이라
   // "지금 내 점수"와 맞지 않는다(PR 리뷰). 시뮬레이터에서 바꿀 수 없는 요인이면 "바꿔 보세요"라고 하지 않는다.
@@ -80,6 +83,7 @@ export default function SimulationPage() {
     sim.fillValues(example)
     const ids = [...new Set(Object.keys(example).map(lineIdOf).filter(Boolean))]
     setAddedIds((current) => [...new Set([...current, ...ids])])
+    setHiddenIds((current) => current.filter((id) => !ids.includes(id)))
     setFocusIds(ids)
     setOpenId(ids[0] ?? null)
     setToast(sameInputs({ ...values, ...example }, sim.applied ?? sim.baseline)
@@ -90,19 +94,29 @@ export default function SimulationPage() {
       document.querySelector(`#sim-field-${Object.keys(example)[0]}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
     }, 30)
   }
-  const handleReset = () => { setFocusIds([]); setAddedIds([]); setOpenId(null); sim.reset() }
-  const handleAdd = (id) => { setAddedIds((current) => [...current, id]); setOpenId(id) }
-
+  const handleReset = () => { setFocusIds([]); setAddedIds([]); setHiddenIds([]); setOpenId(null); sim.reset() }
+  const handleAdd = (id) => { setAddedIds((current) => [...current, id]); setHiddenIds((current) => current.filter((hidden) => hidden !== id)); setOpenId(id) }
+  // 줄 하나만 내 현재 값으로 되돌린다(줄은 그대로). 카드 줄처럼 키가 둘이어도 한 번에 넣는다. 현재 값이 없으면 null — 칩이 "선택하기"로 돌아간다
+  const handleResetLine = (line) => sim.fillValues(Object.fromEntries(line.keys.map((key) => [key, sim.baseline?.[key] ?? null])))
+  // 줄을 문장에서 뺀다 — 값도 내 현재 값으로 되돌려 계산에 남지 않게 한다
+  const handleRemove = (line) => {
+    handleResetLine(line)
+    setAddedIds((current) => current.filter((id) => id !== line.id))
+    setHiddenIds((current) => [...new Set([...current, line.id])])
+    setFocusIds((current) => current.filter((id) => id !== line.id))
+    setOpenId((current) => (current === line.id ? null : current))
+  }
+  // 전체 초기화는 바꾼 값이나 붙이고 뺀 줄이 있을 때만 누를 수 있다
+  const canReset = !unchanged || addedIds.length > 0 || hiddenIds.length > 0
   return (
     <div className="sim-page">
-      <nav className="sim-topbar" aria-label="시뮬레이터 이동">
-        <Link to={PATHS.MY_CREDIT} className="sim-topbar__back">‹ 내 신용</Link>
-        <Link to={PATHS.REPORT} className="sim-topbar__link">영역별 영향도 ›</Link>
-      </nav>
+      <header className="sim-heading">
+        <h1 id="sim-title">신용케어 시뮬레이터</h1>
+        <p>점수·금리·한도는 더미 데이터예요. 여기서 계산한 점수는 저장되지 않고 내 실제 점수에도 영향을 주지 않아요.</p>
+        <BannerArt kind="simulator" />
+      </header>
 
       <section className="sim-hero" aria-labelledby="sim-title">
-        <p className="sim-hero__eyebrow" id="sim-title">신용케어 시뮬레이터</p>
-        <p className="sim-hint">점수·금리·한도는 더미 데이터예요. 여기서 계산한 점수는 저장되지 않고 내 실제 점수에도 영향을 주지 않아요.</p>
         {sim.currentScore === null ? <Notice type="warn">저장된 대안 점수가 없어 예상 점수를 계산할 수 없습니다.</Notice> : (
           <div className="sim-hero__now">
             {/* N-30-2 '대안 신용 점수' 툴팁 — 결과 카드 제목에 있던 ?를 이 줄로 옮겼다 */}
@@ -111,7 +125,7 @@ export default function SimulationPage() {
           </div>
         )}
         <SentenceBuilder lines={lines} values={values} baseline={sim.baseline} inputErrors={inputErrors} openId={openId} focusIds={focusIds}
-          onToggle={(id) => setOpenId((current) => (current === id ? null : id))} onChange={sim.setValue} onAdd={handleAdd} onReset={handleReset} outcome={outcome} />
+          onToggle={(id) => setOpenId((current) => (current === id ? null : id))} onChange={sim.setValue} onAdd={handleAdd} onReset={handleReset} onResetLine={handleResetLine} onRemove={handleRemove} addedIds={addedIds} canReset={canReset} outcome={outcome} />
         {sim.calcError && !(sim.status === 'invalid' && HIDDEN_INVALID_MESSAGES.includes(sim.calcError)) && (
           <Notice type="warn">{sim.calcError}{sim.status === 'error' && <> <Button size="sm" onClick={sim.retry}>다시 계산</Button></>}</Notice>
         )}
@@ -123,10 +137,10 @@ export default function SimulationPage() {
       <DeductionList deductions={sim.deductions} onFill={handleFill} />
 
       <Card title="이 점수로 알아볼 수 있는 대출 상품" className="sim-products">
-        <div className="sim-row"><span className="sim-hint">더미 상품 · 실제 상품 아님. 같은 점수대의 참고 정보이며 대출 승인을 뜻하지 않습니다.</span><Link to={PATHS.LOANS}>상품 페이지 가기 ›</Link></div>
+        <div className="sim-row"><span className="sim-hint">예시 상품이에요. 대출 승인을 뜻하지 않아요.</span><Link to={PATHS.LOANS}>상품 페이지 가기 ›</Link></div>
         <p className={stale ? 'sim-warn' : 'sim-warn sim-reserve'}>위 상품은 이전 조건으로 계산한 점수 기준입니다. 지금 입력으로 다시 계산되면 바뀝니다.</p>
         {products.error ? <Notice type="warn">{products.error}</Notice>
-          : recommendations.length ? <div className="sim-product-grid">{recommendations.map((product) => <LoanProductCard key={product.productId} product={product} score={shownScore} workerTypeCode={user?.jobType} />)}</div>
+          : recommendations.length ? <div className="loan-list">{recommendations.map((product, index) => <LoanProductRow key={product.productCode ?? product.productId} product={product} rank={index + 1} score={shownScore} />)}</div>
             : <p className="sim-hint">{shownScore === null ? '점수가 없어 상품을 고를 수 없습니다.' : '이 점수와 직군에 맞는 상품이 없습니다.'}</p>}
       </Card>
       <Toast message={toast} onClose={() => setToast('')} />

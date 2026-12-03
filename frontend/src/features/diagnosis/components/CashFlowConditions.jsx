@@ -56,7 +56,7 @@ function periodHint(months, lastBaseMonth) {
 //   children(조건과 버튼 사이의 예측 결과 요약 — 그래프가 없는 시나리오 화면에서만 넘긴다)
 export default function CashFlowConditions({ values, status, error, stale, baselineComplete, canForecast, canReset,
   baseFixedExpenseAmount, lastBaseMonth, onChange, onForecast, onRetry, onReset,
-  defaultOpen = false, description = '소득 변동 폭·월 고정 지출·예측 기간을 바꿔 앞으로의 현금흐름을 미리 봐요.', children }) {
+  defaultOpen = false, description = '소득 변동과 지출을 바꿔 앞으로 현금흐름을 미리 봐요.', children }) {
   const [open, setOpen] = useState(defaultOpen)
   const bodyId = useId()
   const variationLabelId = useId()

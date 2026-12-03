@@ -5,8 +5,8 @@ export const BASE_PRESET = { id: 'base', ratePctPoint: 0, incomePct: 0, expenseP
 export const SCENARIO_FIELDS = [
   { key: 'ratePctPoint', label: '대출 금리', unit: '%p', step: 0.25, inputMin: -5, inputMax: 10 },
   // N-17-2 기준 금액이 있는 소득·지출은 현재 금액을 원 단위로 입력받고 퍼센트로 변환한다.
-  { key: 'incomePct', label: '월 소득', baseKey: 'monthlyIncomeAmount', unit: '%', inputMin: -100, inputMax: 100 },
-  { key: 'expensePct', label: '월 지출', baseKey: 'monthlyExpenseAmount', unit: '%', inputMin: -50, inputMax: 100 },
+  { key: 'incomePct', label: '월 소득', baseKey: 'monthlyIncomeAmount', unit: '%', inputMin: -100, inputMax: 1000 },
+  { key: 'expensePct', label: '월 지출', baseKey: 'monthlyExpenseAmount', unit: '%', inputMin: -100, inputMax: 1000 },
 ]
 
 const KEYS = SCENARIO_FIELDS.map((field) => field.key)
@@ -29,7 +29,7 @@ export const EASY_PRESETS = [
 export const inRange = (field, pct) => Number.isFinite(pct) && pct >= field.inputMin && pct <= field.inputMax
 
 // 상황 카드를 고를 수 없는 이유(고를 수 있으면 빈 문자열) — 퍼센트로 바꿀 기준 금액이 있어야 하고, 바꾼 값이 입력 범위 안이어야 한다.
-// 예: 월 지출이 20만 원이면 +30만 원은 +150%라 범위(−50~+100%)를 넘어, 카드를 막고 이유를 보여 준다(PR #211 리뷰).
+// 바꾼 값이 소득·지출 입력 범위(−100~+1000%, 12/02에 넓힘)를 넘으면 카드를 막고 이유를 보여 준다(PR #211 리뷰).
 export function presetUnavailableReason(preset, baseline) {
   if (preset.needs && !(Number.isFinite(baseline?.[preset.needs]) && baseline[preset.needs] > 0)) return '저장된 금액이 없어 고를 수 없어요'
   const values = preset.values(baseline)

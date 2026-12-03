@@ -1,3 +1,4 @@
+import logoSymbol from '../../assets/logo-symbol.png'
 import { CountUp } from '../components/viz.jsx'
 import './landingPhone.css'
 
@@ -83,7 +84,7 @@ export function AppHome({ focus }) {
     <div className={`app${focus ? ' has-focus' : ''}`}>
       <StatusBar />
       <div className="app-top">
-        <span className="app-top__logo" aria-hidden="true">A</span><b>Avenue</b>
+        <img className="app-top__logo" src={logoSymbol} alt="" /><b>Avenue</b>
         <span className="app-top__bell" aria-hidden="true" />
       </div>
       {Object.entries(CARDS).map(([key, Card]) => (

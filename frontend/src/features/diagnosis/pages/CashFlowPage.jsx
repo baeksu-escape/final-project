@@ -1,4 +1,5 @@
 import { Button, Card, Notice } from '../../../common/components/index.js'
+import BannerArt from '../../../common/components/BannerArt.jsx'
 import { useAuth } from '../../../common/auth/useAuth.js'
 import CashFlowChart from '../components/CashFlowChart.jsx'
 import CashFlowConditions from '../components/CashFlowConditions.jsx'
@@ -17,12 +18,11 @@ export default function CashFlowPage() {
   const result = cf.result
   return (
     <div className="cf-page">
-      <header className="cf-hero">
-        <div className="cf-hero__text">
-          <h1>현금흐름·소득 변동성</h1>
-          <p>달마다 들어오는 돈과 나가는 돈을 한눈에 확인하고, 앞으로 몇 달을 미리 살펴보세요.</p>
-          <p className="cf-hero__note">예측은 시연용 계산이며 실제 평가에 반영되지 않습니다.</p>
-        </div>
+      <header className="cf-heading">
+        <h1>현금흐름·소득 변동성</h1>
+        <p>달마다 들어오는 돈과 나가는 돈을 한눈에 확인하고, 앞으로 몇 달을 미리 살펴보세요.</p>
+        <p className="cf-heading__note">예측은 시연용 계산이며 실제 평가에 반영되지 않습니다.</p>
+        <BannerArt kind="cashFlow" />
       </header>
       {!cf.loading && <IncomeVolatilitySection data={cf.baseline} />}
       {cf.loading ? <p role="status">현금흐름 자료를 불러오는 중입니다.</p> : cf.loadError ? <Notice type="warn">{cf.loadError} <Button size="sm" onClick={cf.reload}>다시 시도</Button></Notice> : <>

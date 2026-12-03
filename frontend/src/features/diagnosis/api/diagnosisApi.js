@@ -58,7 +58,7 @@ export function getScenarioBase() {
 }
 
 // N-17-2~5 DIAG-04 금리·소득·지출 변화를 반영한 상환 여력(지금·조건 반영 후 나란히). 점수는 구하지 않고 저장하지 않는다.
-// condition: { ratePctPoint(-5~10 %p), incomePct(-100~100 %), expensePct(-50~100 %) } — 생략하면 0(변화 없음).
+// condition: { ratePctPoint(-5~10 %p), incomePct(-100~1000 %), expensePct(-100~1000 %) } — 생략하면 0(변화 없음).
 // 응답: { current, changed, monthlyInterestChangeAmount, surplusDiffAmount, survivableMonths, verdict, assumptions }
 export function recalculateMemberScenario(condition = {}) {
   return apiPost(DIAGNOSIS_API.MEMBER_SCENARIO_RECALCULATE, condition)

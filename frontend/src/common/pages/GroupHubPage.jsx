@@ -483,7 +483,7 @@ export default function GroupHubPage({ groupKey }) {
             <i aria-hidden="true">›</i>
           </Link>
         </div>
-        <p className="hub-more__slogan">금융 이력이 적어도,<br />나에게 맞는 길이 있어요</p>
+        <p className="hub-more__slogan">금융 이력이 적어도,<br /><span className="hub-more__accent">나에게 맞는 길</span>이 있어요</p>
       </section>
     </div>
   )

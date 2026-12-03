@@ -4,9 +4,10 @@
 // min·max는 막대가 그려지는 영역(왼쪽 눈금 글자 오른쪽 ~ 오른쪽 끝)의 % — 본체가 눈금 글자 위로 넘어가지 않게 이 안에서만 움직인다.
 import '../styles/chartBubble.css'
 
-export default function ChartBubble({ x, y, text, min = 0, max = 100 }) {
+// tone: 말풍선 색 — 기본(파랑)·'bad'(빨강, 부족한 달)·'gray'(진한 회색, 지출). 소득 추이 그래프는 기본만 쓴다.
+export default function ChartBubble({ x, y, text, min = 0, max = 100, tone }) {
   return (
-    <div className="diag-bubble" aria-hidden="true" style={{ '--x': `${x}%`, '--y': `${y}%`, '--min': `${min}%`, '--max': `${max}%` }}>
+    <div className={`diag-bubble${tone ? ` diag-bubble--${tone}` : ''}`} aria-hidden="true" style={{ '--x': `${x}%`, '--y': `${y}%`, '--min': `${min}%`, '--max': `${max}%` }}>
       <span className="diag-bubble__body">{text}</span>
       <span className="diag-bubble__tail" />
     </div>

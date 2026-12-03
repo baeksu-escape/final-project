@@ -71,28 +71,29 @@
   --r-sm: 8px;
   --r: 12px;
   --r-lg: 24px;
-  --fs-xs: 12px;
-  --fs-sm: 13px;
+  --fs-xs: 14px;
+  --fs-sm: 15px;
   --fs-md: 15px;
   --fs-lg: 18px;
   --fs-xl: 24px;
   --fs-num: 40px;
+  --lh-text: 1.5;
 }
 
 :root[data-theme='dark'] {
   /* 12/01 다크 대비 보정 — 바탕(#101113) → 카드(panel) → 안쪽 칸(panel2)이 한 단계씩 밝게, 선(line)·흐린 글자(mut·mut2)·옅은 면(ok-bg·warn-bg·sel)을 조금 더 또렷하게 */
   color-scheme: dark;
-  --bg: #101113;
-  --panel: #1c1d21;
-  --panel2: #272a31;
-  --inp: #1c1d21;
-  --line: #383b44;
-  --line2: #4c505a;
+  --bg: #0d0e10;
+  --panel: #1b1d22;
+  --panel2: #2b2f38;
+  --inp: #1b1d22;
+  --line: #3f434d;
+  --line2: #565b67;
   --sel: #213459;
   --fg: #f2f4f6;
-  --fg2: #d6d9de;
-  --mut: #b0b5be;
-  --mut2: #969ca6;
+  --fg2: #e0e3e8;
+  --mut: #c4c9d2;
+  --mut2: #a9aeb9;
   --mint: #2fcf8e;
   --vio: #5b93ff;
   --vio2: #86afff;

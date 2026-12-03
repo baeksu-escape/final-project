@@ -27,7 +27,7 @@ export default function LoanProductDetailPage() {
   return <div className="loans-page">
     <Link to={listPath}>‹ 대출 상품 목록</Link>
     <header className={`loan-detail-banner loan-banner--${product.providerTheme}`}><span>{product.providerName} · 예시 상품</span><h1>{product.name}</h1>{product.summary && <p>{product.summary}</p>}</header>
-    <Notice>더미 상품 · 실제 상품 아님. UI 시연용 임시 자료입니다. 금리·한도는 같은 점수대의 참고 정보이며 실제 심사·승인 결과가 아닙니다.</Notice>
+    <Notice>예시 상품이에요. 금리·한도는 참고용이고 실제 심사·승인 결과와 달라요.</Notice>
     <div className="loan-detail-facts">
       <div><span>금리</span><strong>연 {product.rateMinPct.toFixed(1)}~{product.rateMaxPct.toFixed(1)}%</strong></div>
       <div><span>최대 한도</span><strong>{product.limitAmount.toLocaleString('ko-KR')}원</strong></div>
