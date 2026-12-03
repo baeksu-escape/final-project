@@ -3,6 +3,7 @@
 > A팀(우찬·경환) API의 요청·응답 상세다. 관리: A팀. 작성 규칙은 [README](README.md) 3장, 전체 목록과 ID는 [API 정의서](api_definition.md)에 있다.
 >
 > - **원본:** 우찬 님 「A팀 API 명세 — 반영 요청(11/16)」. develop `bfe6b94`(PR #50·#52·#53 병합 후)의 실제 Spring Controller·DTO에서 뽑은 내용이다. 🆕 11/18 이 파일로 옮겼다(그 전에는 정의서에 요약만 있었다). 그 뒤 코드가 바뀌면 A팀이 이 파일을 고친다.
+> - 🆕 최근 변경 (12/03, FP-322): MEM-02 `POST /api/members/me/profile/unmask`(가림 해제) 삭제. 마이페이지 직군 변경은 직군 선택 페이지에서 기존 MEM-05로 저장
 > - 🆕 최근 변경 (12/01, FP-291 리뷰): 연결 키 30분(AUTH-05·06), AUTH-06 소셜 가입 중 동시 연결 409 `SOCIAL_ALREADY_LINKED`(가입 전체 되돌림), 시작 주소 같은 IP 1분 30회 초과면 콜백 `error=social_busy`
 > - 🆕 최근 변경 (12/01, FP-291 3차): 간편 로그인 REAL 모드에 카카오·네이버 추가(Google과 같은 state·nonce·502 규칙). AUTH-04 응답 `profile.nickname` 추가(카카오 닉네임, 이메일은 `null`일 수 있음)
 > - 🆕 최근 변경 (12/01, FP-291): 간편 로그인 REAL 모드(Google) — 시작 주소가 Google로 보내고, AUTH-04 요청에 `state`·`nonce` 추가(REAL 필수, 2차: 시작한 브라우저만 교환 — 로그인 CSRF 막기, 시작 주소 `?nonce=`), 새 오류 400 `INVALID_SOCIAL_STATE`·`SOCIAL_PROVIDER_NOT_CONFIGURED`, 502 `SOCIAL_PROVIDER_FAILED`, REAL 응답 `devMode: false`(AUTH-04·05)
@@ -144,7 +145,7 @@
 | ID | 메서드 · 경로 | 요청 | 응답 | 상태 |
 |---|---|---|---|---|
 | MEM-01 | `GET /api/members/me/profile` | — | `{ profile: { loginId, nickname, name, phone, email, joinedAt, jobType } }` (마스킹) | ✅ |
-| MEM-02 | `POST /api/members/me/profile/unmask` | `{ password }` | `{ profile: { name, phone, email } }` | ✅ |
+| MEM-02 | `POST /api/members/me/profile/unmask` | `{ password }` | `{ profile: { name, phone, email } }` | ✅ ❌ 12/03 FP-322 삭제 — 마이페이지 내정보의 비밀번호 확인·원래 값 보기를 없애며 경로를 지웠다(원래 이름·휴대폰·이메일을 주는 경로 없음, 내 정보는 MEM-01 가린 값만) |
 | MEM-03 | `PUT /api/members/me/email` | `{ email, emailVerificationToken }` | `{}` | ✅ 🆕 11/26 FP-258 2차 이메일은 앞뒤 공백을 빼고 소문자로 바꿔 판정·저장(규칙은 AUTH-06과 같음) |
 | MEM-04 | `PUT /api/members/me/password` | `{ currentPassword, newPassword }` | `{}` | ✅ (ROLE_USER 전용) |
 | MEM-05 | `PATCH /api/members/me/job-type` | `{ jobType }` | `{ user }` | ✅ N-05-1 직군 선택·N-04-8 직군 변경. 비어 있으면 저장 · 다른 직군이면 저장한 데이터 입력·평가가 있어도 바꾸고 입력·평가 행은 그대로 둔다 · 같은 직군이면 400 `SAME_JOB_TYPE`, 틀린 값이면 400 `INVALID_INPUT`(둘 다 `fieldErrors` `jobType`) · 동시에 바뀌어 반영하지 못하면 409 `JOB_TYPE_ALREADY_SELECTED` · 바꾸면 `SYSTEM_LOG` INFO(가린 아이디·직군 코드만) (11/28 변경 FP-298, 이전: 저장한 회원은 409 `JOB_TYPE_LOCKED`, 같은 직군 200) 🆕 11/28 |
@@ -224,7 +225,7 @@
 | HTTP | code | 언제 |
 |---|---|---|
 | 400 | `INVALID_INPUT` | 입력 형식 오류(`fieldErrors` 포함) |
-| 400 | `INVALID_PASSWORD` | 비밀번호 확인 실패(MEM-02·MEM-07 등) |
+| 400 | `INVALID_PASSWORD` | 비밀번호 확인 실패(MEM-07 등, 🆕 12/03 MEM-02 삭제) |
 | 400 | `INVALID_VERIFICATION_CODE`, `VERIFICATION_CODE_EXPIRED`, `VERIFICATION_ATTEMPTS_EXCEEDED` | 인증번호 틀림·만료·5회 초과 (🆕 11/18 휴대폰 인증 포함 — 휴대폰·이메일은 세 경우 모두 `INVALID_VERIFICATION_CODE`) |
 | 400 | `EMAIL_VERIFICATION_REQUIRED`, `SAME_EMAIL`, `SAME_PASSWORD`, `SAME_NICKNAME` 🆕 11/23 | 이메일 인증 누락, 같은 값으로 변경(`SAME_NICKNAME`은 MEM-08). 🆕 11/30 `SAME_PASSWORD`는 MEM-04와 AUTH-10 재설정이 같은 문구로 쓴다(FP-297) |
 | 400 | `SAME_JOB_TYPE` 🆕 11/28 | 지금 직군과 같은 직군으로 변경(MEM-05) — "지금 직군과 같습니다. 다른 직군을 골라 주세요." |

@@ -74,7 +74,7 @@
 | HTTP | code | 언제 |
 |---|---|---|
 | 400 | `INVALID_INPUT` | 입력 형식 오류(`fieldErrors` 포함) |
-| 400 | `INVALID_PASSWORD` | 비밀번호 확인 실패(MEM-02·MEM-07 등) |
+| 400 | `INVALID_PASSWORD` | 비밀번호 확인 실패(MEM-07 등, 🆕 12/03 MEM-02 삭제) |
 | 400 | `INVALID_VERIFICATION_CODE`, `VERIFICATION_CODE_EXPIRED`, `VERIFICATION_ATTEMPTS_EXCEEDED` | 인증번호 틀림·만료·5회 초과 |
 | 400 | `EMAIL_VERIFICATION_REQUIRED`, `SAME_EMAIL`, `SAME_PASSWORD`, `SAME_NICKNAME` | 이메일 인증 누락, 같은 값으로 변경(SAME_NICKNAME은 MEM-08, FP-222) 🆕 11/23. 🆕 11/30 `SAME_PASSWORD`는 AUTH-10 비밀번호 찾기 재설정에도 쓴다(MEM-04와 같은 문구, FP-297) |
 | 400 | `SAME_JOB_TYPE` | 지금 직군과 같은 직군으로 변경(MEM-05, FP-298) 🆕 11/28 |
@@ -162,7 +162,7 @@
 | ID | 메서드 · 경로 | 기능 | 주요 표 | 인증 | 상태 |
 |---|---|---|---|---|---|
 | MEM-01 | `GET /api/members/me/profile` | N-04-1 내 정보 조회 (마스킹) | `APP_USER` | USER | ✅ |
-| MEM-02 | `POST /api/members/me/profile/unmask` | N-04-2 마스킹 해제 | `APP_USER` | USER | ✅ |
+| MEM-02 | `POST /api/members/me/profile/unmask` | N-04-2 마스킹 해제 | `APP_USER` | USER | ✅ ❌ 12/03 FP-322 삭제 — 마이페이지 내정보의 비밀번호 확인·원래 값 보기를 없애며 경로를 지웠다(원래 이름·휴대폰·이메일을 주는 경로 없음, 내 정보는 MEM-01 가린 값만) |
 | MEM-03 | `PUT /api/members/me/email` | N-04-3 계정 관리 (이메일 변경, N-02-3 재인증) | `APP_USER`, `VERIFICATION_CODE` | USER | ✅ |
 | MEM-04 | `PUT /api/members/me/password` | N-04-3 계정 관리 (비밀번호 변경) | `APP_USER` | USER 전용 | ✅ |
 | MEM-05 | `PATCH /api/members/me/job-type` | N-05-1 직군 선택·N-04-8 직군 변경 (저장한 입력·평가가 있어도 바꿀 수 있고, 입력·평가 행은 그대로 둔다. 같은 직군이면 400 `SAME_JOB_TYPE`, 틀린 값이면 400 `INVALID_INPUT`, 그사이 다른 요청이 먼저 바꿨으면 409 `JOB_TYPE_ALREADY_SELECTED`. 바꾸면 `SYSTEM_LOG` INFO에 가린 아이디·직군 코드만 남긴다) 🆕 11/28 FP-298 | `APP_USER`, `SYSTEM_LOG` | USER | ✅ |
