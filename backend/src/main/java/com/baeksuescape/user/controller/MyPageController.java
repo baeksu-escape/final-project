@@ -90,7 +90,7 @@ public class MyPageController {
         return Map.of();
     }
 
-    // MEM-05 N-05-1 직군 선택·N-04-8 직군 변경(FP-298) — 저장한 입력이 있어도 바꿀 수 있다. 같은 직군·틀린 값은 400
+    // MEM-05 N-05-1 직군 선택 — 첫 선택과 입력 저장 전 다시 고르기만 받는다(FP-322, 저장 뒤 변경은 409 JOB_TYPE_LOCKED → MEM-09). 같은 직군·틀린 값은 400
     @PatchMapping("/job-type")
     public AuthResponses.Me selectJobType(@AuthenticationPrincipal AuthUser user, @RequestBody MyPageDtos.JobType request) {
         return myPageService.selectJobType(user.userId(), request);

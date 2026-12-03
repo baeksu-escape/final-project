@@ -20,6 +20,7 @@ import com.baeksuescape.global.util.PiiMasking;
 import com.baeksuescape.user.dto.AuthResponses;
 import com.baeksuescape.user.dto.MyPageDtos;
 import com.baeksuescape.user.dto.UserAccount;
+import com.baeksuescape.user.mapper.FinancialInputMapper;
 import com.baeksuescape.user.mapper.UserAccountMapper;
 
 // FP-87 N-04 마이페이지(MEM-01~04)와 N-05-1 직군 선택(MEM-05). 로그인한 본인(USER_ID는 토큰에서)만 다룬다.
@@ -35,6 +36,8 @@ public class MyPageService {
     static final String SAME_NICKNAME_MESSAGE = "지금 쓰는 닉네임과 같습니다.";
     // FP-298 N-04-8 지금 직군과 같은 직군으로 바꾸려 할 때 문구.
     static final String SAME_JOB_TYPE_MESSAGE = "지금 직군과 같습니다. 다른 직군을 골라 주세요.";
+    // FP-322 MEM-05 입력을 저장한 뒤(또는 평가가 있을 때) 다른 직군으로 바꾸려 할 때 문구.
+    static final String JOB_TYPE_LOCKED_MESSAGE = "입력을 저장한 뒤에는 마이페이지 [직군 변경하기]에서 바꿔 주세요.";
 
     private final UserAccountMapper userMapper;
     private final SystemLogService systemLog;
@@ -46,9 +49,12 @@ public class MyPageService {
     private final Clock clock;
     // FP-299 N-28-1 비밀번호·이메일 변경 로그(트랜잭션이 끝난 뒤 남긴다).
     private final AuthEventLog authLog;
+    // FP-322 MEM-05 저장한 입력이 있는지 본다(있으면 직군 변경은 MEM-09로만).
+    private final FinancialInputMapper financialInputMapper;
 
     public MyPageService(UserAccountMapper userMapper, SystemLogService systemLog, EmailVerificationService emailVerification,
-            UserViewFactory userViews, PasswordEncoder passwordEncoder, PiiCrypto crypto, PiiHmac hmac, Clock clock, AuthEventLog authLog) {
+            UserViewFactory userViews, PasswordEncoder passwordEncoder, PiiCrypto crypto, PiiHmac hmac, Clock clock, AuthEventLog authLog,
+            FinancialInputMapper financialInputMapper) {
         this.userMapper = userMapper;
         this.systemLog = systemLog;
         this.emailVerification = emailVerification;
@@ -58,6 +64,7 @@ public class MyPageService {
         this.hmac = hmac;
         this.clock = clock;
         this.authLog = authLog;
+        this.financialInputMapper = financialInputMapper;
     }
 
     // MEM-01 내 정보 — 이름·휴대폰·이메일은 가린 값. 휴대폰이 없으면 null, 가입일은 CREATED_AT의 날짜.
@@ -146,9 +153,10 @@ public class MyPageService {
         authLog.record(SystemLogService.Type.AUTH, AuthEventLog.MEMBER_SOURCE, "비밀번호 변경 (" + SystemLogService.maskLoginId(account.getLoginId()) + ")", userId);
     }
 
-    // MEM-05 직군 선택(N-05-1)·변경(N-04-8, FP-298) — 비어 있으면 저장하고, 다른 직군이면 저장한 입력·평가가 있어도 바꾼다(11/28 조장 확인).
-    // 같은 직군이면 400 SAME_JOB_TYPE, 틀린 값이면 400 INVALID_INPUT. 저장된 입력·평가 행은 지우거나 바꾸지 않는다(기간은 그대로 쓰고, 급여소득자 → 다른 직군일 때만 12개월 소득을 더 입력).
-    // 바꾼 경우 시스템 로그(INFO)에 가린 아이디와 직군 코드만 남긴다. 탈퇴·잠긴 계정은 JWT 필터가 먼저 401로 막고, 관리자는 /api/members/me/**에서 403이다.
+    // MEM-05 직군 선택(N-05-1) — 비어 있으면 저장하고, 저장한 입력도 평가도 없으면 다른 직군으로 다시 고를 수 있다(데이터 입력 1단계 [이전]).
+    // FP-322 입력을 저장했거나 평가가 있으면 409 JOB_TYPE_LOCKED — 그 뒤의 직군 변경은 MEM-09([점수 산출하기] 때 확정)로만 한다.
+    // 같은 직군이면 400 SAME_JOB_TYPE, 틀린 값이면 400 INVALID_INPUT. 바꾼 경우 시스템 로그(INFO)에 가린 아이디와 직군 코드만 남긴다.
+    // 탈퇴·잠긴 계정은 JWT 필터가 먼저 401로 막고, 관리자는 /api/members/me/**에서 403이다.
     @Transactional
     public AuthResponses.Me selectJobType(long userId, MyPageDtos.JobType request) {
         if (request.jobType() == null || !JOB_TYPES.contains(request.jobType())) {
@@ -170,6 +178,9 @@ public class MyPageService {
                 throw new ApiException(HttpStatus.CONFLICT, "JOB_TYPE_ALREADY_SELECTED", "이미 직군이 선택되어 있습니다.");
             }
         } else {
+            if (!financialInputMapper.selectSavedBaseMonths(userId).isEmpty() || userMapper.countAssessments(userId) > 0) {
+                throw new ApiException(HttpStatus.CONFLICT, "JOB_TYPE_LOCKED", JOB_TYPE_LOCKED_MESSAGE);
+            }
             if (userMapper.updateWorkerTypeFrom(userId, current, request.jobType(), now) == 0) {
                 throw new ApiException(HttpStatus.CONFLICT, "JOB_TYPE_ALREADY_SELECTED", "이미 직군이 바뀌었습니다. 새로고침해 주세요.");
             }
