@@ -8,9 +8,9 @@ import static com.baeksuescape.community.service.BoardServiceTest.post;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.willAnswer;
 import static org.mockito.BDDMockito.willThrow;
@@ -178,6 +178,7 @@ class CommunityReportServiceTest {
 
         assertThat(service.submit(ME, reportPost(1L, "SPAM", null)).targetHidden()).isTrue();
     }
+
     // N-33-2·N-38-3 기준 도달 때 작성자와 중복 제거된 신고자에게 알림을 보내는지 확인한다.
     @Test
     void autoHide_notifiesOwnerAndDistinctReportersAtThreshold() {
@@ -229,5 +230,41 @@ class CommunityReportServiceTest {
                 anyString(), eq("/lounge?post=1"));
         verify(notificationService).notifyQuietly(eq(9L), eq("REPORT_RESULT"), eq("신고하신 글이 숨겨졌어요"), anyString(), eq("/lounge?post=1"));
         verify(notificationService, times(2)).notifyQuietly(anyLong(), anyString(), anyString(), anyString(), anyString());
+    }
+
+    // N-33-2·N-38-3 댓글 자동 숨김 때 작성자와 신고자에게 댓글 알림 제목을 보내는지 확인한다.
+    @Test
+    void autoHide_commentUsesCommentNotificationTitles() {
+        CommentRow comment = new CommentRow();
+        comment.setCommentId(9L);
+        comment.setPostId(1L);
+        comment.setUserId(OTHER);
+        comment.setStatusCode("VISIBLE");
+        given(boardMapper.selectComment(9L)).willReturn(comment);
+        given(reportMapper.countOpenByTarget("COMMENT", 9L)).willReturn(5);
+        given(reportMapper.selectReporterUserIdsByTarget("COMMENT", 9L)).willReturn(java.util.List.of(9L));
+        given(boardMapper.updateCommentStatus(9L, "VISIBLE", "HIDDEN_BY_REPORT", NOW)).willReturn(1);
+
+        assertThat(service.submit(ME, new ReportDtos.ReportCreate("COMMENT", 9L, "SPAM", null)).targetHidden()).isTrue();
+
+        verify(notificationService).notifyQuietly(eq(OTHER), eq("REPORT_RESULT"), eq("내 댓글이 신고가 쌓여 숨겨졌어요"), anyString(), eq("/lounge?post=1"));
+        verify(notificationService).notifyQuietly(eq(9L), eq("REPORT_RESULT"), eq("신고하신 댓글이 숨겨졌어요"), anyString(), eq("/lounge?post=1"));
+        verify(notificationService, times(2)).notifyQuietly(anyLong(), anyString(), anyString(), anyString(), anyString());
+    }
+
+    // N-33-2·N-38-3 작성자가 없는 글은 신고자에게만 자동 숨김 알림을 보내는지 확인한다.
+    @Test
+    void autoHide_missingOwnerNotifiesOnlyReporters() {
+        var orphan = post(1, OTHER, "VISIBLE");
+        orphan.setUserId(null);
+        given(boardMapper.selectPost(1L)).willReturn(orphan);
+        given(reportMapper.countOpenByTarget("POST", 1L)).willReturn(5);
+        given(reportMapper.selectReporterUserIdsByTarget("POST", 1L)).willReturn(java.util.List.of(9L));
+        given(boardMapper.updatePostStatus(1L, "VISIBLE", "HIDDEN_BY_REPORT", NOW)).willReturn(1);
+
+        assertThat(service.submit(ME, reportPost(1L, "SPAM", null)).targetHidden()).isTrue();
+
+        verify(notificationService).notifyQuietly(eq(9L), eq("REPORT_RESULT"), eq("신고하신 글이 숨겨졌어요"), anyString(), eq("/lounge?post=1"));
+        verify(notificationService, times(1)).notifyQuietly(anyLong(), anyString(), anyString(), anyString(), anyString());
     }
 }
