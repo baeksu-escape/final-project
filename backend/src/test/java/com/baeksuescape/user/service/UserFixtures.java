@@ -16,7 +16,7 @@ import com.baeksuescape.user.dto.UserAccount;
 // FP-87 회원 서비스 테스트용 합성 계정·도구(공개 테스트 키). 실제 개인정보가 아니다.
 final class UserFixtures {
 
-    // 2026-11-14 12:00 (서울). 올해 기준 가입 가능 출생연도 상한은 2006.
+    // 2026-11-14 12:00 (서울). 올해 기준 가입 가능 출생연도 상한은 2007(19세 이상, FP-325).
     static final Clock CLOCK = Clock.fixed(Instant.parse("2026-11-14T03:00:00Z"), ZoneId.of("Asia/Seoul"));
     static final PiiCrypto CRYPTO = new PiiCrypto(TestKeys.AES);
     static final PiiHmac HMAC = new PiiHmac(TestKeys.HMAC);

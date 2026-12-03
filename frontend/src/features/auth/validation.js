@@ -139,26 +139,26 @@ export function isValidLoginId(value) {
 export const LOGIN_ID_RULE_TEXT ='영문 소문자로 시작하는 4~20자 영문 소문자·숫자'
 
 // N-02-1 가입 출생연도 검사 규칙.
-// 팀 결정(A안) — 출생연도만 받으므로 생일 경과는 따지지 않고 '올해 20세가 되는 해까지'로 판단한다
-// 하한 1930은 DDL v0.3.2 APP_USER.BIRTH_YEAR CHECK(1930~2006)와 같다.
-// TODO DDL CHECK의 상한은 2006으로 고정돼 있어, 2027년부터는 화면 상한(올해 − 20)과 달라진다. DB 담당과 CHECK 상한을 맞춰야 한다.
+// 팀 결정(A안) — 출생연도만 받으므로 생일 경과는 따지지 않고 '올해 19세가 되는 해까지'(연 나이 = 올해 − 출생연도)로 판단한다(FP-325).
+// 하한 1930은 DDL v0.3.2 APP_USER.BIRTH_YEAR CHECK(1930~2007, C23)와 같다.
+// TODO DDL CHECK의 상한은 2007로 고정돼 있어, 2027년부터는 화면 상한(올해 − 19)과 달라진다. DB 담당과 CHECK 상한을 맞춰야 한다.
 export const BIRTH_YEAR_MIN = 1930
-export const MIN_SIGNUP_AGE = 20
+export const MIN_SIGNUP_AGE = 19
 
-// 가입할 수 있는 가장 늦은 출생연도(올해 − 20). 연도를 코드에 박지 않고 실행 시점의 올해로 계산한다.
+// 가입할 수 있는 가장 늦은 출생연도(올해 − 19). 연도를 코드에 박지 않고 실행 시점의 올해로 계산한다.
 export function getMaxBirthYear() {
   return new Date().getFullYear() - MIN_SIGNUP_AGE
 }
 
 // 출생연도를 검사해 오류 문구를 돌려준다. 문제가 없으면 ''. 가입 화면과 가입 mock이 같은 규칙을 쓴다.
-// 4자리 정수이고 1930 ≤ 출생연도 ≤ (올해 − 20)이어야 한다.
+// 4자리 정수이고 1930 ≤ 출생연도 ≤ (올해 − 19)이어야 한다.
 export function validateBirthYear(value) {
   const text = String(value ?? '').trim()
   if (!text) return '출생연도를 넣어 주세요.'
   const maxYear = getMaxBirthYear()
   const year = Number(text)
   if (!/^\d{4}$/.test(text) || year < BIRTH_YEAR_MIN || year > maxYear) {
-    return `올해 기준 ${MIN_SIGNUP_AGE}세 이상(${maxYear}년생까지)만 가입할 수 있습니다. 출생연도를 확인해 주세요.`
+    return `2026년 기준 ${MIN_SIGNUP_AGE}세 이상(${maxYear}년생까지)만 가입할 수 있습니다. 출생연도를 확인해 주세요.`
   }
   return ''
 }
@@ -245,7 +245,7 @@ export function validateEmailParts(local, domain, rule) {
 }
 
 // N-02-1 생일 — 연·월·일 숫자 칸(DateSelect)으로 받을 수 있는 범위. 하한은 DB BIRTH_YEAR 하한(1930)과 같고,
-// 상한은 팀 결정 A안 '올해 20세가 되는 해까지'(올해 − 20년 12월 31일)다. 연도는 실행 시점의 올해로 계산한다.
+// 상한은 팀 결정 A안 '올해 19세가 되는 해까지'(올해 − 19년 12월 31일)다. 연도는 실행 시점의 올해로 계산한다.
 // 서버로는 연도(birthYear)만 보낸다. 월·일은 저장하지 않는다(생일 전체 저장은 DDL 변경·팀 승인이 필요).
 export function getBirthDateRange() {
   return { min: `${BIRTH_YEAR_MIN}-01-01`, max: `${getMaxBirthYear()}-12-31` }
@@ -259,7 +259,7 @@ export function validateBirthDate(value) {
   if (month < 1 || month > 12) return '월은 1~12 사이로 입력해 주세요.'
   if (day < 1 || day > new Date(year, month, 0).getDate()) return `${month}월은 ${new Date(year, month, 0).getDate()}일까지 있습니다.`
   const { min, max } = getBirthDateRange()
-  if (text > max) return `올해 기준 ${MIN_SIGNUP_AGE}세 이상만 가입할 수 있습니다.`
+  if (text > max) return `2026년 기준 ${MIN_SIGNUP_AGE}세 이상만 가입할 수 있습니다.`
   if (text < min) return `${BIRTH_YEAR_MIN}년 1월 1일 이후로 골라 주세요.`
   return ''
 }

@@ -205,7 +205,7 @@ public class ScoreCalculationService {
         return row;
     }
 
-    // 평가 시점 연령대 (DDL CK_ASM_AGE_BAND). 가입이 20세 이상이라 20 미만은 없다.
+    // 평가 시점 연령대 (DDL CK_ASM_AGE_BAND). 30 미만은 20S, 30~39는 30S, 40~49는 40S, 50 이상은 50_PLUS.
     public static String ageBandCode(int age) {
         if (age < 30) {
             return "20S";
