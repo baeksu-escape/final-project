@@ -669,6 +669,9 @@
 }
 
 /* 정보 제공 동의 창 */
+/* 동의 창만 넓게 — 기관 설명이 한두 줄로 보이게 한다. */
+.modal:has(.alt-data-consent) { width: min(640px, 100%); }
+
 .alt-data-consent {
   display: flex;
   flex-direction: column;
