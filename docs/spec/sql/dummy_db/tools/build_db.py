@@ -753,7 +753,11 @@ def build_seed_rows(source, tables, base_rows, keys, demo_password=None):
             for order,text in enumerate(copy[4],1):
                 add('LOAN_PRODUCT_FEATURE',dict(PRODUCT_ID=index,DISPLAY_ORDER=order,FEATURE_TEXT=text))
         else: missing.append('LOAN_PRODUCT_FEATURE')
-    for index,band in enumerate(rows['SCORE_GRADE_BAND'],1):
+    # 점수대 오퍼(SCORE_BAND_OFFER)는 활성 등급 구간 버전(STATUS_CODE='ACTIVE')의 구간만 쓴다. 활성 버전이 정확히 1개가 아니면 멈춘다.
+    active_versions=[v['CUTOFF_VERSION'] for v in rows['SCORE_CUTOFF_VERSION'] if v['STATUS_CODE']=='ACTIVE']
+    if len(active_versions)!=1: raise ValueError('활성 등급 구간 버전은 정확히 1개여야 합니다')
+    active_bands=[b for b in rows['SCORE_GRADE_BAND'] if b['CUTOFF_VERSION']==active_versions[0]]
+    for index,band in enumerate(active_bands,1):
         # N-12·N-37 구간 최저점에서도 신청 조건을 만족하는 더미 상품만 모아 참고 범위를 계산한다.
         eligible=[r for r in generated['LOAN_PRODUCT'] if r['MIN_ALT_SCORE']<=band['MIN_SCORE']]
         if not eligible: raise ValueError('점수대에 해당하는 더미 상품이 없음')
@@ -919,8 +923,22 @@ def bundle_files(ddl_bytes, tables, all_rows, generated, missing):
         seed_files.append(feature_seed_name)
         feature_seed_count+=count
     if 'DIM_FEATURE' not in seed_tables: seed_tables.append('DIM_FEATURE')
+    # 기준 데이터 SQL 세 개(금융 용어·질문 버튼·기준금리)는 저장소 루트 원본을 바이트 그대로 복사한다. 행 수는 원본 본문을 세어 확인한다.
+    reference_seeds=[('add_glossary_term.sql','27_seed_glossary_term.sql','GLOSSARY_TERM',r"^[ \t]*(?:UNION ALL[ \t]+)?SELECT '",21),
+                     ('add_chatbot_preset_question.sql','28_seed_chatbot_preset_question.sql','CHATBOT_PRESET_QUESTION',r"^[ \t]*(?:UNION ALL[ \t]+)?SELECT \d+\b",4),
+                     ('add_policy_rate_bok_base_rate.sql','29_seed_policy_rate.sql','FACT_POLICY_RATE',r"SELECT DATE '",34)]
+    reference_expected={}
+    for source_name,reference_name,table_name,row_pattern,rows_expected in reference_seeds:
+        reference_seed=(Path(__file__).resolve().parents[2]/source_name).read_bytes()
+        count=len(re.findall(row_pattern,reference_seed.decode('utf-8'),re.MULTILINE))
+        if count!=rows_expected: raise ValueError(f'{table_name} 기준 데이터는 {rows_expected}행이어야 합니다')
+        files[reference_name]=reference_seed
+        seed_files.append(reference_name)
+        seed_tables.append(table_name)
+        reference_expected[table_name]=count
     expected_rows={name:len(all_rows[name]) for name in tables}
     expected_rows['DIM_FEATURE']=feature_seed_count
+    expected_rows.update(reference_expected)
     names=', '.join("'"+t+"'" for t in tables)
     check=header+f"SELECT {len(tables)} AS EXPECTED_TABLES, COUNT(*) AS ACTUAL_TABLES FROM USER_TABLES WHERE TABLE_NAME IN ({names});\n\n"
     check+='\nUNION ALL\n'.join(f"SELECT '{name}' AS TABLE_NAME, {expected_rows[name]} AS EXPECTED, (SELECT COUNT(*) FROM {name}) AS ACTUAL FROM DUAL" for name in tables)+';\n'
@@ -952,6 +970,10 @@ def bundle_files(ddl_bytes, tables, all_rows, generated, missing):
                 note='ASSESSMENT empty. Demo accounts use BCrypt $2a$ cost 10; password not stored in output.')
     files['seed_report.json']=(json.dumps(report,ensure_ascii=False,indent=2)+'\n').encode('utf-8')
     files['README.md']=(Path(__file__).resolve().parents[1]/'README.md').read_bytes()
+    # 생성 파일은 CRLF로 쓰고, 원본을 복사한 파일(01·25~29·README)은 바이트 그대로 둔다. 해시는 위에서 LF로 바꾼 뒤 계산했다.
+    raw_copies={'01_create_tables.sql','README.md',*(f[1] for f in feature_seeds),*(r[1] for r in reference_seeds)}
+    for name,body in files.items():
+        if name not in raw_copies: files[name]=body.replace(b'\r\n',b'\n').replace(b'\n',b'\r\n')
     for name,body in files.items():
         if name.endswith('.sql') and name!='01_create_tables.sql' and any(len(line)>2499 for line in body.decode('utf-8').splitlines()):
             raise ValueError(name+': SQL*Plus 줄 길이 초과')

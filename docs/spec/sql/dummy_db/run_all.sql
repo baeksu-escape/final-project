@@ -21,4 +21,7 @@ WHENEVER OSERROR EXIT FAILURE ROLLBACK
 @@24_seed_loan_product_feature.sql
 @@25_seed_dim_feature_fs_draft.sql
 @@26_seed_dim_feature_fs_v1.sql
+@@27_seed_glossary_term.sql
+@@28_seed_chatbot_preset_question.sql
+@@29_seed_policy_rate.sql
 @@99_check.sql
