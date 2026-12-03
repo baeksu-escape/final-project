@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../../common/auth/useAuth.js'
 import { JOB_TYPE_LABELS } from '../../../common/config/jobTypes.js'
 import { PATHS } from '../../../common/config/navigation.js'
 import { Button, JourneySteps, Notice } from '../../../common/components/index.js'
 import { GRADE_STATUS, getNotScorableMessage } from '../../../common/config/scoreStatus.js'
-import { fetchFinancialInput, requestScoreCalculation, saveFinancialInput } from '../api/dataInputApi.js'
+import { fetchFinancialInput, requestJobChangeScore, requestScoreCalculation, saveFinancialInput } from '../api/dataInputApi.js'
 import AltDataImport from '../components/AltDataImport.jsx'
 import FieldControl from '../components/FieldControl.jsx'
 import InputStatus from '../components/InputStatus.jsx'
@@ -24,9 +24,9 @@ import {
   getStepIndexOfErrorKey,
   getStepTitle,
 } from '../config/inputSteps.js'
-import { FROM_DATA_INPUT } from '../dataInputPaths.js'
-import { clearDraft, loadDraft, saveDraft } from '../utils/inputDraft.js'
-import { buildPayload, createEmptyValues, toValues, withFixedMonthRows, withMinimumRows } from '../utils/inputValues.js'
+import { FROM_ACCOUNT_MANAGE, FROM_DATA_INPUT, FROM_MY_PAGE } from '../dataInputPaths.js'
+import { clearDraft, clearOtherDrafts, loadDraft, saveDraft } from '../utils/inputDraft.js'
+import { buildPayload, createEmptyValues, getSectionStatus, toValues, withFixedMonthRows, withMinimumRows } from '../utils/inputValues.js'
 import { createRequestId } from '../utils/requestId.js'
 import { monthRule } from '../validation/inputRules.js'
 import { errorKeyOf, getInputNotices, validateFinancialInput } from '../validation/inputValidation.js'
@@ -44,6 +44,16 @@ function toComparable(values) {
   return JSON.stringify(values, (key, value) => (key === 'id' ? undefined : value))
 }
 
+// FP-322 처음 입력값 — 직군 변경 모드에서는 저장한 가장 최근 기준월(latestMonth)보다 앞 달로 바꿀 수 없으므로,
+// 그 달이 기본 기준월보다 늦으면 그 달부터 시작한다. latestMonth가 없으면 기존 빈 값과 같다.
+function createStartValues(sections, latestMonth) {
+  const empty = createEmptyValues(sections)
+  return latestMonth && latestMonth > empty.baseMonth ? createEmptyValues(sections, latestMonth) : empty
+}
+
+// FP-322 직군 변경 모드에서 [변경 취소]·확정 뒤 돌아갈 마이페이지 내정보 주소.
+const MY_PAGE_PROFILE = `${PATHS.MY_PAGE}?tab=profile`
+
 // 기준월 'YYYY-MM'을 '2026년 11월'처럼 보여 준다.
 function formatBaseMonth(baseMonth) {
   const [year, month] = String(baseMonth).split('-')
@@ -57,10 +67,22 @@ function formatBaseMonth(baseMonth) {
 // FP-260 10차 7단계 [이 단계로]로 들어온 입력 단계는 [저장하고 7단계로]로, 7단계는 "저장하지 않은 변경" 안내의 [저장하기]로 그 자리에서 저장한다.
 // 입력 완료 현황은 develop 화면처럼 모든 단계에서 오른쪽 열 같은 자리에 둔다(왼쪽 열 내용만 단계마다 바뀐다).
 // FP-86: 잘못된 값은 입력 즉시, 빈 필수 칸은 그 단계에서 [다음]을 시도한 뒤부터 칸 옆에 오류를 보여 주고, 오류가 있으면 [다음] 버튼을 막는다.
+// FP-322 N-04-8 직군 변경 모드 — 마이페이지 → 직군 선택에서 다른 직군을 고르고 왔을 때(state.from === FROM_MY_PAGE, state.jobType).
+// 새 직군의 섹션으로 빈 값부터 입력받는다. 입력값은 브라우저 임시저장에만 두고 [저장하기]도 서버에 저장하지 않는다(입력 행은 직군 구분 없이 회원+기준월이라
+// 미리 저장하면 기존 입력을 덮어쓴다). [점수 산출하기]에서 MEM-09가 직군 변경·입력 저장·산출을 한 번에 하고, SCORED일 때만 바뀐다.
+// 그 전에 나가거나 새로고침·[변경 취소]하면 서버의 직군·입력·점수는 그대로다.
+// FP-322 직군 변경 모드의 6단계 대안 데이터는 읽기 전용이다(동의·불러오기·연결 해제는 서버에 바로 반영되므로 확정 전에는 막는다).
+// FP-322 마이페이지 [데이터 다시 입력](state.from === FROM_ACCOUNT_MANAGE)으로 오면 저장한 값을 채운 채 1단계부터 연다.
 export default function DataInputPage() {
   const { user, updateUser } = useAuth()
+  const location = useLocation()
   const navigate = useNavigate()
-  const sections = useMemo(() => getSectionsForJob(user.jobType), [user.jobType])
+  const changeTarget = location.state?.from === FROM_MY_PAGE ? location.state.jobType : null
+  const jobChange = changeTarget && changeTarget !== user.jobType && JOB_TYPE_LABELS[changeTarget] ? changeTarget : null
+  // 화면이 입력받는 직군 — 직군 변경 모드면 바꿀 직군, 아니면 지금 직군.
+  const jobType = jobChange ?? user.jobType
+  const startAtFirstStep = !jobChange && location.state?.from === FROM_ACCOUNT_MANAGE
+  const sections = useMemo(() => getSectionsForJob(jobType), [jobType])
 
   const [values, setRawValues] = useState(() => withMinimumRows(createEmptyValues(sections), sections))
   // FP-227 화면 값은 늘 이 함수로 바꾼다 — 처음 값·서버 저장본·임시저장본·[삭제]·체크 해제가 모두 withMinimumRows를 지나,
@@ -111,29 +133,34 @@ export default function DataInputPage() {
     fetchFinancialInput()
       .then((result) => {
         if (cancelled) return
-        const serverValues = withMinimumRows(result.input ? toValues(result.input, sections) : createEmptyValues(sections), sections)
-        const storedDraft = loadDraft(user.userId, user.jobType, sections, result.input?.savedAt ?? null)
+        // FP-322 직군 변경 모드는 서버 입력(지금 직군 값)을 쓰지 않고 빈 값에서 시작한다. 대안 데이터·저장한 기준월 목록만 쓴다.
+        const input = jobChange ? null : result.input
+        const startValues = createStartValues(sections, jobChange ? result.savedBaseMonths?.at(-1) : null)
+        const serverValues = withMinimumRows(input ? toValues(input, sections) : startValues, sections)
+        const storedDraft = loadDraft(user.userId, jobType, sections, input?.savedAt ?? null)
         // 서버 값(없으면 빈 값)과 같은 임시저장본은 이어서 보여 줄 것이 없으므로 지우고 없는 것으로 본다(들어오기만 해도 자동 임시저장되기 때문).
         // 줄 id는 화면에서 새로 만들어 붙이므로 비교에서 빼고, 임시저장본도 같은 최소 줄 규칙을 지난 값으로 비교한다(FP-227 빈 대출 줄).
         const draft =
           storedDraft && toComparable(withMinimumRows(storedDraft.values, sections)) !== toComparable(serverValues) ? storedDraft : null
-        if (storedDraft && !draft) clearDraft(user.userId, user.jobType)
-        setServerInput(result.input ?? null)
-        setSavedComparable(result.input ? toComparable(serverValues) : null)
+        if (storedDraft && !draft) clearDraft(user.userId, jobType)
+        setServerInput(input ?? null)
+        setSavedComparable(input ? toComparable(serverValues) : null)
         if (draft) {
           setValues(draft.values)
-          setStep(draft.step)
+          setStep(startAtFirstStep ? 0 : draft.step)
           setPassedSteps(draft.passedSteps)
           setDraftRestored(true)
         } else {
-          if (result.input) setValues(serverValues)
+          if (input || jobChange) setValues(serverValues)
           // FP-227(사람 결정 B, 7단계) 대안 데이터까지 모두 마친 회원은 점수 산출 단계, 입력 섹션 5개만 마친 회원은 대안 데이터 단계부터 시작한다.
-          if (isInputComplete(result.status, user.jobType)) setStep(SCORE_STEP)
-          else if (areInputSectionsComplete(result.status)) setStep(ALT_DATA_STEP)
+          // [데이터 다시 입력]으로 왔으면 건너뛰지 않고 1단계에 머문다.
+          if (!jobChange && !startAtFirstStep && isInputComplete(result.status, jobType)) setStep(SCORE_STEP)
+          else if (!jobChange && !startAtFirstStep && areInputSectionsComplete(result.status)) setStep(ALT_DATA_STEP)
         }
-        if (result.input) setSavedAt(result.input.savedAt)
+        if (input) setSavedAt(input.savedAt)
         setSavedBaseMonths(result.savedBaseMonths ?? [])
-        setStatus(result.status)
+        // 직군 변경 모드의 입력 섹션 완료 여부는 [저장하기]로 보관할 때 화면이 정한다(대안 데이터는 직군과 상관없어 서버 값).
+        setStatus(jobChange ? { sections: {}, altData: result.status?.altData ?? {} } : result.status)
         setAltData(result.altData ?? {})
       })
       .catch((error) => {
@@ -145,13 +172,13 @@ export default function DataInputPage() {
     return () => {
       cancelled = true
     }
-  }, [sections, setValues, user.jobType, user.userId])
+  }, [sections, setValues, jobType, jobChange, startAtFirstStep, user.userId])
 
   // 입력값과 단계를 바뀔 때마다 브라우저에 임시저장한다. 불러오기 전에는 저장본을 덮어쓰지 않고, 입력 카드가 없는 6·7단계에서는 저장하지 않는다.
   // 그 시점의 서버 저장 시각(savedAt)을 함께 넣어, 나중에 서버 저장본이 바뀌었는지 알아볼 수 있게 한다.
   useEffect(() => {
-    if (!loading && step <= LAST_INPUT_STEP) saveDraft(user.userId, user.jobType, values, step, savedAt, passedSteps)
-  }, [loading, values, step, savedAt, passedSteps, user.jobType, user.userId])
+    if (!loading && step <= LAST_INPUT_STEP) saveDraft(user.userId, jobType, values, step, savedAt, passedSteps)
+  }, [loading, values, step, savedAt, passedSteps, jobType, user.userId])
 
   // 단계가 바뀌면 키보드·화면 낭독기 포커스를 왼쪽 열의 첫 제목(카드 제목 또는 대안 데이터 제목)으로 옮긴다. 화면은 goToStep이 이미 맨 위로 올렸다.
   // 오른쪽 입력 완료 현황의 제목으로 가지 않도록 왼쪽 열(.data-input-form) 안에서만 찾는다.
@@ -167,9 +194,16 @@ export default function DataInputPage() {
   }, [step])
 
   // 입력할 때마다 다시 검사한다. 빈 필수 칸 오류는 [다음]을 시도한 단계의 칸에만 넣고, 서버가 돌려준 칸 오류도 함께 보여 준다.
-  const fullErrors = validateFinancialInput(values, sections)
+  // FP-322 직군 변경 모드 — 점수는 저장한 기준월 중 가장 최근 달로 내므로 그보다 앞 달은 막는다(서버 MEM-09와 같은 문구).
+  const latestSavedMonth = savedBaseMonths.at(-1) ?? null
+  const changeMonthError =
+    jobChange && latestSavedMonth && values.baseMonth && !monthRule(values.baseMonth) && values.baseMonth < latestSavedMonth
+      ? { [BASE_MONTH_FIELD.key]: `직군을 바꿀 때는 기준월을 ${latestSavedMonth} 이후로 입력해 주세요.` }
+      : {}
+  const fullErrors = { ...validateFinancialInput(values, sections), ...changeMonthError }
   const errors = {
     ...validateFinancialInput(values, sections, { checkRequired: false }),
+    ...changeMonthError,
     ...Object.fromEntries(Object.entries(fullErrors).filter(([key]) => attemptedSteps.includes(getStepIndexOfErrorKey(key)))),
     ...serverErrors,
   }
@@ -186,7 +220,8 @@ export default function DataInputPage() {
   const willOverwrite = savedBaseMonths.includes(values.baseMonth) && !justSaved
 
   // FP-227 입력 완료 현황(단계 리모컨)의 줄 7개 — 완료 여부는 통과한 단계·서버 저장 여부·지금 값의 오류·서버 status로 정한다.
-  const saved = savedAt !== null
+  // FP-322 직군 변경 모드는 서버에 저장하지 않으므로 [저장하기]로 보관(savedComparable)했는지를 저장으로 본다.
+  const saved = jobChange ? savedComparable !== null : savedAt !== null
   const errorSteps = [...new Set(Object.keys({ ...fullErrors, ...serverErrors }).map(getStepIndexOfErrorKey))]
   const altDataItem = getAltDataItem(status)
   // 단계 이동 제한(canJumpToStep)은 지금까지의 기준(통과·저장·오류)을 그대로 쓴다.
@@ -201,7 +236,7 @@ export default function DataInputPage() {
   }
   const stepDone = getStepDoneList({ passedSteps, saved, errorSteps, altDataDone: altDataItem.done, serverDone })
   // FP-260 9차 점수를 내려면 남은 항목 — 저장한 뒤에는 그 항목이 있는 단계 줄을 노란색(주의)으로 표시한다.
-  const missingItems = getMissingItems(status, user.jobType)
+  const missingItems = getMissingItems(status, jobType)
   const blockingSteps = saved ? new Set(missingItems.map((item) => item.step)) : new Set()
   const statusSteps = INPUT_STEPS.map((inputStep, index) => {
     // 줄 옆 안내 — 소득 단계는 월별 소득의 남은 달 수(N-05-7), 대안 데이터 단계는 미완료일 때 불러온 종류 수.
@@ -234,7 +269,16 @@ export default function DataInputPage() {
   // FP-260 10차 서버에 저장한 뒤 화면에서 값을 고쳤는지 — 고친 값은 저장해야 완료 현황·점수 산출에 반영된다.
   const hasUnsavedChanges = savedComparable !== null && toComparable(values) !== savedComparable
   // FP-260 16차 점수 산출 기준월 — 서버(RPT-01)는 저장한 기준월 중 가장 최근 달로 계산한다. 화면의 기준월이 그 달과 다르면 따로 알린다.
-  const scoreBaseMonth = savedBaseMonths.at(-1) ?? null
+  // 직군 변경 모드는 보관한 입력의 기준월로 계산된다(가장 최근 기준월보다 앞 달은 위에서 막는다).
+  const scoreBaseMonth = jobChange ? values.baseMonth || null : (savedBaseMonths.at(-1) ?? null)
+  // 저장 안내 — 직군 변경 모드는 서버가 아니라 이 탭에 보관한다.
+  const savedNotice = jobChange ? '입력을 보관했습니다. [점수 산출하기]를 마치면 직군 변경과 함께 저장됩니다.' : '저장되었습니다.'
+  // FP-322 직군 변경 모드의 대안 데이터 안내 — 바꿀 수 없다는 것과, 다 불러오지 않았으면 점수를 낼 수 없으니 먼저 불러오라는 것.
+  const altDataLockedMessage = jobChange
+    ? `직군 변경 중에는 대안 데이터를 바꿀 수 없습니다. 변경을 마친 뒤 데이터 입력에서 바꿔 주세요.${
+        altDataItem.done ? '' : ' 대안 데이터를 모두 불러와야 점수를 산출할 수 있으니, [변경 취소]한 뒤 데이터 입력에서 먼저 불러와 주세요.'
+      }`
+    : ''
   const otherMonthNotice =
     scoreBaseMonth && values.baseMonth && values.baseMonth !== scoreBaseMonth
       ? `${justSaved ? '방금 저장한' : '지금 화면의'} ${formatBaseMonth(values.baseMonth)}이 아니라 ${formatBaseMonth(scoreBaseMonth)} 기준으로 계산됩니다.`
@@ -284,8 +328,8 @@ export default function DataInputPage() {
 
   // FP-227 [처음 값으로] — 임시저장본을 지우고 서버 저장본(없으면 빈 값)으로 되돌린 뒤 첫 단계로 간다.
   const handleResetDraft = () => {
-    clearDraft(user.userId, user.jobType)
-    setValues(serverInput ? toValues(serverInput, sections) : createEmptyValues(sections))
+    clearDraft(user.userId, jobType)
+    setValues(serverInput ? toValues(serverInput, sections) : createStartValues(sections, jobChange ? latestSavedMonth : null))
     setDraftRestored(false)
     setAttemptedSteps([])
     setPassedSteps([])
@@ -309,7 +353,29 @@ export default function DataInputPage() {
   }
 
   // FP-227 1단계 [이전] — 서버에 저장한 입력이 없을 때만 보이고, 직군 선택 화면으로 가서 직군을 다시 고르게 한다(MEM-05 저장 전 변경).
-  const handleBackToJobSelect = () => navigate(PATHS.SELECT_JOB, { state: { from: FROM_DATA_INPUT } })
+  // FP-322 직군 변경 모드는 직군 선택(마이페이지 모드)으로 돌아가 고른 직군을 다시 고르게 한다(아무것도 저장하지 않음).
+  const handleBackToJobSelect = () =>
+    navigate(PATHS.SELECT_JOB, { state: jobChange ? { from: FROM_MY_PAGE, jobType: jobChange } : { from: FROM_DATA_INPUT } })
+
+  // FP-322 [변경 취소] — 바꿀 직군(과 예전에 남은 다른 직군)의 임시저장본을 지우고 마이페이지 내정보로 돌아간다. 서버에는 아무것도 저장하지 않았다.
+  // 지금 직군의 임시저장본은 지금 직군 입력을 고치던 것이라 남긴다.
+  const handleCancelJobChange = () => {
+    clearOtherDrafts(user.userId, user.jobType)
+    navigate(MY_PAGE_PROFILE, { replace: true })
+  }
+
+  // FP-322 직군 변경 모드의 저장 — 서버에 저장하지 않고 입력값을 보관한 것으로 표시한다. 완료 현황은 서버와 같은 규칙(getSectionStatus)으로
+  // 보낼 본문(buildPayload)에서 만든다. 임시저장본은 새로고침에 대비해 남겨 둔다.
+  const keepJobChangeInput = (nextStep) => {
+    const payload = buildPayload(values, sections, jobType)
+    setStatus((prev) => ({ sections: getSectionStatus(payload, sections), altData: prev?.altData ?? {} }))
+    setSavedComparable(toComparable(values))
+    setServerErrors({})
+    setJustSaved(true)
+    setDraftRestored(false)
+    setReturnToScore(false)
+    goToStep(nextStep)
+  }
 
   // FP-260 10차 저장한 뒤 서버 완료 현황을 다시 받는다 — [점수 산출하기](RPT-01)와 같은 기준(가장 최근 기준월)으로 보여 주려고 GET을 한 번 더 부른다.
   // 실패하면 저장 응답의 status를 그대로 둔다.
@@ -341,16 +407,20 @@ export default function DataInputPage() {
       setReturnToScore(keepReturn)
       return
     }
+    if (jobChange) {
+      keepJobChangeInput(nextStep)
+      return
+    }
     setPending(true)
     try {
-      const result = await saveFinancialInput(buildPayload(values, sections, user.jobType))
+      const result = await saveFinancialInput(buildPayload(values, sections, jobType))
       setStatus(result.status)
       setSavedAt(result.savedAt)
       setSavedBaseMonths(result.savedBaseMonths ?? [])
       setSavedComparable(toComparable(values))
       setServerErrors({})
       setJustSaved(true)
-      clearDraft(user.userId, user.jobType)
+      clearDraft(user.userId, jobType)
       setDraftRestored(false)
       setReturnToScore(false)
       goToStep(nextStep)
@@ -423,14 +493,24 @@ export default function DataInputPage() {
     setCalculateError('')
     try {
       if (!requestIdRef.current) requestIdRef.current = createRequestId()
-      const result = await requestScoreCalculation(requestIdRef.current)
+      // FP-322 직군 변경 모드는 보관한 새 직군 입력과 함께 MEM-09로 보낸다(직군 변경·입력 저장·산출을 서버가 한 번에 한다).
+      const result = jobChange
+        ? await requestJobChangeScore(requestIdRef.current, jobChange, buildPayload(values, sections, jobType))
+        : await requestScoreCalculation(requestIdRef.current)
       requestIdRef.current = null
       if (result.gradeStatusCode === GRADE_STATUS.SCORED) {
-        updateUser({ hasScore: true })
+        if (jobChange) {
+          // 직군이 바뀌었으므로 이 회원의 임시저장본을 모두 지우고 로그인 상태의 직군도 바꾼다.
+          clearOtherDrafts(user.userId)
+          updateUser({ jobType: jobChange, hasScore: true })
+        } else {
+          updateUser({ hasScore: true })
+        }
         navigate(PATHS.REPORT)
         return
       }
-      setCalculateError(getNotScorableMessage(result.notScorableReasonCode))
+      // 직군 변경 모드는 SCORED가 아니면 서버가 모두 되돌린다.
+      setCalculateError(`${getNotScorableMessage(result.notScorableReasonCode)}${jobChange ? ' 직군은 바뀌지 않았습니다.' : ''}`)
     } catch (error) {
       if (isRetryableFailure(error)) {
         setCalculateError(error.message)
@@ -447,6 +527,16 @@ export default function DataInputPage() {
       if (code === SCORE_ERROR_CODES.REQUEST_ID_CONFLICT) {
         requestIdRef.current = createRequestId()
         setCalculateError('다시 시도해 주세요.')
+        return
+      }
+      // FP-322 직군 변경 모드의 400 칸별 오류(서버 입력 검사)는 저장 오류처럼 그 칸이 있는 단계로 보낸다. 고친 뒤 [저장하고 7단계로]로 돌아온다.
+      const { errors: fieldErrors } = fromServerFieldErrors(error.data?.fieldErrors, values)
+      const errorKeys = Object.keys(fieldErrors)
+      if (jobChange && errorKeys.length > 0) {
+        setServerErrors(fieldErrors)
+        setFormError(error.message)
+        goToStep(Math.min(...errorKeys.map(getStepIndexOfErrorKey)))
+        setReturnToScore(true)
         return
       }
       setCalculateError(error.message)
@@ -482,9 +572,20 @@ export default function DataInputPage() {
   return (
     <section className="data-input-page fin-form">
       {/* 처음 저장하기 전에는 가입 여정의 마지막 단계로 보여 준다 */}
-      {savedAt === null && <JourneySteps current={2} />}
+      {savedAt === null && !jobChange && <JourneySteps current={2} />}
       <h1 className="data-input-page__title">데이터 입력</h1>
-      <p className="data-input-page__job">직군: {JOB_TYPE_LABELS[user.jobType]}</p>
+      <p className="data-input-page__job">
+        직군: {jobChange ? `${JOB_TYPE_LABELS[user.jobType]} → ${JOB_TYPE_LABELS[jobChange]} (변경 중)` : JOB_TYPE_LABELS[jobType]}
+      </p>
+      {/* FP-322 직군 변경 모드 안내와 [변경 취소] */}
+      {jobChange && (
+        <Notice>
+          직군 변경 중입니다. 새 직군으로 모두 입력하고 [점수 산출하기]를 마쳐야 바뀌고, 그 전에 나가면 아무것도 바뀌지 않습니다.{' '}
+          <Button size="sm" onClick={handleCancelJobChange}>
+            변경 취소
+          </Button>
+        </Notice>
+      )}
       {loadError && (
         <p className="data-input-page__error" role="alert">
           저장된 입력을 불러오지 못했습니다. ({loadError})
@@ -503,7 +604,7 @@ export default function DataInputPage() {
             </Notice>
           )}
           {/* FP-227 처음 쓰는 사람 안내 — 저장된 입력도 임시저장본도 없을 때 첫 단계에서만 */}
-          {!serverInput && !draftRestored && step === 0 && (
+          {!serverInput && !draftRestored && !jobChange && step === 0 && (
             <Notice>
               {INPUT_STEPS.length}단계로 나눠 입력합니다. 입력값은 이 탭에 임시로 보관되고, {LAST_INPUT_STEP + 1}단계에서 [다음]을 누르면
               저장됩니다.
@@ -556,7 +657,9 @@ export default function DataInputPage() {
           )}
           {step === LAST_INPUT_STEP && willOverwrite && (
             <p className="data-input-form__overwrite-notice" role="status">
-              기준월 {values.baseMonth}에 저장한 입력이 있습니다. 지금 저장하면 기존 입력을 덮어씁니다.
+              {jobChange
+                ? `기준월 ${values.baseMonth}에 저장한 입력이 있습니다. [점수 산출하기]를 마치면 기존 입력을 새 직군 입력으로 덮어씁니다.`
+                : `기준월 ${values.baseMonth}에 저장한 입력이 있습니다. 지금 저장하면 기존 입력을 덮어씁니다.`}
             </p>
           )}
           </div>
@@ -589,7 +692,7 @@ export default function DataInputPage() {
             {stepHead}
           {justSaved && (
             <p className="data-input-form__saved" role="status">
-              저장되었습니다.
+              {savedNotice}
             </p>
           )}
           <AltDataImport
@@ -597,6 +700,7 @@ export default function DataInputPage() {
             imported={altData}
             onImported={handleAltImported}
             onDisconnected={handleAltDisconnected}
+            lockedMessage={altDataLockedMessage}
           />
           </div>
           <div className="fin-actions">
@@ -624,7 +728,7 @@ export default function DataInputPage() {
           ) : (
             justSaved && (
               <p className="data-input-form__saved" role="status">
-                저장되었습니다.
+                {savedNotice}
               </p>
             )
           )}
@@ -636,7 +740,9 @@ export default function DataInputPage() {
           {/* FP-260 9차 산출이 막혀 있으면 안내 한 줄 대신 남은 항목(이름·이유·[이 단계로])을 보여 준다. 모두 완료면 안내 한 줄만. */}
           {missingItems.length === 0 ? (
             <p className="hint data-input-page__score-hint">
-              {scoreBaseMonth
+              {scoreBaseMonth && jobChange
+                ? `${formatBaseMonth(scoreBaseMonth)} 기준 새 직군 입력으로 점수를 계산합니다.`
+                : scoreBaseMonth
                 ? `${formatBaseMonth(scoreBaseMonth)} 기준 입력으로 점수를 계산합니다(가장 최근에 저장한 기준월).`
                 : '저장한 입력으로 점수를 계산합니다.'}
             </p>
@@ -676,7 +782,7 @@ export default function DataInputPage() {
               type="button"
               className="fin-submit data-input-page__calculate"
               onClick={handleCalculateScore}
-              disabled={calculating || !isInputComplete(status, user.jobType)}
+              disabled={calculating || !isInputComplete(status, jobType) || Boolean(jobChange && hasUnsavedChanges)}
             >
               {calculating ? '산출 중…' : SCORE_STEP_TITLE}
             </button>

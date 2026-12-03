@@ -43,6 +43,7 @@ import com.baeksuescape.user.dto.AuthRequests;
 import com.baeksuescape.user.dto.AuthResponses;
 import com.baeksuescape.user.dto.MyPageDtos;
 import com.baeksuescape.user.dto.UserAccount;
+import com.baeksuescape.user.mapper.FinancialInputMapper;
 import com.baeksuescape.user.mapper.UserAccountMapper;
 import com.baeksuescape.user.mapper.UserConsentMapper;
 import com.baeksuescape.user.mapper.UserSocialAccountMapper;
@@ -64,6 +65,9 @@ class SocialAndMyPageServiceTest {
     private EmailVerificationService emailVerification;
     @Mock
     private SystemLogMapper systemLogMapper;
+    // FP-322 MEM-05 저장한 기준월 목록(기본은 빈 목록 = 저장 전).
+    @Mock
+    private FinancialInputMapper financialInputMapper;
 
     private final AvenueProperties properties = TestKeys.properties();
     private final JwtTokenProvider tokenProvider = new JwtTokenProvider(properties);
@@ -84,7 +88,7 @@ class SocialAndMyPageServiceTest {
                 new LoginAttemptService(userMapper, ENCODER, CLOCK), notifications, authLog);
         social = new SocialLoginService(properties, store, socialMapper, userMapper, auth, authLog);
         myPage = new MyPageService(userMapper, new SystemLogService(systemLogMapper, TransactionOperations.withoutTransaction(), CLOCK),
-                emailVerification, views, ENCODER, CRYPTO, HMAC, CLOCK, authLog);
+                emailVerification, views, ENCODER, CRYPTO, HMAC, CLOCK, authLog, financialInputMapper);
     }
 
     private static String codeOf(Runnable action) {
@@ -202,12 +206,20 @@ class SocialAndMyPageServiceTest {
         assertThat(myPage.profile(7L).profile().phone()).isNull();
     }
 
+    // FP-322 가림 해제(MEM-02)는 비밀번호 없이 본인(토큰의 USER_ID) 원래 값을 준다. 내 정보(MEM-01) 응답은 여전히 가린 값만 싣는다.
     @Test
-    void 가림_해제는_비밀번호가_맞을_때만_원래_값을_준다() {
+    void 가림_해제는_비밀번호_없이_본인_원래_값을_주고_내_정보는_가린_값만() {
         given(userMapper.selectById(7L)).willReturn(UserFixtures.user(7L, "employee"));
-        assertThat(codeOf(() -> myPage.unmask(7L, new MyPageDtos.Unmask("wrong1234")))).isEqualTo("400 INVALID_PASSWORD");
-        assertThat(myPage.unmask(7L, new MyPageDtos.Unmask(PASSWORD)).profile())
-                .isEqualTo(new MyPageDtos.UnmaskedProfile("홍길동", "010-1234-5678", "employee@example.com"));
+        given(userMapper.selectById(8L)).willReturn(UserFixtures.user(8L, "other"));
+        assertThat(myPage.unmask(7L).profile()).isEqualTo(new MyPageDtos.UnmaskedProfile("홍길동", "010-1234-5678", "employee@example.com"));
+        verify(userMapper, never()).selectById(8L);
+        assertThat(myPage.profile(7L).toString()).doesNotContain("홍길동", "01012345678", "010-1234-5678", "employee@example.com");
+    }
+
+    @Test
+    void 가림_해제는_없는_회원이면_401() {
+        given(userMapper.selectById(9L)).willReturn(null);
+        assertThat(codeOf(() -> myPage.unmask(9L))).isEqualTo("401 UNAUTHORIZED");
     }
 
     @Test
@@ -360,7 +372,7 @@ class SocialAndMyPageServiceTest {
     }
 
     @Test
-    void 다른_직군으로_바꾼다_동시에_바뀌었으면_409() {
+    void 저장_전이면_다른_직군으로_다시_고른다_동시에_바뀌었으면_409() {
         UserAccount account = givenJobType("EMPLOYEE");
         given(userMapper.updateWorkerTypeFrom(eq(7L), eq("EMPLOYEE"), eq("FREELANCER"), any())).willAnswer(invocation -> {
             account.setWorkerTypeCode("FREELANCER");
@@ -376,9 +388,29 @@ class SocialAndMyPageServiceTest {
         assertThat(codeOf(() -> myPage.selectJobType(7L, new MyPageDtos.JobType("SELF_EMPLOYED")))).isEqualTo("409 JOB_TYPE_ALREADY_SELECTED");
     }
 
-    // FP-298 N-04-8 저장한 입력·평가가 있어도 직군만 바꾼다(11/28 조장 확인). 입력·평가 행은 읽지도 지우지도 않고, 시스템 로그에는 가린 아이디와 직군 코드만 남긴다.
+    // FP-322 MEM-05 입력을 저장했거나 평가가 있으면 409 JOB_TYPE_LOCKED — 그 뒤의 직군 변경은 MEM-09([점수 산출하기] 때 확정)로만 한다.
     @Test
-    void 저장한_입력이나_평가가_있어도_직군을_바꾸고_개인정보_없이_로그를_남긴다() {
+    void 입력을_저장했거나_평가가_있으면_409_JOB_TYPE_LOCKED이고_바꾸지_않는다() {
+        givenJobType("EMPLOYEE");
+        given(financialInputMapper.selectSavedBaseMonths(7L)).willReturn(List.of("2026-10"));
+        ApiException error = catchApiException(() -> myPage.selectJobType(7L, new MyPageDtos.JobType("FREELANCER")));
+        assertThat(error.getStatus().value() + " " + error.getCode()).isEqualTo("409 JOB_TYPE_LOCKED");
+        assertThat(error.getMessage()).isEqualTo("입력을 저장한 뒤에는 마이페이지 [직군 변경하기]에서 바꿔 주세요.");
+
+        // 저장한 기준월은 없어도 평가가 하나라도 있으면 막는다.
+        given(financialInputMapper.selectSavedBaseMonths(7L)).willReturn(List.of());
+        given(userMapper.countAssessments(7L)).willReturn(1);
+        assertThat(codeOf(() -> myPage.selectJobType(7L, new MyPageDtos.JobType("SELF_EMPLOYED")))).isEqualTo("409 JOB_TYPE_LOCKED");
+
+        // 같은 직군은 잠금보다 먼저 400 SAME_JOB_TYPE이다.
+        assertThat(codeOf(() -> myPage.selectJobType(7L, new MyPageDtos.JobType("EMPLOYEE")))).isEqualTo("400 SAME_JOB_TYPE");
+        verify(userMapper, never()).updateWorkerTypeFrom(any(Long.class), anyString(), anyString(), any());
+        verify(systemLogMapper, never()).insertLog(anyString(), anyString(), anyString(), any(), any());
+    }
+
+    // 저장 전 다시 고르기도 직군이 바뀌므로 시스템 로그에는 가린 아이디와 직군 코드만 남긴다.
+    @Test
+    void 저장_전_다시_고르면_개인정보_없이_로그를_남긴다() {
         UserAccount account = givenJobType("EMPLOYEE");
         given(userMapper.updateWorkerTypeFrom(eq(7L), eq("EMPLOYEE"), eq("FREELANCER"), any())).willAnswer(invocation -> {
             account.setWorkerTypeCode("FREELANCER");
@@ -387,7 +419,7 @@ class SocialAndMyPageServiceTest {
 
         assertThat(myPage.selectJobType(7L, new MyPageDtos.JobType("FREELANCER")).user().jobType()).isEqualTo("FREELANCER");
 
-        verify(userMapper, never()).countAssessments(any(Long.class));
+        verify(financialInputMapper).selectSavedBaseMonths(7L);
         ArgumentCaptor<String> message = ArgumentCaptor.forClass(String.class);
         verify(systemLogMapper).insertLog(eq("INFO"), eq("member-service"), message.capture(), eq(7L), any());
         assertThat(message.getValue()).isEqualTo("직군 변경 EMPLOYEE → FREELANCER (ne***)");

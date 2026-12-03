@@ -70,10 +70,9 @@ registerMockHandlers({
     }
   },
 
-  // N-04-2 가림 해제 — 비밀번호가 맞을 때만 원래 값을 돌려준다. 401은 로그아웃을 일으키므로 400을 쓴다. 휴대폰이 없으면 null이다.
-  'POST /api/members/me/profile/unmask': ({ body, token }) => {
+  // N-04-2 가림 해제 — FP-322 비밀번호 확인 없이 토큰의 본인 원래 값을 돌려준다(서버 MEM-02와 같음). 휴대폰이 없으면 null이다.
+  'POST /api/members/me/profile/unmask': ({ token }) => {
     const account = requireAccountByToken(token)
-    if (!matchesPassword(account, body?.password)) throw new ApiError(400, '비밀번호가 올바르지 않습니다.')
     return { profile: { name: account.user.name, phone: formatPhone(account.phone), email: account.email } }
   },
 

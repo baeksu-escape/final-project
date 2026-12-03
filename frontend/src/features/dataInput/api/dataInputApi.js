@@ -8,6 +8,8 @@ export const DATA_INPUT_API = Object.freeze({
   JOB_TYPE: '/api/members/me/job-type',
   FINANCIAL_INPUT: '/api/members/me/financial-input',
   SCORE_CALCULATION: '/api/members/me/score-calculation',
+  // FP-322 MEM-09 N-04-8 직군 변경 확정 — 직군 변경·입력 저장·점수 산출을 한 번에 한다.
+  JOB_CHANGE: '/api/members/me/job-change',
   altDataImport: (apiSegment) => `/api/members/me/alt-data/${apiSegment}/import`,
   // N-05-9 정보 제공 동의 — 목록 조회(GET)·동의(POST)·[연결 해제](DELETE /{consentId}).
   // 🟡 API 정의서 v0.1 제안 경로 — 확정되면 이 줄만 바꾼다
@@ -59,4 +61,12 @@ export function withdrawConsent(consentId) {
 //   409: { code: 'INPUT_INCOMPLETE' | 'JOB_TYPE_REQUIRED' | 'REQUEST_ID_CONFLICT' } (validation/serverErrors.js SCORE_ERROR_CODES)
 export function requestScoreCalculation(requestId) {
   return apiPost(DATA_INPUT_API.SCORE_CALCULATION, { requestId })
+}
+
+// FP-322 MEM-09 N-04-8 직군 변경 확정 — 마이페이지에서 고른 새 직군과 그 직군으로 입력한 값(buildPayload 모양)으로 점수를 낸다.
+//   요청: { requestId, jobType, input } → 응답: requestScoreCalculation과 같다.
+//   서버가 한 번에 직군 변경 → 입력 저장 → 점수 산출을 하고, SCORED일 때만 남긴다. NOT_SCORABLE·오류면 직군·입력·점수가 그대로다.
+//   400(칸별 오류·SAME_JOB_TYPE), 409(INPUT_INCOMPLETE·JOB_TYPE_ALREADY_SELECTED·REQUEST_ID_CONFLICT)
+export function requestJobChangeScore(requestId, jobType, input) {
+  return apiPost(DATA_INPUT_API.JOB_CHANGE, { requestId, jobType, input })
 }

@@ -74,10 +74,10 @@
 | HTTP | code | 언제 |
 |---|---|---|
 | 400 | `INVALID_INPUT` | 입력 형식 오류(`fieldErrors` 포함) |
-| 400 | `INVALID_PASSWORD` | 비밀번호 확인 실패(MEM-02·MEM-07 등) |
+| 400 | `INVALID_PASSWORD` | 비밀번호 확인 실패(MEM-07 등, 🆕 12/03 FP-322 MEM-02는 비밀번호 확인 없음) |
 | 400 | `INVALID_VERIFICATION_CODE`, `VERIFICATION_CODE_EXPIRED`, `VERIFICATION_ATTEMPTS_EXCEEDED` | 인증번호 틀림·만료·5회 초과 |
 | 400 | `EMAIL_VERIFICATION_REQUIRED`, `SAME_EMAIL`, `SAME_PASSWORD`, `SAME_NICKNAME` | 이메일 인증 누락, 같은 값으로 변경(SAME_NICKNAME은 MEM-08, FP-222) 🆕 11/23. 🆕 11/30 `SAME_PASSWORD`는 AUTH-10 비밀번호 찾기 재설정에도 쓴다(MEM-04와 같은 문구, FP-297) |
-| 400 | `SAME_JOB_TYPE` | 지금 직군과 같은 직군으로 변경(MEM-05, FP-298) 🆕 11/28 |
+| 400 | `SAME_JOB_TYPE` | 지금 직군과 같은 직군으로 변경(MEM-05·MEM-09, FP-298) 🆕 11/28 |
 | 400 | `ADMIN_CHALLENGE_INVALID`, `PASSWORD_SETUP_INVALID` | 관리자 1회용 토큰 만료·재사용 |
 | 400 | `ACCESS_REASON_REQUIRED` | ADM-08 사유 없음 |
 | 400 | `INVALID_SOCIAL_CODE`, `SOCIAL_LINK_EXPIRED` | 간편 로그인 코드·연결 키 문제 |
@@ -92,7 +92,7 @@
 | 404 | `NOT_FOUND`, `ACCOUNT_NOT_FOUND` | 대상 없음 |
 | 404 | `PRODUCT_NOT_FOUND` | 없는 대출 상품 코드(LOAN-02·04·05, 경환 FP-90) 🆕 11/20 |
 | 409 | `DUPLICATE_LOGIN_ID`, `DUPLICATE_EMAIL`, `DUPLICATE_NICKNAME`, `NICKNAME_UNAVAILABLE` | 중복 |
-| 409 | `JOB_TYPE_REQUIRED`, `JOB_TYPE_ALREADY_SELECTED` | 직군 선택 전 저장 / 직군을 바꾸는 사이 다른 요청이 먼저 바꿈(MEM-05). `JOB_TYPE_LOCKED`는 11/28부터 쓰지 않는다(저장한 회원도 변경 가능, FP-298) 🆕 11/28 |
+| 409 | `JOB_TYPE_REQUIRED`, `JOB_TYPE_ALREADY_SELECTED`, `JOB_TYPE_LOCKED` | 직군 선택 전 저장 / 직군을 바꾸는 사이 다른 요청이 먼저 바꿈(MEM-05·MEM-09) / 입력을 저장했거나 평가가 있는 회원의 MEM-05 직군 변경(12/03 FP-322 다시 사용, 직군 변경은 MEM-09로만. 11/28~12/03에는 쓰지 않았다) 🆕 12/03 |
 | 409 | `CONSENT_REQUIRED` | 동의 없이 불러오기 |
 | 409 | `CREDIT_PROFILE_IMPORTED` | 같은 기준일에 불러온 신용 정보가 있어 직접 입력 저장 불가 |
 | 409 | `SOCIAL_ALREADY_LINKED` | 이미 연결된 간편 로그인 — AUTH-05 연결, 🆕 12/01 AUTH-06 소셜 가입 중 같은 소셜 계정이 먼저 연결됨(동시 요청, 가입 전체 되돌림) (FP-291 리뷰) |
@@ -162,13 +162,14 @@
 | ID | 메서드 · 경로 | 기능 | 주요 표 | 인증 | 상태 |
 |---|---|---|---|---|---|
 | MEM-01 | `GET /api/members/me/profile` | N-04-1 내 정보 조회 (마스킹) | `APP_USER` | USER | ✅ |
-| MEM-02 | `POST /api/members/me/profile/unmask` | N-04-2 마스킹 해제 | `APP_USER` | USER | ✅ |
+| MEM-02 | `POST /api/members/me/profile/unmask` | N-04-2 마스킹 해제 | `APP_USER` | USER | ✅ 🆕 12/03 FP-322 비밀번호 확인을 없앴다 — 요청 본문 없이 로그인한 본인(토큰의 USER_ID) 원래 이름·휴대폰·이메일만 준다(비로그인 401·관리자 403). 화면은 내정보 [표시]를 누를 때만 부르고, MEM-01은 가린 값만 싣는다 |
 | MEM-03 | `PUT /api/members/me/email` | N-04-3 계정 관리 (이메일 변경, N-02-3 재인증) | `APP_USER`, `VERIFICATION_CODE` | USER | ✅ |
 | MEM-04 | `PUT /api/members/me/password` | N-04-3 계정 관리 (비밀번호 변경) | `APP_USER` | USER 전용 | ✅ |
-| MEM-05 | `PATCH /api/members/me/job-type` | N-05-1 직군 선택·N-04-8 직군 변경 (저장한 입력·평가가 있어도 바꿀 수 있고, 입력·평가 행은 그대로 둔다. 같은 직군이면 400 `SAME_JOB_TYPE`, 틀린 값이면 400 `INVALID_INPUT`, 그사이 다른 요청이 먼저 바꿨으면 409 `JOB_TYPE_ALREADY_SELECTED`. 바꾸면 `SYSTEM_LOG` INFO에 가린 아이디·직군 코드만 남긴다) 🆕 11/28 FP-298 | `APP_USER`, `SYSTEM_LOG` | USER | ✅ |
+| MEM-05 | `PATCH /api/members/me/job-type` | N-05-1 직군 선택 (직군이 없으면 저장하고, 저장한 입력도 평가도 없으면 다른 직군으로 다시 고를 수 있다. 입력을 저장했거나 평가가 있으면 409 `JOB_TYPE_LOCKED` — 그 뒤 직군 변경(N-04-8)은 MEM-09. 같은 직군이면 400 `SAME_JOB_TYPE`, 틀린 값이면 400 `INVALID_INPUT`, 그사이 다른 요청이 먼저 바꿨으면 409 `JOB_TYPE_ALREADY_SELECTED`. 다시 고르면 `SYSTEM_LOG` INFO에 가린 아이디·직군 코드만 남긴다) 🆕 12/03 FP-322 (11/28~12/03 FP-298: 저장한 회원도 변경) | `APP_USER`, `USER_ASSET_SNAPSHOT`·`ASSESSMENT`(읽기), `SYSTEM_LOG` | USER | ✅ |
 | MEM-06 | `GET /api/members/me/diagnoses` | N-04-6 진단 내역 조회 | `ASSESSMENT` | USER | ✅ **구현됨 (FP-142, 실제 연결 확인 11/16)** (응답 상세: B팀 명세서 3-4) |
 | MEM-07 | `DELETE /api/members/me` | N-04-7 회원 탈퇴 `{ password }` — 상태 `WITHDRAWN`·개인정보 덮어쓰기, 소셜 연결·인증 기록·동의로 불러온 데이터 삭제, 직접 입력·평가는 보관. 간편 로그인 전용 계정은 토큰 발급 10분 이내로 확인(넘으면 403 `RECENT_LOGIN_REQUIRED`) | `APP_USER`, `USER_*`, `SYSTEM_LOG` | USER | ✅ |
 | MEM-08 | `PATCH /api/members/me/nickname` 🆕 11/23 | N-04-3 계정 관리 (닉네임 변경 `{ nickname }`, 규칙은 가입과 같음. 중복 확인은 AUTH-13. 같은 닉네임이면 400 `SAME_NICKNAME`, 다른 회원이 쓰면 409 `DUPLICATE_NICKNAME`) | `APP_USER` | USER | ✅ (FP-222) |
+| MEM-09 | `POST /api/members/me/job-change` 🆕 12/03 | N-04-8 직군 변경 확정 `{ requestId, jobType, input }` | `APP_USER`, 입력 행(`USER_*`), `ASSESSMENT`, `ASSESSMENT_FACTOR`, `SYSTEM_LOG` | USER | ✅ (FP-322) 🆕 12/03 FP-322 N-04-8 마이페이지 직군 변경은 새 직군으로 데이터를 모두 입력하고 [점수 산출하기]를 마쳐야 확정된다. 한 트랜잭션으로 직군 변경 → 입력 저장(INP-02 규칙) → 점수 산출(RPT-01)을 하고 SCORED일 때만 남긴다(NOT_SCORABLE·오류면 모두 되돌리고 응답은 그대로). 입력 기준월이 저장한 가장 최근 기준월보다 앞이면 400 `INVALID_INPUT`(`baseMonth`), 같은 직군 400 `SAME_JOB_TYPE`, 그사이 바뀜 409 `JOB_TYPE_ALREADY_SELECTED`, 입력 미완료 409 `INPUT_INCOMPLETE`. 이미 쓰인 requestId는 이 직군 변경 요청의 재전송일 때만 처음 결과(그 평가가 이 회원의 SCORED이고, 평가 직군 = 요청 직군 = 지금 직군이며, 바로 앞 평가가 없거나 직군이 다를 때. DB 변경 없이 평가 행으로 판별, 12/03 FP-322 검수), 일반 산출(RPT-01)·다른 회원·다른 직군의 번호면 409 `REQUEST_ID_CONFLICT` "이미 쓰인 요청 번호입니다.". 바꾸면 커밋 뒤 `SYSTEM_LOG` INFO(가린 아이디·직군 코드) |
 
 ### 2-3. 데이터 입력 — 담당 우찬 (FP-75)
 

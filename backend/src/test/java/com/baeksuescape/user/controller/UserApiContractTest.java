@@ -31,6 +31,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
+import com.baeksuescape.assessment.dto.ScoreDtos;
 import com.baeksuescape.global.security.JwtTokenProvider;
 import com.baeksuescape.global.exception.ApiException;
 import com.baeksuescape.user.dto.AuthRequests;
@@ -40,6 +41,7 @@ import com.baeksuescape.user.mapper.UserAccountMapper;
 import com.baeksuescape.user.service.AuthErrors;
 import com.baeksuescape.user.service.AuthService;
 import com.baeksuescape.user.service.EmailVerificationService;
+import com.baeksuescape.user.service.JobChangeService;
 import com.baeksuescape.user.service.MyPageService;
 import com.baeksuescape.user.service.PhoneVerificationService;
 import com.baeksuescape.user.service.social.SocialLoginService;
@@ -68,6 +70,8 @@ class UserApiContractTest {
     private SocialLoginService socialLoginService;
     @MockBean
     private MyPageService myPageService;
+    @MockBean
+    private JobChangeService jobChangeService;
 
     private static final AuthResponses.UserView USER = new AuthResponses.UserView(7L, "홍*동", "ROLE_USER", "EMPLOYEE", true);
 
@@ -351,14 +355,44 @@ class UserApiContractTest {
                 .andExpect(jsonPath("$.profile.jobType").value("EMPLOYEE"));
     }
 
+    // FP-322 MEM-02 가림 해제는 비밀번호 없이 토큰의 본인(7번) 원래 값만 준다. 본문은 없어도 되고 보내도 읽지 않는다.
+    // 다른 회원 번호를 고를 방법이 없고(경로·본문에 USER_ID 없음), 비로그인은 401, 관리자는 403이다.
     @Test
-    void 가림_해제_이메일_비밀번호_변경과_직군_선택() throws Exception {
-        given(myPageService.unmask(eq(7L), any())).willReturn(new MyPageDtos.UnmaskedResponse(
+    void 가림_해제는_비밀번호_없이_본인만_비로그인_401_관리자_403() throws Exception {
+        given(myPageService.unmask(7L)).willReturn(new MyPageDtos.UnmaskedResponse(
                 new MyPageDtos.UnmaskedProfile("홍길동", "010-1234-5678", "employee@example.com")));
-        mvc.perform(asUser(json(post("/api/members/me/profile/unmask"), "{\"password\":\"demo1234\"}")))
+        mvc.perform(asUser(post("/api/members/me/profile/unmask")))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.profile.phone").value("010-1234-5678"));
+                .andExpect(jsonPath("$.profile.name").value("홍길동"))
+                .andExpect(jsonPath("$.profile.phone").value("010-1234-5678"))
+                .andExpect(jsonPath("$.profile.email").value("employee@example.com"));
+        mvc.perform(asUser(json(post("/api/members/me/profile/unmask"), "{\"userId\":8}")))
+                .andExpect(status().isOk());
+        org.mockito.Mockito.verify(myPageService, org.mockito.Mockito.times(2)).unmask(7L);
+        org.mockito.Mockito.verify(myPageService, org.mockito.Mockito.never()).unmask(8L);
 
+        mvc.perform(post("/api/members/me/profile/unmask"))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/members/me/profile/unmask").header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenProvider.issue(1L, "ROLE_ADMIN")))
+                .andExpect(status().isForbidden());
+    }
+
+    // MEM-09 N-04-8 직군 변경 확정(FP-322) — 본인 토큰으로 부르면 RPT-01과 같은 응답, 비로그인은 401이다.
+    @Test
+    void 직군_변경_확정은_본인만_RPT_01과_같은_응답() throws Exception {
+        given(jobChangeService.change(eq(7L), any())).willReturn(new ScoreDtos.ScoreResponse(null, "11111111-1111-4111-8111-111111111111",
+                "SCORED", null, new ScoreDtos.AlternativeResult(720, "GOOD"), new ScoreDtos.TraditionalResult("Y", 650, "NORMAL")));
+        String body = "{\"requestId\":\"11111111-1111-4111-8111-111111111111\",\"jobType\":\"FREELANCER\",\"input\":{\"jobType\":\"FREELANCER\"}}";
+        mvc.perform(asUser(json(post("/api/members/me/job-change"), body)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.gradeStatusCode").value("SCORED"))
+                .andExpect(jsonPath("$.alternative.score").value(720));
+        mvc.perform(json(post("/api/members/me/job-change"), body))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void 이메일_비밀번호_변경과_직군_선택() throws Exception {
         mvc.perform(asUser(json(put("/api/members/me/email"), "{\"email\":\"new@example.com\",\"emailVerificationToken\":\"t\"}")))
                 .andExpect(status().isOk()).andExpect(content().json("{}"));
         mvc.perform(asUser(json(put("/api/members/me/password"), "{\"currentPassword\":\"demo1234\",\"newPassword\":\"newpass99\"}")))
