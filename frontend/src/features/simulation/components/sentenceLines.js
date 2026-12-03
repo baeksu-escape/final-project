@@ -16,22 +16,22 @@ export const SENTENCE_LINES = [
 // 처음 문장에 보이는 줄(사진 시안 기준) — 그 밖의 줄은 [조건 더하기]로 붙이거나, 값이 내 현재 값과 다르면 저절로 보인다
 export const DEFAULT_LINE_IDS = ['easyPayMonthlyCount', 'delinquencyCount']
 
-// 금액을 "1억 3,100만 원"처럼 억·만 단위로(문장 칩·예상 한도 공통). 만 원 단위로 반올림한 뒤 나눠야
+// 금액을 "1억 3100만 원"처럼 억·만 단위로, 단위 안 숫자에는 쉼표를 쓰지 않는다(문장 칩·예상 한도 공통). 만 원 단위로 반올림한 뒤 나눠야
 // 199,999,999원이 "1억 10,000만 원"이 아니라 "2억 원"이 된다(PR #FP-317 리뷰). 1만 원 미만은 원 그대로.
 export function eokManText(value) {
   if (!Number.isFinite(value)) return '—'
-  if (Math.abs(value) < 10_000) return `${Math.round(value).toLocaleString('ko-KR')}원`
+  if (Math.abs(value) < 10_000) return `${Math.round(value)}원`
   const totalMan = Math.round(value / 10_000)
   // 1조 = 1억만(100,000,000만). 조·억·만 순으로 0이 아닌 단위만 이어 붙인다(12/02 조 단위 추가 — "10000억"이 아니라 "1조")
   const jo = Math.floor(totalMan / 100_000_000)
   const rest = totalMan % 100_000_000
   const eok = Math.floor(rest / 10_000)
   const man = rest % 10_000
-  const parts = [jo && `${jo.toLocaleString('ko-KR')}조`, eok && `${eok.toLocaleString('ko-KR')}억`, man && `${man.toLocaleString('ko-KR')}만`].filter(Boolean)
+  const parts = [jo && `${jo}조`, eok && `${eok}억`, man && `${man}만`].filter(Boolean)
   return `${parts.join(' ')} 원`
 }
 
-// 입력한 금액을 반올림 없이 그대로 — 조·억·만·원 중 0이 아닌 단위만("9,999억 9,999만 9,999원", "8만 8,888원").
+// 입력한 금액을 반올림 없이 그대로 — 조·억·만·원 중 0이 아닌 단위만("9999억 9999만 9999원", "8만 8888원").
 // 문장 속 칩처럼 사용자가 친 값이 그대로 보여야 하는 곳에 쓴다(eokManText는 만 원 단위로 반올림하는 요약용).
 export function exactWonText(value) {
   if (!Number.isFinite(value)) return '—'
@@ -40,7 +40,7 @@ export function exactWonText(value) {
   const eok = Math.floor((n % 1_000_000_000_000) / 100_000_000)
   const man = Math.floor((n % 100_000_000) / 10_000)
   const won = n % 10_000
-  const parts = [jo && `${jo.toLocaleString('ko-KR')}조`, eok && `${eok.toLocaleString('ko-KR')}억`, man && `${man.toLocaleString('ko-KR')}만`, won && `${won.toLocaleString('ko-KR')}`].filter(Boolean)
+  const parts = [jo && `${jo}조`, eok && `${eok}억`, man && `${man}만`, won && `${won}`].filter(Boolean)
   if (!parts.length) return '0원'
   // 끝 단위가 원 숫자면 "원"만 붙이고, 아니면 " 원"(예: "1억 원")
   return won ? `${parts.join(' ')}원` : `${parts.join(' ')} 원`
