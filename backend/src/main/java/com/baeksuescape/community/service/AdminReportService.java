@@ -189,6 +189,12 @@ public class AdminReportService {
         return parent != null && VISIBLE.equals(parent.statusCode()) ? "/lounge?post=" + postId : "/lounge";
     }
 
+    // N-33-2·N-38-3 신고 자동 숨김 알림도 관리자 처리 알림과 같은 내부 경로 규칙을 사용한다.
+    public String noticeLinkForAutoHide(ContentTarget target) {
+        long postId = target.parentPostId() == null ? target.targetId() : target.parentPostId();
+        return noticeLink(target, HIDDEN, postId);
+    }
+
     private void changeOrFail(String type, long id, String before, String after, String action, long adminUserId, long reportId,
             LocalDateTime now) {
         if (!contentStatus.change(type, id, before, after, action, ACTOR_ADMIN, adminUserId, reportId, now)) {

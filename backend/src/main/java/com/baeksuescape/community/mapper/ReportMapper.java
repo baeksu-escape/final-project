@@ -27,6 +27,9 @@ public interface ReportMapper {
     // N-33-2 한 대상의 미처리 신고(RECEIVED·IN_REVIEW) 수
     int countOpenByTarget(@Param("targetType") String targetType, @Param("targetId") long targetId);
 
+    // N-33-2·N-38-3 자동 숨김 알림 수신자를 위해 같은 대상의 신고자 ID를 조회한다.
+    List<Long> selectReporterUserIdsByTarget(@Param("targetType") String targetType, @Param("targetId") long targetId);
+
     // N-34-1 미처리 신고가 있는 대상 수
     int countOpenTargets();
 

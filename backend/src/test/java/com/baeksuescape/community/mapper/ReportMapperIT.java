@@ -78,6 +78,18 @@ class ReportMapperIT {
         assertThat(pending).extracting(PendingReport::reporterUserId).contains(userIds.get(2)).doesNotContain(userIds.get(1));
     }
 
+    // N-33-2·N-38-3 자동 숨김 알림 수신자에서는 처리 완료된 옛 신고자를 제외한다.
+    @Test
+    void selectReporterUserIdsByTarget_처리_완료된_신고자는_제외한다() {
+        insertHandled(userIds.get(1));
+        insertOpen(userIds.get(0), "RECEIVED");
+        sqlSession.clearCache();
+
+        assertThat(mapper.selectReporterUserIdsByTarget("POST", postId))
+                .containsExactly(userIds.get(0))
+                .doesNotContain(userIds.get(1));
+    }
+
     // D-23 FP-301 한 건씩 닫기는 그 신고만 바꾸고, 다른 대상의 미처리 신고는 그대로 둔다.
     @Test
     void closeOpenReport_닫은_신고만_바뀌고_다른_대상은_그대로다() {
