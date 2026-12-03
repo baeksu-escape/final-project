@@ -3,20 +3,17 @@ import { useAuth } from '../../../common/auth/useAuth.js'
 import { JOB_TYPE_LABELS } from '../../../common/config/jobTypes.js'
 import { PATHS } from '../../../common/config/navigation.js'
 import { FROM_MY_PAGE } from '../../dataInput/dataInputPaths.js'
-import { isMonthlyIncomeJob } from '../jobTypeChange.js'
 
-// N-04-8 직군 변경 안내문(11/28 조장 확인) — 기존 입력은 그대로 두고 직군만 바꾼다.
-// 기간은 직군과 상관없이 하나이고, 소득은 급여소득자만 기준월 한 달이라 급여소득자에서 바꿀 때만 12개월 소득이 더 필요하다.
-// FP-308 첫 줄은 지금 직군에 따라 나눈다 — 재무 진단은 가장 늦은 달 소득 행의 종류로 직군을 보므로 프리랜서·자영업자는 최근 달 급여를 다시 저장해야 한다.
-const JOB_TYPE_NOTICE_LINES = Object.freeze({
-  fromEmployee: '다른 직군으로 바꾸면 최근 12개월 소득을 입력해야 점수를 낼 수 있습니다.',
-  toEmployee: '급여소득자로 바꾸면 데이터 입력에서 가장 최근 달의 급여를 다시 저장해야 점수와 재무 진단이 같은 직군으로 계산됩니다.',
-  kept: '지금까지 입력한 값과 진단 기록은 그대로 남습니다.',
-})
+// N-04-8 직군 변경 안내문 — FP-322 직군은 새 직군으로 데이터를 모두 입력하고 [점수 산출하기]를 마쳐야 바뀐다(MEM-09).
+// 그 전에 그만두면 서버에는 아무것도 저장되지 않는다. 지난 진단 기록(평가)은 직군을 바꿔도 남는다.
+const JOB_TYPE_NOTICE_LINES = Object.freeze([
+  '[확인]을 누르면 바꿀 직군을 고르고, 새 직군에 맞게 데이터를 모두 입력해 [점수 산출하기]까지 마쳐야 직군이 바뀝니다.',
+  '그 전에 그만두면 지금 직군·입력값·점수가 그대로입니다. 지난 진단 기록은 남습니다.',
+])
 
 // FP-298 N-04-8 직군 변경 안내 — 계정 관리 카드의 [직군 변경하기]를 누르면 펼쳐진다(탈퇴 폼과 같은 "한 번에 하나").
 // FP-322 카드 안에서 직군을 고르던 방식을 없앴다. 지금 직군과 안내 문구를 보여 주고, [확인]은 직군 선택 페이지(마이페이지 모드)로 보낸다.
-//   저장(MEM-05)·임시저장본 정리·결과 안내는 직군 선택 페이지와 마이페이지가 맡는다. [취소]는 onCancel로 접고 아무것도 바꾸지 않는다.
+//   확정(MEM-09)은 데이터 입력의 [점수 산출하기]가 맡는다. [취소]는 onCancel로 접고 아무것도 바꾸지 않는다.
 export default function JobTypeChangeForm({ onCancel }) {
   const { user } = useAuth()
   const navigate = useNavigate()
@@ -28,9 +25,9 @@ export default function JobTypeChangeForm({ onCancel }) {
         지금 직군: <b>{JOB_TYPE_LABELS[currentJobType] ?? '직군 미선택'}</b>
       </p>
       <p className="job-type-form__notice">
-        {isMonthlyIncomeJob(currentJobType) ? JOB_TYPE_NOTICE_LINES.toEmployee : JOB_TYPE_NOTICE_LINES.fromEmployee}
+        {JOB_TYPE_NOTICE_LINES[0]}
         <br />
-        {JOB_TYPE_NOTICE_LINES.kept}
+        {JOB_TYPE_NOTICE_LINES[1]}
       </p>
       {/* [확인]·[취소]는 탈퇴 폼과 같은 2칸 격자로 나란히 둔다. */}
       <div className="job-type-form__actions">

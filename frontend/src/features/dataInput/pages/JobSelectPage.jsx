@@ -28,8 +28,9 @@ const JOB_ICONS = {
   [JOB_TYPES.EMPLOYEE]: 'M3 8h18v12H3zM8 8V5h8v3M3 13h18',
 }
 
-// FP-322 N-04-8 마이페이지 [직군 변경하기] → 안내 [확인]으로 온 경우(state.from === FROM_MY_PAGE) — 지금 직군은 고를 수 없고,
-// 다른 직군을 저장하면 마이페이지 내정보로 돌아가 결과 안내(jobTypeChanged)를 보여 준다. [취소]는 아무것도 바꾸지 않고 돌아간다.
+// FP-322 N-04-8 마이페이지 [직군 변경하기] → 안내 [확인]으로 온 경우(state.from === FROM_MY_PAGE) — 지금 직군은 고를 수 없다.
+// 고른 직군은 저장하지 않고 데이터 입력(직군 변경 모드, state.jobType)으로 넘긴다. 새 직군 입력을 모두 마치고 [점수 산출하기]가 끝나야 바뀐다(MEM-09).
+// [취소]는 아무것도 바꾸지 않고 마이페이지 내정보로 돌아간다.
 const MY_PAGE_PROFILE = `${PATHS.MY_PAGE}?tab=profile`
 
 export default function JobSelectPage() {
@@ -38,15 +39,18 @@ export default function JobSelectPage() {
   const navigate = useNavigate()
   const fromDataInput = location.state?.from === FROM_DATA_INPUT
   const fromMyPage = location.state?.from === FROM_MY_PAGE
-  // 데이터 입력에서 다시 고르는 경우 지금 직군을 미리 골라 둔다. 마이페이지에서 바꾸는 경우는 지금 직군을 고를 수 없어 비워 둔다.
-  const [jobType, setJobType] = useState(fromMyPage ? null : (user?.jobType ?? null))
+  // 데이터 입력에서 다시 고르는 경우 지금 직군을 미리 골라 둔다. 마이페이지에서 바꾸는 경우는 지금 직군을 고를 수 없어 비워 두고,
+  // 데이터 입력(직군 변경 모드) 1단계 [이전]으로 돌아왔으면 그때 고른 직군(state.jobType)을 다시 골라 둔다.
+  const [jobType, setJobType] = useState(() => {
+    if (!fromMyPage) return user?.jobType ?? null
+    const previous = location.state?.jobType
+    return previous && previous !== user?.jobType && JOB_TYPE_OPTIONS.some((option) => option.value === previous) ? previous : null
+  })
   const [error, setError] = useState('')
   const [pending, setPending] = useState(false)
-  // 저장 결과 — 데이터 입력 흐름은 true, 마이페이지 흐름은 { from, to }(돌아가서 안내 문구를 만든다)
-  const [saved, setSaved] = useState(null)
+  const [saved, setSaved] = useState(false)
 
   // 저장 직후에는 로그인 상태의 직군도 함께 바뀌므로, 아래 '이미 직군 있음' 이동보다 먼저 확인한다.
-  if (saved && fromMyPage) return <Navigate to={MY_PAGE_PROFILE} replace state={{ jobTypeChanged: saved }} />
   if (saved) return <Navigate to={DATA_INPUT_PATHS.DATA_INPUT} replace />
   if (isAdmin(user) || (user?.jobType && !fromDataInput && !fromMyPage)) return <Navigate to={getHomePath(user)} replace />
 
@@ -57,12 +61,16 @@ export default function JobSelectPage() {
 
   // 고른 직군을 저장한다. 성공하면 '저장됨'과 로그인 상태의 직군을 한 번에 바꿔 데이터 입력 화면으로 이동시킨다.
   // 같은 직군이면 저장하지 않고 돌아간다. 다른 직군으로 바꾸면 입력 항목이 달라지므로 이전 직군의 임시저장본을 지운다(새 직군은 1단계부터).
+  // FP-322 마이페이지 흐름은 저장하지 않고 데이터 입력(직군 변경 모드)으로 넘긴다. 기존 직군·입력·점수와 임시저장본은 그대로다.
   const handleSubmit = async (event) => {
     event.preventDefault()
     if (!jobType) return
+    if (fromMyPage) {
+      if (jobType !== user.jobType) navigate(DATA_INPUT_PATHS.DATA_INPUT, { state: { from: FROM_MY_PAGE, jobType } })
+      return
+    }
     if (jobType === user.jobType) {
-      if (fromMyPage) backToMyPage()
-      else backToDataInput()
+      backToDataInput()
       return
     }
     setPending(true)
@@ -71,12 +79,11 @@ export default function JobSelectPage() {
       const previousJobType = user.jobType
       const { user: updated } = await saveJobType(jobType)
       if (previousJobType) clearDraft(user.userId, previousJobType)
-      setSaved(fromMyPage ? { from: previousJobType, to: updated.jobType } : true)
+      setSaved(true)
       updateUser({ jobType: updated.jobType })
     } catch (saveError) {
       // 서버 오류(409 JOB_TYPE_ALREADY_SELECTED 등)도 서버 문구를 칸 아래에 그대로 보여 준다.
-      // FP-322 마이페이지 흐름은 예전 직군 변경 폼처럼 칸별 오류 문구(400 같은 직군·틀린 값)를 먼저 쓴다.
-      setError(fromMyPage ? (saveError.data?.fieldErrors?.[0]?.message ?? saveError.message) : saveError.message)
+      setError(saveError.message)
       setPending(false)
     }
   }
@@ -87,7 +94,12 @@ export default function JobSelectPage() {
       {!fromMyPage && <JourneySteps current={1} />}
       <h1 className="job-select-page__title">{fromMyPage ? '직군 변경' : '직군 선택'}</h1>
       {fromMyPage ? (
-        <p className="job-select-page__message">지금 직군은 고를 수 없어요. 바꿀 직군을 골라 주세요.</p>
+        <>
+          <p className="job-select-page__message">지금 직군은 고를 수 없어요. 바꿀 직군을 골라 주세요.</p>
+          <p className="job-select-page__message">
+            새 직군으로 데이터를 모두 입력하고 [점수 산출하기]를 마쳐야 바뀝니다. 그 전에 그만두면 아무것도 바뀌지 않습니다.
+          </p>
+        </>
       ) : (
         <>
           <p className="job-select-page__message">
@@ -129,11 +141,11 @@ export default function JobSelectPage() {
         <FieldError message={error} />
         <div className="l-row">
           <button type="submit" className="job-select-form__submit" disabled={!jobType || pending}>
-            {pending ? '저장 중…' : fromMyPage ? '변경하기' : '저장하고 계속하기'}
+            {pending ? '저장 중…' : fromMyPage ? '다음' : '저장하고 계속하기'}
           </button>
           {fromDataInput && <Button onClick={backToDataInput}>취소</Button>}
           {fromMyPage && (
-            <Button onClick={backToMyPage} disabled={pending}>
+            <Button onClick={backToMyPage}>
               취소
             </Button>
           )}
