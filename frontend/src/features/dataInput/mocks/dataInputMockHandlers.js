@@ -35,7 +35,8 @@ const savedIncomes = new Map()
 // N-05-9 유효한 동의 없이 불러오려 할 때 쓰는 오류 코드(DDL v0.3.2 W3: 불러온 행은 동의 ID가 꼭 있어야 한다).
 const CONSENT_REQUIRED_CODE = 'CONSENT_REQUIRED'
 
-// N-05-8 점수 산출 결과 — requestId → { userId, response }. 같은 회원이 같은 requestId를 다시 보내면 처음 결과를 그대로 돌려준다.
+// N-05-8 점수 산출 결과 — requestId → { userId, response, jobType, jobChange }. 같은 회원이 같은 requestId를 다시 보내면 처음 결과를 그대로 돌려준다.
+// FP-322 jobChange: 직군 변경 확정(MEM-09)으로 남은 결과인지 — job-change 재전송은 이것만 처음 결과를 준다(서버는 평가 직군·진단 내역 순서로 판별).
 const scoreResults = new Map()
 // requestId는 소문자 UUID다(B팀 명세서 v0.2 3-1).
 const REQUEST_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
@@ -176,8 +177,8 @@ function storeInput(userId, jobType, body) {
 }
 
 // 산출 결과를 남긴다 — 같은 요청 번호 재전송용 결과, 진단 내역 mock 기록(산출 당시 직군), SCORED면 '점수 있음'.
-function recordScore(token, userId, jobType, requestId, response) {
-  scoreResults.set(requestId, { userId, response })
+function recordScore(token, userId, jobType, requestId, response, jobChange = false) {
+  scoreResults.set(requestId, { userId, response, jobType, jobChange })
   // FP-298 진단 내역 mock이 쓰도록 산출 당시 직군과 함께 남긴다(서버 ASSESSMENT.WORKER_TYPE_CODE, 직군을 바꿔도 그대로).
   recordMockAssessment(userId, {
     diagnosisId: requestId,
@@ -348,8 +349,15 @@ registerMockHandlers({
     const user = requireUserWithJob(token)
     const requestId = body?.requestId
     const previous = previousScoreOf(user, requestId)
-    if (previous) return previous
     const nextJobType = body?.jobType
+    if (previous) {
+      // FP-322 같은 직군 변경 요청의 재전송만 처음 결과 — 일반 산출·다른 직군의 번호면 409(직군이 안 바뀌었는데 화면만 바뀌지 않게).
+      const first = scoreResults.get(requestId)
+      if (!first.jobChange || first.jobType !== nextJobType || user.jobType !== nextJobType) {
+        throw new ApiError(409, '이미 쓰인 요청 번호입니다.', { code: SCORE_ERROR_CODES.REQUEST_ID_CONFLICT })
+      }
+      return previous
+    }
     if (!Object.values(JOB_TYPES).includes(nextJobType)) {
       throw new ApiError(400, '직군을 선택해 주세요.', { code: 'INVALID_INPUT', fieldErrors: [{ field: 'jobType', message: '직군을 선택해 주세요.' }] })
     }
@@ -378,7 +386,7 @@ registerMockHandlers({
     if (response.gradeStatusCode !== GRADE_STATUS.SCORED) return structuredClone(response)
     patchMockAccountUser(token, { jobType: nextJobType })
     storeInput(user.userId, nextJobType, input)
-    recordScore(token, user.userId, nextJobType, requestId, response)
+    recordScore(token, user.userId, nextJobType, requestId, response, true)
     return structuredClone(response)
   },
 

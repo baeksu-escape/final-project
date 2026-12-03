@@ -9,3 +9,5 @@ export const DATA_INPUT_PATHS = Object.freeze({
 export const FROM_DATA_INPUT = 'data-input'
 // FP-322 N-04-8 마이페이지 [직군 변경하기] → 안내 [확인]으로 직군 선택에 갈 때 넘기는 표시. 지금 직군은 고를 수 없고, 저장·취소하면 마이페이지 내정보로 돌아간다.
 export const FROM_MY_PAGE = 'my-page'
+// FP-322 마이페이지 계정 관리 [데이터 다시 입력]으로 데이터 입력에 갈 때 넘기는 표시. 저장한 값을 채운 채 1단계부터 연다(점수 산출 단계로 건너뛰지 않는다).
+export const FROM_ACCOUNT_MANAGE = 'account-manage'

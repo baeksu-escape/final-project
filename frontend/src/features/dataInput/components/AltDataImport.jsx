@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Button, Card, Checkbox, FieldError, Modal, ProgressBar } from '../../../common/components/index.js'
+import { Button, Card, Checkbox, FieldError, Modal, Notice, ProgressBar } from '../../../common/components/index.js'
 import { formatWithComma } from '../../../common/utils/number.js'
 import { agreeConsent, fetchConsents, importAltData, withdrawConsent } from '../api/dataInputApi.js'
 import {
@@ -81,7 +81,8 @@ function findActiveConsent(consents, source) {
 // N-05-9 항목별 정보 제공 동의 — 유효한 동의가 없으면 [불러오기] 전에 동의 창을 띄우고, 동의한 종류는 동의일과 [연결 해제]를 보여 준다.
 // imported: { [종류 key]: { importedAt, rows } }   onImported(key, { importedAt, rows }): 불러오기에 성공하면 부모에 알린다.
 // onDisconnected(key): [연결 해제]에 성공하면 부모에 알린다(부모는 그 종류의 표와 완료 현황을 비운다).
-export default function AltDataImport({ baseMonth, imported, onImported, onDisconnected }) {
+// FP-322 lockedMessage: 값이 있으면 읽기 전용 — 그 안내를 보이고 동의·불러오기·연결 해제를 모두 막는다(직군 변경 중에는 서버에 바로 반영되지 않게).
+export default function AltDataImport({ baseMonth, imported, onImported, onDisconnected, lockedMessage = '' }) {
   const [pendingKey, setPendingKey] = useState(null)
   const [errors, setErrors] = useState({})
   const [notices, setNotices] = useState({})
@@ -98,7 +99,9 @@ export default function AltDataImport({ baseMonth, imported, onImported, onDisco
   // FP-260 일괄 불러오기의 필수 동의 창 — 불러올 종류 전체(sources)와 그중 동의가 없는 종류(needConsent), 창에서 체크한 종류 key
   const [bulkConsent, setBulkConsent] = useState(null)
   const [bulkConsentChecked, setBulkConsentChecked] = useState([])
-  const busy = pendingKey !== null || bulkRunning
+  // 읽기 전용이면 진행 중일 때처럼 버튼을 모두 끈다([보기]는 약관을 펼치기만 하므로 그대로 둔다).
+  const locked = Boolean(lockedMessage)
+  const busy = pendingKey !== null || bulkRunning || locked
   const sectionRef = useRef(null)
   const progressRef = useRef(null)
   // [동의하고 불러오기]를 누르면, 그리고 다 불러오면 아래 [다음] 버튼까지 부드럽게 내려간다(버튼 줄이 없으면 이 영역 끝까지)
@@ -190,6 +193,7 @@ export default function AltDataImport({ baseMonth, imported, onImported, onDisco
   // FP-260 N-05-9 일괄 불러오기 시작 — 고른 종류 중 유효한 동의가 없는 종류가 있으면 필수 동의 창을 먼저 띄운다.
   // 모두 이미 동의했으면 창 없이 바로 불러온다. [실패한 항목만 다시 시도]도 같은 확인을 거친다.
   const startBulk = (sources) => {
+    if (locked) return
     const needConsent = sources.filter((source) => !findActiveConsent(consents, source))
     if (needConsent.length === 0) {
       importMany(sources)
@@ -225,6 +229,7 @@ export default function AltDataImport({ baseMonth, imported, onImported, onDisco
 
   // [불러오기] — 유효한 동의가 있으면 바로 불러오고, 없으면 동의 창을 연다.
   const handleImport = (source) => {
+    if (locked) return
     const consent = findActiveConsent(consents, source)
     if (consent) {
       runImport(source, consent.consentId)
@@ -266,6 +271,7 @@ export default function AltDataImport({ baseMonth, imported, onImported, onDisco
 
   // [연결 해제] — 동의를 거두고, 성공하면 부모에 알려 그 종류의 표를 비운다.
   const handleDisconnect = async (source, consent) => {
+    if (locked) return
     setPendingKey(source.key)
     setMessages(source.key, {})
     try {
@@ -286,6 +292,7 @@ export default function AltDataImport({ baseMonth, imported, onImported, onDisco
       <p className="alt-data__notice">
         실제 외부 기관에 연결하지 않고, 기준월을 포함한 최근 {ALT_DATA_MONTHS}개월의 더미 데이터를 불러옵니다.
       </p>
+      {lockedMessage && <Notice>{lockedMessage}</Notice>}
       <FieldError message={consentLoadError} />
       {/* N-05-6·N-05-9 불러올 종류 고르기 — [전체 선택] 또는 줄마다 고르고, [보기]로 제공 기관·항목·목적·보관 기간을 펼친다.
           FP-260 동의가 없는 종류가 있으면 필수 동의 창에서 모두 체크한 뒤에만 동의를 저장하고 차례로 불러온다. 종류별 [불러오기]·[연결 해제]는 아래 카드에 그대로 둔다. */}
@@ -343,7 +350,7 @@ export default function AltDataImport({ baseMonth, imported, onImported, onDisco
               ))}
             </ul>
             {failedSources.length > 0 && !bulkRunning && (
-              <Button size="sm" onClick={() => startBulk(failedSources)}>실패한 항목만 다시 시도</Button>
+              <Button size="sm" onClick={() => startBulk(failedSources)} disabled={locked}>실패한 항목만 다시 시도</Button>
             )}
           </div>
         )}

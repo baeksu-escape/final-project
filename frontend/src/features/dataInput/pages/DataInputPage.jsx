@@ -24,7 +24,7 @@ import {
   getStepIndexOfErrorKey,
   getStepTitle,
 } from '../config/inputSteps.js'
-import { FROM_DATA_INPUT, FROM_MY_PAGE } from '../dataInputPaths.js'
+import { FROM_ACCOUNT_MANAGE, FROM_DATA_INPUT, FROM_MY_PAGE } from '../dataInputPaths.js'
 import { clearDraft, clearOtherDrafts, loadDraft, saveDraft } from '../utils/inputDraft.js'
 import { buildPayload, createEmptyValues, getSectionStatus, toValues, withFixedMonthRows, withMinimumRows } from '../utils/inputValues.js'
 import { createRequestId } from '../utils/requestId.js'
@@ -71,6 +71,8 @@ function formatBaseMonth(baseMonth) {
 // 새 직군의 섹션으로 빈 값부터 입력받는다. 입력값은 브라우저 임시저장에만 두고 [저장하기]도 서버에 저장하지 않는다(입력 행은 직군 구분 없이 회원+기준월이라
 // 미리 저장하면 기존 입력을 덮어쓴다). [점수 산출하기]에서 MEM-09가 직군 변경·입력 저장·산출을 한 번에 하고, SCORED일 때만 바뀐다.
 // 그 전에 나가거나 새로고침·[변경 취소]하면 서버의 직군·입력·점수는 그대로다.
+// FP-322 직군 변경 모드의 6단계 대안 데이터는 읽기 전용이다(동의·불러오기·연결 해제는 서버에 바로 반영되므로 확정 전에는 막는다).
+// FP-322 마이페이지 [데이터 다시 입력](state.from === FROM_ACCOUNT_MANAGE)으로 오면 저장한 값을 채운 채 1단계부터 연다.
 export default function DataInputPage() {
   const { user, updateUser } = useAuth()
   const location = useLocation()
@@ -79,6 +81,7 @@ export default function DataInputPage() {
   const jobChange = changeTarget && changeTarget !== user.jobType && JOB_TYPE_LABELS[changeTarget] ? changeTarget : null
   // 화면이 입력받는 직군 — 직군 변경 모드면 바꿀 직군, 아니면 지금 직군.
   const jobType = jobChange ?? user.jobType
+  const startAtFirstStep = !jobChange && location.state?.from === FROM_ACCOUNT_MANAGE
   const sections = useMemo(() => getSectionsForJob(jobType), [jobType])
 
   const [values, setRawValues] = useState(() => withMinimumRows(createEmptyValues(sections), sections))
@@ -144,14 +147,15 @@ export default function DataInputPage() {
         setSavedComparable(input ? toComparable(serverValues) : null)
         if (draft) {
           setValues(draft.values)
-          setStep(draft.step)
+          setStep(startAtFirstStep ? 0 : draft.step)
           setPassedSteps(draft.passedSteps)
           setDraftRestored(true)
         } else {
           if (input || jobChange) setValues(serverValues)
           // FP-227(사람 결정 B, 7단계) 대안 데이터까지 모두 마친 회원은 점수 산출 단계, 입력 섹션 5개만 마친 회원은 대안 데이터 단계부터 시작한다.
-          if (!jobChange && isInputComplete(result.status, jobType)) setStep(SCORE_STEP)
-          else if (!jobChange && areInputSectionsComplete(result.status)) setStep(ALT_DATA_STEP)
+          // [데이터 다시 입력]으로 왔으면 건너뛰지 않고 1단계에 머문다.
+          if (!jobChange && !startAtFirstStep && isInputComplete(result.status, jobType)) setStep(SCORE_STEP)
+          else if (!jobChange && !startAtFirstStep && areInputSectionsComplete(result.status)) setStep(ALT_DATA_STEP)
         }
         if (input) setSavedAt(input.savedAt)
         setSavedBaseMonths(result.savedBaseMonths ?? [])
@@ -168,7 +172,7 @@ export default function DataInputPage() {
     return () => {
       cancelled = true
     }
-  }, [sections, setValues, jobType, jobChange, user.userId])
+  }, [sections, setValues, jobType, jobChange, startAtFirstStep, user.userId])
 
   // 입력값과 단계를 바뀔 때마다 브라우저에 임시저장한다. 불러오기 전에는 저장본을 덮어쓰지 않고, 입력 카드가 없는 6·7단계에서는 저장하지 않는다.
   // 그 시점의 서버 저장 시각(savedAt)을 함께 넣어, 나중에 서버 저장본이 바뀌었는지 알아볼 수 있게 한다.
@@ -269,6 +273,12 @@ export default function DataInputPage() {
   const scoreBaseMonth = jobChange ? values.baseMonth || null : (savedBaseMonths.at(-1) ?? null)
   // 저장 안내 — 직군 변경 모드는 서버가 아니라 이 탭에 보관한다.
   const savedNotice = jobChange ? '입력을 보관했습니다. [점수 산출하기]를 마치면 직군 변경과 함께 저장됩니다.' : '저장되었습니다.'
+  // FP-322 직군 변경 모드의 대안 데이터 안내 — 바꿀 수 없다는 것과, 다 불러오지 않았으면 점수를 낼 수 없으니 먼저 불러오라는 것.
+  const altDataLockedMessage = jobChange
+    ? `직군 변경 중에는 대안 데이터를 바꿀 수 없습니다. 변경을 마친 뒤 데이터 입력에서 바꿔 주세요.${
+        altDataItem.done ? '' : ' 대안 데이터를 모두 불러와야 점수를 산출할 수 있으니, [변경 취소]한 뒤 데이터 입력에서 먼저 불러와 주세요.'
+      }`
+    : ''
   const otherMonthNotice =
     scoreBaseMonth && values.baseMonth && values.baseMonth !== scoreBaseMonth
       ? `${justSaved ? '방금 저장한' : '지금 화면의'} ${formatBaseMonth(values.baseMonth)}이 아니라 ${formatBaseMonth(scoreBaseMonth)} 기준으로 계산됩니다.`
@@ -690,6 +700,7 @@ export default function DataInputPage() {
             imported={altData}
             onImported={handleAltImported}
             onDisconnected={handleAltDisconnected}
+            lockedMessage={altDataLockedMessage}
           />
           </div>
           <div className="fin-actions">
