@@ -9,7 +9,7 @@ const FIELD = Object.fromEntries(SLIDER_FIELDS.map((field) => [field.key, field]
 const MONEY_MAX = Object.fromEntries(MONEY_FIELDS.map((field) => [field.key, field.max]))
 const MONEY_LABELS = { cardLimitAmount: '카드 한도', cardMonthlyUsage: '월 카드 사용액', loanBalance: '대출 잔액', privateLenderBalance: '대부업 대출 잔액' }
 
-// 금액 칩 글자 — 입력한 값 그대로(반올림 없음): 1억 2,000만 원, 8만 8,888원, 9,999억 9,999만 9,999원
+// 금액 칩 글자 — 입력한 값 그대로(반올림 없음): 1억 2000만 원, 8만 8888원, 9999억 9999만 9999원
 const moneyText = (value) => (Number.isSafeInteger(value) ? exactWonText(value) : '선택하기')
 // 값 뒤 말 — 조사("이고,"·"라면,")는 값에 붙여 "1회이고,", 나머지("쓰고,")는 띄어 "10건 쓰고,"
 const glue = (text) => (/^(이고|라면)/.test(text) ? text : ` ${text}`)
@@ -63,7 +63,7 @@ export default function SentenceBuilder({ lines, values, baseline, inputErrors, 
                 {line.money ? line.keys.map((key) => (
                   <div key={key} className="sim-edit__money">
                     <MoneyInput label={MONEY_LABELS[key]} value={values[key]} onChange={(v) => onChange(key, v)} error={inputErrors[key]} placeholder="미입력" max={MONEY_MAX[key]}
-                      onBlur={() => { if (MONEY_MAX[key] !== undefined && values[key] > MONEY_MAX[key]) onChange(key, MONEY_MAX[key]) }} />
+                      onBlur={() => { if (MONEY_MAX[key] !== undefined && values[key] > MONEY_MAX[key] && values[key] !== baseline?.[key]) onChange(key, MONEY_MAX[key]) }} />
                     <span className="sim-hint">내 현재 값 {Number.isSafeInteger(baseline?.[key]) ? `${baseline[key].toLocaleString('ko-KR')}원` : '없음'}{MONEY_MAX[key] !== undefined && ` · 최대 ${MONEY_MAX[key].toLocaleString('ko-KR')}원`}</span>
                   </div>
                 )) : <Stepper field={FIELD[line.keys[0]]} value={values[line.keys[0]]} base={baseline?.[line.keys[0]]} presets={line.presets}
