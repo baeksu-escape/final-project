@@ -126,11 +126,12 @@ class NaverOAuthClientTest {
         assertThat(query).containsEntry("response_type", "code")
                 .containsEntry("client_id", CLIENT_ID)
                 .containsEntry("redirect_uri", REDIRECT)
+                .containsEntry("auth_type", "reauthenticate")
                 .containsEntry("state", STATE);
         assertThat(uri).doesNotContain(CLIENT_SECRET);
     }
 
-    @Test
+@Test
     void code와_state로_토큰을_받고_회원_프로필의_id_이름_이메일을_쓴다(CapturedOutput output) {
         expectToken(withSuccess(tokenJson(), MediaType.APPLICATION_JSON));
         expectUser(withSuccess(userJson("naver-id-AbC_123"), MediaType.APPLICATION_JSON));

@@ -121,7 +121,7 @@ docker compose --profile search down   # 검색 서버(FP-305)까지 켰다면 �
 - 포트는 이 PC에서만 열리고, STS·가상환경·Vite(8080·8000·5173)와 번호가 달라 같이 켜 둬도 된다.
 - 컨테이너도 `application.properties`가 가리키는 DB에 기록한다. **공용 DB를 가리키면 로그인·점수 산출이 공용 DB에 남으니** 개인 시험은 로컬 DB로 한다.
 - OpenAI 키는 Windows 환경 변수 `OPENAI_API_KEY`를 넘긴다(없을 때만 `.env` 값). 둘 다 없으면 AI 기능만 꺼진다.
-- 간편 로그인은 `application.properties`의 `avenue.auth.social.mode`를 따른다. 기본(`DEV`)은 가짜 제공자(일회용 코드)라 Docker에서도 따로 등록할 것이 없다. 실제 Google·카카오·네이버로 로그인하려면(`REAL`) 제공자 콘솔에 `http://localhost:18888/oauth/callback`을 등록하고 `.env`에 키를 넣는다([DOCKER.md](DOCKER.md) 6장). 끝나면 `http://localhost:18888/oauth/callback`으로 돌아온다.
+- 간편 로그인은 `application.properties`의 `avenue.auth.social.mode`를 따른다. 기본(`DEV`)은 가짜 제공자(일회용 코드)라 Docker에서도 따로 등록할 것이 없다. 실제 Google·카카오·네이버로 로그인하려면(`REAL`) 제공자 콘솔에 `http://localhost:18888/oauth/callback`을 등록하고 `.env`에 키를 넣는다([DOCKER.md](DOCKER.md) 6장). 끝나면 `http://localhost:18888/oauth/callback`으로 돌아온다. 다른 PC에서 시연하려고 ngrok 같은 https 주소를 쓸 때는 `.env`의 `AVENUE_AUTH_SOCIAL_CALLBACKURL`·`AVENUE_CORS_ALLOWEDORIGINS`를 바꾼다([DOCKER.md](DOCKER.md) 6장).
 - 모든 접속이 한 주소로 보여서 로그인 반복 시도 제한(FP-258)을 모든 사용자가 함께 쓴다(`frontend/nginx.conf` 주석).
 - 검색 서버(Elasticsearch, FP-305)는 기본으로 켜지지 않는다(메모리 약 1.1GB). 켜는 법은 [elasticsearch/README.md](elasticsearch/README.md)와 [DOCKER.md](DOCKER.md).
 

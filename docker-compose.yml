@@ -95,9 +95,9 @@ services:
       AVENUE_ALTDATA_SOURCEDIR: /data/external_api
       # OpenAI 키 — Windows 환경 변수가 있으면 그 값, 없을 때만 .env 값을 넘긴다. 둘 다 없으면 AI 기능만 꺼진다
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
-      # 화면 주소(nginx) — 간편 로그인 콜백과 CORS 허용 주소
-      AVENUE_AUTH_SOCIAL_CALLBACKURL: http://localhost:18888/oauth/callback
-      AVENUE_CORS_ALLOWEDORIGINS: http://localhost:18888
+      # 화면 주소(nginx) — 간편 로그인 콜백과 CORS 허용 주소. ngrok처럼 다른 주소로 열 때만 .env에서 바꾼다(DOCKER.md 6장)
+      AVENUE_AUTH_SOCIAL_CALLBACKURL: ${AVENUE_AUTH_SOCIAL_CALLBACKURL:-http://localhost:18888/oauth/callback}
+      AVENUE_CORS_ALLOWEDORIGINS: ${AVENUE_CORS_ALLOWEDORIGINS:-http://localhost:18888}
       # FP-305 검색 서버를 켰으면(--profile search) 라운지 검색을 Elasticsearch로 한다(STS 기본값은 false 그대로).
       # 안 켰으면 시작할 때 경고 한 번만 남기고 기존 Oracle 검색으로 동작한다
       AVENUE_SEARCH_ENABLED: ${AVENUE_SEARCH_ENABLED:-true}
