@@ -63,6 +63,17 @@ const ART = {
       <circle cx="146" cy="120" r="13" fill="var(--panel)" stroke="var(--pri)" strokeWidth="5" />
     </>
   ),
+  // 비교 분석 — 같은 집단(옅은 막대)과 나란히 놓인 내 위치(진한 막대·표시)
+  compare: (
+    <>
+      <line x1="20" y1="124" x2="180" y2="124" stroke="var(--line)" strokeWidth="4" strokeLinecap="round" />
+      <rect x="32" y="74" width="34" height="50" rx="8" fill="var(--line)" />
+      <rect x="83" y="34" width="34" height="90" rx="8" fill="var(--pri)" />
+      <rect x="134" y="62" width="34" height="62" rx="8" fill="var(--line)" />
+      <circle cx="100" cy="20" r="13" fill="var(--mint)" />
+      <path d="M94 20l5 5 8-10" {...STROKE} stroke="#fff" strokeWidth="4" />
+    </>
+  ),
 }
 
 export default function BannerArt({ kind }) {

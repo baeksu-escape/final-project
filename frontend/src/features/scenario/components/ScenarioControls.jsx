@@ -101,7 +101,7 @@ function AmountField({ field, baseline, value, onChange, side, chips }) {
       <div className="sc-field__head"><span className="sc-field__label">{field.label}</span>{side(value)}</div>
       {base ? <>
         <div className="sc-money">
-          <MoneyInput label={`${field.label} 금액`} value={amount} error={outOfRange ? `${won(min)}~${won(max)} 사이로 입력해 주세요.` : undefined}
+          <MoneyInput label={`${field.label} 금액`} value={amount} max={max} error={outOfRange ? `${won(min)}~${won(max)} 사이로 입력해 주세요.` : undefined}
             onChange={(v) => { setClamped(''); onChange(field.key, v === null ? null : pctFromAmount(base, v)) }}
             onBlur={() => {
               if (!outOfRange) return
@@ -111,6 +111,8 @@ function AmountField({ field, baseline, value, onChange, side, chips }) {
             }} />
         </div>
         <p className="sc-hint sc-num-text">{clamped || diffText(base, amount)}</p>
+        {/* 입력 범위 안내 — 서버가 받는 퍼센트 범위(−100~+1000%)를 금액으로 바꾼 값. 최대는 지금 금액의 (1 + 1000%)배 */}
+        <p className="sc-hint sc-num-text">입력 범위 {won(min)} ~ {won(max)} (지금 금액의 최대 {1 + field.inputMax / 100}배)</p>
         {chips(base, value, (pct) => onChange(field.key, pct))}
       </> : <p className="sc-hint">저장된 {field.label}이 없어 바꿔 볼 수 없어요. 데이터 입력에서 먼저 입력해 주세요.</p>}
     </section>

@@ -74,10 +74,10 @@
 .cmx__me { position: absolute; top: 8px; right: 8px; padding: 1px 6px; border-radius: var(--r-sm); background: var(--pri); color: var(--pri-fg); font-size: 11px; font-style: normal; font-weight: 700; }
 .cmx__me--legend { position: static; display: inline-block; margin-right: 2px; }
 /* 숫자와 단위가 한 줄에 붙도록 flex(grid면 '점'이 따로 줄을 차지한다) */
-.cmx__sum { display: flex; align-items: center; justify-content: center; min-height: 56px; color: var(--fg2); font-size: 16px; font-weight: 700; white-space: nowrap; }
-.cmx__total { flex-direction: column; gap: 2px; }
+.cmx__sum { display: flex; align-items: center; justify-content: center; min-height: 64px; color: var(--fg2); font-size: 16px; font-weight: 700; white-space: nowrap; }
+.cmx__total { flex-direction: column; gap: 2px; min-height: 80px; padding: var(--sp-2) 0; }
 .cmx__sum--row { border-left: 1px solid var(--line); }
-.cmx__row--sum > * { border-top: 1px solid var(--line); }
+.cmx__row--sum > * { margin-top: var(--sp-1); border-top: 1px solid var(--line); }
 .cmx__total-value { color: var(--fg); font-size: 20px; font-weight: 800; }
 
 /* 12/01(FP-318) 같은 집단과 나란히 보기 — 위: 연령대 카드 2×2(폭 전체), 아래: 직군 × 연령 한눈에 비교. 고른 집단 상세는 팝업.
@@ -89,27 +89,21 @@
 .cmp-block--divided { padding-top: var(--sp-6); border-top: 1px solid var(--line); }
 .cmp-block__title { margin: 0; color: var(--fg); font-size: var(--fs-lg); font-weight: 800; }
 
-/* 직군별·연령대별 행 카드 — 이름·뱃지 | 기존 → 대안 | 변화 | 인원. 행마다 옅은 면 카드, 최고 초록 · 최저 빨강 · 나/선택 파랑 */
+/* 직군별·연령대별 행 카드 — 이름·뱃지 | 기존 → 대안 | 변화 | 인원. 행마다 옅은 면 카드, 나/선택 파랑(12/03 최고·최저는 뺌) */
 .cms { display: grid; gap: var(--sp-2); font-variant-numeric: tabular-nums; }
 .cms__head, .cms__row { display: grid; grid-template-columns: minmax(150px, 1.4fr) minmax(0, 1fr) 20px minmax(0, 1fr) minmax(0, 1fr) 64px; align-items: center; gap: var(--sp-3); }
 .cms__head { padding: 0 var(--sp-5) var(--sp-1); color: var(--mut); font-size: var(--fs-xs); text-align: right; }
 .cms__head > :first-child { text-align: left; }
-.cms__span { grid-column: span 4; }
 .cms__row { position: relative; min-height: 64px; padding: var(--sp-3) var(--sp-5); border: 1.5px solid transparent; border-radius: var(--r-lg);
   background: var(--panel2); color: var(--fg); font: inherit; text-align: right; cursor: pointer; transition: border-color .15s, background .15s; }
 .cms__row:hover { border-color: color-mix(in srgb, var(--pri) 35%, transparent); }
 .cms__row:focus { outline: none; }
 .cms__row:focus-visible { box-shadow: 0 0 0 3px color-mix(in srgb, var(--pri) 30%, transparent); }
-.cms__row.is-best { border-color: color-mix(in srgb, var(--mint) 45%, transparent); background: var(--ok-bg); }
-.cms__row.is-worst { border-color: color-mix(in srgb, var(--bad) 40%, transparent); background: color-mix(in srgb, var(--bad) 8%, var(--panel)); }
 .cms__row.is-mine { border: 2px solid var(--pri); background: color-mix(in srgb, var(--pri) 10%, var(--panel)); }
 .cms__row[aria-pressed="true"] { border-color: var(--pri); box-shadow: 0 0 0 3px color-mix(in srgb, var(--pri) 18%, transparent); }
 .cms__name { display: flex; align-items: center; gap: 6px; min-width: 0; text-align: left; }
 .cms__name b { color: var(--fg); font-size: 16px; font-weight: 800; }
 .cms__badge { position: static; }
-.cms__rank { padding: 1px 6px; border-radius: var(--r-sm); color: var(--pri-fg); font-size: 11px; font-style: normal; font-weight: 700; }
-.cms__rank--best { background: var(--mint); }
-.cms__rank--worst { background: var(--bad); }
 .cms__before { color: var(--mut); font-size: 15px; }
 .cms__arrow { color: var(--mut2); text-align: center; }
 .cms__value { color: var(--fg); font-size: 20px; font-weight: 800; letter-spacing: -0.02em; }
@@ -123,7 +117,6 @@
   .cms__row { grid-template-columns: minmax(0, 1fr) auto; text-align: left; }
   .cms__before, .cms__arrow { display: none; }
   .cms__name { grid-column: 1 / -1; }
-  .cms__span { grid-column: auto; }
 }
 
 /* 요약표(관리자 통계와 같은 표) — 이 화면에서만: 상승·증가 mint ▲ / 하락·감소 bad ▼, 행 호버, 마지막 '전체' 행은 옅은 면·굵게 */
@@ -197,10 +190,8 @@
 /* 12/01 다크 대비 — 다크의 mint(#2fcf8e)·bad(#ff6370)는 밝아서 흰 글자가 잘 안 읽힌다. 최고·최저 뱃지 글자만 바탕색(어두운 글자)으로.
    옅은 면(ok-bg·color-mix)은 토큰이 다크 값으로 바뀌어 따로 손대지 않는다. */
 :root[data-theme='dark'] .cmx__cell.is-best .cmx__rank,
-:root[data-theme='dark'] .cmx__cell.is-worst .cmx__rank,
-:root[data-theme='dark'] .cms__rank { color: var(--bg); }
-:root[data-theme='dark'] .cmx__cell.is-worst,
-:root[data-theme='dark'] .cms__row.is-worst { background: color-mix(in srgb, var(--bad) 14%, var(--panel)); }
+:root[data-theme='dark'] .cmx__cell.is-worst .cmx__rank { color: var(--bg); }
+:root[data-theme='dark'] .cmx__cell.is-worst { background: color-mix(in srgb, var(--bad) 14%, var(--panel)); }
 :root[data-theme='dark'] .cmx__cell.is-mine,
 :root[data-theme='dark'] .cms__row.is-mine,
 :root[data-theme='dark'] .peer__me { background: color-mix(in srgb, var(--pri) 16%, var(--panel)); }

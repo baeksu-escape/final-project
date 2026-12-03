@@ -1,5 +1,5 @@
-import logoLockup from '../../assets/logo-lockup.png'
-import logoLockupDark from '../../assets/logo-lockup-dark.png'
+import logoLockup from '../../assets/logo-wordmark.png'
+import logoLockupDark from '../../assets/logo-wordmark-dark.png'
 import { useEffect } from 'react'
 import { Link, Outlet, useLocation } from 'react-router-dom'
 import { getHomePath } from '../auth/accessRules.js'
