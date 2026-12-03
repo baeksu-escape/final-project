@@ -4,11 +4,11 @@
 -- 기준: 월 값을 그 달 마지막 날(BASE_DATE)로 넣는다. RATE_PCT는 연 %(3.25 = 3.25%). 모두 34행.
 -- N-17은 가장 최근 값(BASE_DATE가 가장 늦은 행)을 출발 금리로 쓴다(DDL 주석 FACT_POLICY_RATE.BASE_DATE).
 -- 새 달 값이 나오면 같은 형식으로 행을 더해 다시 실행하면 된다.
--- 실행 순서: avenue_ddl.sql → (시드가 필요하면) dummy_db/run_seed_only.sql → 이 파일.
+-- 기존 DB에는 표가 이미 있으니 이 파일만 실행한다. 새 DB는 setup_empty_db.sql로 한 번에 적재한다.
 -- MERGE라서 다시 실행해도 같은 결과가 된다(있으면 값을 고치고, 없으면 넣는다).
 -- SQL*Plus/SQLcl/SQL Developer(F5 스크립트 실행)에서 대상 스키마 소유자로 실행한다. 공용 DB는 PR 작성자가 병합 후 실행하고 DB 변경 채널에 남긴다(sql README 「공용 DB 적용 규칙」).
 WHENEVER SQLERROR EXIT SQL.SQLCODE ROLLBACK
-WHENEVER OSERROR EXIT FAILURE
+WHENEVER OSERROR EXIT FAILURE ROLLBACK
 
 -- N-17-2·N-17-4 한국은행 기준금리 월별 값 (연 %)
 MERGE INTO FACT_POLICY_RATE t
