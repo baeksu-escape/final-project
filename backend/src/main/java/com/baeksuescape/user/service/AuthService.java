@@ -170,7 +170,7 @@ public class AuthService {
         return AuthErrors.lockedFor(account);
     }
 
-    // 간편 로그인을 기존 계정에 연결했을 때 보내는 알림. 알림 종류는 새로 만들지 않고 가입 환영(WELCOME)을 그대로 쓴다(시간이 되면 notice 같은 별도 종류로 바꿀 수 있다).
+    // N-38-3·N-01-6 간편 로그인을 기존 계정에 연결했을 때 보내는 알림. 알림 종류는 새로 만들지 않고 가입 환영(WELCOME)을 그대로 쓴다(시간이 되면 notice 같은 별도 종류로 바꿀 수 있다).
     public void notifySocialLinked(long userId) {
         notificationService.notifyQuietly(userId, "WELCOME", "간편 로그인이 연결됐어요",
                 "이제 연결한 계정으로 바로 로그인할 수 있어요.", "/mypage");
@@ -278,10 +278,10 @@ public class AuthService {
             draft.set(SystemLogService.Type.AUTH, LOG_SOURCE,
                     "간편 로그인 연결 — 가입 (" + socialLink.providerCode() + ", " + SystemLogService.maskLoginId(loginId) + ")", account.getUserId());
         }
-        // D-23 일반·소셜 가입이 모두 끝난 뒤 환영 알림을 보낸다.
+        // D-23 N-38-3·N-01-6 일반·소셜 가입이 모두 끝난 뒤 환영 알림을 보낸다.
         notificationService.notifyQuietly(account.getUserId(), "WELCOME", "Avenue에 오신 것을 환영해요",
                 "내 정보를 입력하고 재무 진단을 시작해 보세요.", "/data-input");
-        // 가입하면서 간편 로그인을 연결한 경우에는 연결 알림도 하나 더 보낸다.
+        // N-38-3·N-01-6 가입하면서 간편 로그인을 연결한 경우에는 연결 알림도 하나 더 보낸다.
         if (socialLink != null) notifySocialLinked(account.getUserId());
         return new AuthResponses.Signup(account.getUserId());
     }
