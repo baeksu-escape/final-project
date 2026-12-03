@@ -279,7 +279,7 @@
 | COMM-04 | `PUT /api/board/posts/{postId}` | N-06-5 내 글 수정 (본문 1300자). `categoryCode` 선택(없으면 기존 값 유지) 🆕 11/25 | `BOARD_POST`, `BOARD_POST_LOG` | USER | ✅ (PR #80) |
 | COMM-05 | `DELETE /api/board/posts/{postId}` | N-06-6 내 글 삭제 (`DELETED`, 미처리 신고는 남음. 신고로 숨겨진 글은 본인도 못 지움 409 `POST_HIDDEN` 🆕 11/25) | `BOARD_POST`, `BOARD_POST_LOG` | USER | ✅ (PR #80, 숨김 규칙 변경 FP-280 🆕 11/25) |
 | COMM-06 | `GET`·`POST /api/board/posts/{postId}/comments` | N-06-3 댓글 작성·조회 (1000자) | `BOARD_COMMENT` | USER | ✅ (PR #80) |
-| COMM-07 | `POST /api/reports` | N-06-4 신고하기 진입, N-33-1 신고 접수, N-33-2 기준 건수 자동 숨김 (본인 글 불가, 같은 대상 중복 불가, 하루 3번, '기타'만 상세 500자) | `CONTENT_REPORT`, `APP_SETTING` | USER | ✅ (PR #80) |
+| COMM-07 | `POST /api/reports` | N-06-4 신고하기 진입, N-33-1 신고 접수, N-33-2 기준 건수 자동 숨김. 자동 숨김 시 작성자·신고자에게도 `REPORT_RESULT` 알림 발생(🆕 12/03) (본인 글 불가, 같은 대상 중복 불가, 하루 3번, '기타'만 상세 500자) | `CONTENT_REPORT`, `APP_SETTING` | USER | ✅ (PR #80) |
 | ~~COMM-08~~ | ~~`GET /api/members/me/posts?page&size`~~ | 마이페이지 [게시판관리] 내가 쓴 글 목록 | — | USER | ⛔ 만들지 않음 — 게시판관리 탭을 쓰지 않기로 했고(A조 합의), 내 글은 COMM-01 `filter=mine`이 준다 🆕 11/25 |
 | COMM-09 | `GET /api/members/me/comments?page&size&keyword&category` | 신용 라운지 [내가 쓴 댓글] 탭 목록 (N-06, 세부 N-ID 미정). 본인 댓글만 최신순, 삭제 댓글과 삭제된 글의 댓글 제외. `page`·기본 개수는 COMM-01 규칙(1부터, 기본 10개). `keyword`(선택)는 보이는 댓글의 내용이나 보이는 글의 제목에서 찾고, `category`(선택)는 그 카테고리의 보이는 글에 쓴 댓글만. 응답 `{ items: [{ commentId, postId, categoryCode, postTitle, postNickname, content, createdAt, hidden }], page, size, totalCount }` — `postNickname`은 글을 쓴 회원, `createdAt`은 댓글 쓴 시각. 숨김 댓글은 `content` null + `hidden: true`, 숨김 글의 댓글은 `categoryCode`·`postTitle`·`postNickname` null 🆕 11/25 | `BOARD_COMMENT`, `BOARD_POST` | USER | ✅ 동주 (FP-279) 🆕 11/25 |
 | COMM-10 | `PUT /api/board/posts/{postId}/comments/{commentId}` | N-06 내 댓글 수정 (세부 N-ID 미정). 요청 `{ content }`(1000자), 응답 `{}`. 남의 댓글 403 `NOT_OWNER`, 댓글 없음·다른 글의 댓글 404 `COMMENT_NOT_FOUND`, 숨긴 글 409 `POST_HIDDEN`, 숨긴 댓글 409 `COMMENT_HIDDEN`, 그사이 상태 바뀜 409 `STATUS_CHANGED` 🆕 11/25 | `BOARD_COMMENT`, `BOARD_POST`(읽기) | USER | ✅ 동주 (FP-280) 🆕 11/25 |
@@ -309,7 +309,7 @@
 | NOTI-03 | `PATCH /api/members/me/notifications/read-all` | 안 읽은 알림 모두 읽음 처리, 응답 `updatedCount` | `USER_NOTIFICATION` | USER | ✅ 🆕 11/27 |
 | NOTI-04 | `GET /api/members/me/notifications/stream` | 새 알림 SSE 스트림(`text/event-stream`). 이벤트: `connected`(연결 직후), `notification`(알림 1건, NOTI-01 항목과 같은 모양), 회원 연결 상한 초과로 종료할 때 `replaced`(`{"reason":"limit"}`), 토큰 만료 때 `expired`(`{"reason":"token"}`), 25초마다 `ping` 주석. 로그인은 `Authorization` 헤더(화면은 `fetch` 스트림으로 읽음). 연결 30분 제한·회원당 5개 상한(넘으면 가장 오래된 연결에 `replaced`를 보낸 뒤 종료). 끊기면 화면이 목록을 다시 불러온다 | `USER_NOTIFICATION` | USER | ✅ 🆕 11/27 |
 
-- 알림 종류(`typeCode`)는 `SCORE_NEW`·`COMMENT_NEW`·`REPORT_RESULT`·`WELCOME`이고(🆕 12/03 간편 로그인 연결 알림도 `WELCOME`으로 보낸다) `linkUrl`은 서비스 내부 경로만 담는다. 제목·내용에 개인정보 원문을 넣지 않는다.
+- 알림 종류(`typeCode`)는 `SCORE_NEW`·`COMMENT_NEW`·`REPORT_RESULT`·`WELCOME`이고(🆕 12/03 간편 로그인 연결 알림도 `WELCOME`으로 보낸다) 신고가 쌓여 글·댓글이 자동 숨김되면 작성자와 신고자에게도 `REPORT_RESULT` 알림을 보낸다(관리자 최종 처리 때 알림을 다시 보낸다). `linkUrl`은 서비스 내부 경로만 담는다. 제목·내용에 개인정보 원문을 넣지 않는다. 🆕 12/03
 
 ### 2-10. 관리자
 
