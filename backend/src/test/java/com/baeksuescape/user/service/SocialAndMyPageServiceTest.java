@@ -68,6 +68,7 @@ class SocialAndMyPageServiceTest {
     private final AvenueProperties properties = TestKeys.properties();
     private final JwtTokenProvider tokenProvider = new JwtTokenProvider(properties);
     private final DevSocialStore store = new DevSocialStore(CLOCK);
+    private final NotificationService notifications = mock(NotificationService.class);
     private SocialLoginService social;
     private MyPageService myPage;
 
@@ -80,7 +81,7 @@ class SocialAndMyPageServiceTest {
         AuthService auth = new AuthService(userMapper, consentMapper, socialMapper, emailVerification, null, store, views, tokenProvider,
                 ENCODER, CRYPTO, HMAC, CLOCK, null,
                 new SystemLogService(mock(SystemLogMapper.class), TransactionOperations.withoutTransaction(), CLOCK),
-                new LoginAttemptService(userMapper, ENCODER, CLOCK), mock(NotificationService.class), authLog);
+                new LoginAttemptService(userMapper, ENCODER, CLOCK), notifications, authLog);
         social = new SocialLoginService(properties, store, socialMapper, userMapper, auth, authLog);
         myPage = new MyPageService(userMapper, new SystemLogService(systemLogMapper, TransactionOperations.withoutTransaction(), CLOCK),
                 emailVerification, views, ENCODER, CRYPTO, HMAC, CLOCK, authLog);
@@ -152,6 +153,8 @@ class SocialAndMyPageServiceTest {
         AuthResponses.Login login = social.link(new AuthRequests.SocialLink(key, "employee", PASSWORD));
         assertThat(login.devMode()).isTrue();
         verify(socialMapper).insertLink(7L, "NAVER", "dev-naver-user");
+        // 연결이 끝나면 가입 환영(WELCOME) 종류 알림을 한 번 보낸다.
+        verify(notifications).notifyQuietly(eq(7L), eq("WELCOME"), anyString(), anyString(), eq("/mypage"));
         // FP-258 연결을 저장한 뒤 성공 처리는 계정 행 잠금 안에서 한 번만 한다(409로 막힌 연결은 초기화하지 않는다).
         InOrder order = inOrder(socialMapper, userMapper);
         order.verify(socialMapper).insertLink(7L, "NAVER", "dev-naver-user");
