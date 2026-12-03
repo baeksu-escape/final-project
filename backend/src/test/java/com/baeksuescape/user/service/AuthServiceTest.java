@@ -566,11 +566,11 @@ class AuthServiceTest {
     }
 
     @Test
-    void 출생연도는_1930부터_올해_빼기_20까지() {
+    void 출생연도는_1930부터_올해_빼기_19까지() {
         givenInsertReturnsId(100L);
         assertThat(codeOf(() -> service.signup(signup("닉네임가", 1930, PHONE, true, null)))).isEqualTo("no error");
-        assertThat(codeOf(() -> service.signup(signup("닉네임나", 2006, PHONE, true, null)))).isEqualTo("no error");
-        assertThat(fieldOf(() -> service.signup(signup("닉네임다", 2007, PHONE, true, null)))).isEqualTo("birthYear");
+        assertThat(codeOf(() -> service.signup(signup("닉네임나", 2007, PHONE, true, null)))).isEqualTo("no error");
+        assertThat(fieldOf(() -> service.signup(signup("닉네임다", 2008, PHONE, true, null)))).isEqualTo("birthYear");
         assertThat(fieldOf(() -> service.signup(signup("닉네임라", 1929, PHONE, true, null)))).isEqualTo("birthYear");
         assertThat(fieldOf(() -> service.signup(signup("닉네임마", null, PHONE, true, null)))).isEqualTo("birthYear");
     }

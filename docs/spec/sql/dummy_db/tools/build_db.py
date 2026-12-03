@@ -19,6 +19,7 @@ import tempfile
 BASE_MONTH = '2026-08'  # TODO(D-16): 급여소득자 기준월은 팀 합의 전 원천 마지막 달로 고정한다.
 JOB_MAP = {'wage': 'EMPLOYEE', 'selfemp': 'SELF_EMPLOYED', 'freelance': 'FREELANCER'}
 # 근무기간(개월): 20세부터 일했다고 볼 때의 최대 개월 안에서 회원마다 다르게 정한다(합성 값). 같은 입력이면 항상 같은 값이다.
+#   이 20세는 근무 시작 가정이고, 가입 나이(올해 기준 19세 이상, 2026년 기준 2007년생까지, FP-325)와는 별개다. 시드 회원은 2006년생까지다.
 # 직군별 (a, b) 단위는 1/100: 값 = 상한 × (a + b × r), r = MOD(회원ID×7919 + 출생연도×31, 1000)/1000. update_seed_user_work_period.sql과 같은 식이다.
 WORK_PERIOD_REF_YEAR = 2026
 WORK_PERIOD_RANGE = {'EMPLOYEE': (15, 70), 'SELF_EMPLOYED': (5, 90), 'FREELANCER': (5, 45)}

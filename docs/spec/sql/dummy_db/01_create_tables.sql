@@ -106,6 +106,8 @@
 --     PR #205 검수: LOCKED 쪽 조건에 LOCK_TYPE_CODE IS NOT NULL을 넣어 LOCKED + 종류 NULL(조건 결과 UNKNOWN이라 통과되던 구멍)을 막았다. 같은 alter가 제약을 지우고 다시 만든다.
 --  C22 [2026-11-27 · B팀 재욱] 1:1 문의 채팅 표 CHAT_ROOM·CHAT_MESSAGE 추가(N-07, FP-287, 2차 개발). 표 48 → 50.
 --     기존 DB는 create_chat_tables.sql(빈 표 2개만 만든다).
+--  C23 [2026-12-03 · A팀 우찬] 가입 나이를 올해 기준 19세 이상(연 나이 = 올해 − 출생연도)으로 낮춰 CK_APU_BIRTH_YEAR 상한 2006 → 2007(N-02-1, FP-325). 열·표 수(50)는 그대로다.
+--     APP_USER.BIRTH_YEAR·ASSESSMENT.AGE_BAND_CODE 열 주석도 맞췄다(19세는 20S). 기존 DB는 alter_app_user_birth_year_2007.sql(제약만 다시 만든다, 회원 행은 그대로, 다시 실행 가능).
 -- ====================================================================
 
 
@@ -198,7 +200,7 @@ CREATE TABLE APP_USER (
     CONSTRAINT FK_APU_WORKER_TYPE FOREIGN KEY (WORKER_TYPE_CODE) REFERENCES DIM_WORKER_TYPE (WORKER_TYPE_CODE),
     CONSTRAINT FK_APU_ROLE FOREIGN KEY (ROLE_CODE) REFERENCES DIM_ROLE (ROLE_CODE),
     CONSTRAINT CK_APU_NICKNAME_LEN CHECK (LENGTH(NICKNAME) BETWEEN 2 AND 12),
-    CONSTRAINT CK_APU_BIRTH_YEAR CHECK (BIRTH_YEAR BETWEEN 1930 AND 2006),
+    CONSTRAINT CK_APU_BIRTH_YEAR CHECK (BIRTH_YEAR BETWEEN 1930 AND 2007),
     -- v0.3.2 (W1) WITHDRAWN 추가
     CONSTRAINT CK_APU_ACCOUNT_STATUS CHECK (ACCOUNT_STATUS_CODE IN ('ACTIVE', 'LOCKED', 'WITHDRAWN')),
     CONSTRAINT CK_APU_WITHDRAWN_AT CHECK ((ACCOUNT_STATUS_CODE = 'WITHDRAWN' AND WITHDRAWN_AT IS NOT NULL)
@@ -231,7 +233,7 @@ COMMENT ON COLUMN APP_USER.PHONE_ENC IS 'v0.3.1 (E1·E2) 휴대폰 (AES-256-GCM 
 COMMENT ON COLUMN APP_USER.PHONE_HMAC IS 'v0.3 (E1) 휴대폰 검색용 HMAC (아이디 찾기). HMAC-SHA256, 암호화와 다른 별도 키, 소문자 16진수 64자. 숫자만 남긴 값으로 계산한다';
 COMMENT ON COLUMN APP_USER.EMAIL_ENC IS 'v0.3.1 (E1·E2) 이메일 (관리자는 업무 이메일. AES-256-GCM 암호문. "v1:" + 표준 Base64로 저장한다. Base64 = 앞 12바이트 IV + 암호문 + 16바이트 인증 태그. v1은 키 버전이고, 값마다 새 난수 IV를 쓰며, 키는 DB에 두지 않는다)';
 COMMENT ON COLUMN APP_USER.EMAIL_HMAC IS 'v0.3 (E1) 이메일 검색용 HMAC. HMAC-SHA256, 암호화와 다른 별도 키, 소문자 16진수 64자. 앞뒤 공백을 지우고 소문자로 바꾼 값으로 계산한다';
-COMMENT ON COLUMN APP_USER.BIRTH_YEAR IS '출생연도 (1930~2006, 2026년 기준 20세 이상만 가입). 연령대는 이 값으로 계산. 관리자는 NULL 가능. TODO 상한 연도는 해마다 바뀌므로 최종 검사는 Spring에서';
+COMMENT ON COLUMN APP_USER.BIRTH_YEAR IS '출생연도 (1930~2007, 2026년 기준 19세 이상(연 나이 = 올해 − 출생연도)만 가입, C23). 연령대는 이 값으로 계산. 관리자는 NULL 가능. TODO 상한 연도는 해마다 바뀌므로 최종 검사는 Spring에서';
 COMMENT ON COLUMN APP_USER.WORKER_TYPE_CODE IS '직군 (로그인 후 선택, 선택 전 NULL. N-05-1·N-04-8)';
 COMMENT ON COLUMN APP_USER.WORK_PERIOD_MONTHS IS '재직·운영·활동 기간 (개월, 소득 입력에서 받음)';
 COMMENT ON COLUMN APP_USER.ACCOUNT_STATUS_CODE IS 'v0.3.2 (W1·C18·C21) 계정 상태 (ACTIVE, LOCKED=잠김(종류는 LOCK_TYPE_CODE: 회원 비밀번호 10회 실패 또는 관리자 잠금), WITHDRAWN=탈퇴. 탈퇴해도 행은 지우지 않고 개인정보 칸을 표시값으로 덮어쓴다(CK_APU_PII_BY_STATUS), N-04-7)';
@@ -919,7 +921,7 @@ COMMENT ON COLUMN ASSESSMENT.USER_ID IS '평가 회원 (서비스 회원만, 합
 COMMENT ON COLUMN ASSESSMENT.DATASET_CODE IS 'SERVICE=서비스 회원, SYNTH_*=관리자 비교(N-25·N-26)용 합성 집단 (투표 D6)';
 COMMENT ON COLUMN ASSESSMENT.SYNTHETIC_CUSTOMER_ID IS '합성 고객 ID (SYN 접두어, 서비스 회원이면 NULL)';
 COMMENT ON COLUMN ASSESSMENT.WORKER_TYPE_CODE IS '평가 시점 직군 (진단 내역·비교 분석용 스냅샷)';
-COMMENT ON COLUMN ASSESSMENT.AGE_BAND_CODE IS '평가 시점 연령대 (20S, 30S, 40S, 50_PLUS). 가입이 20세 이상이라 4구간으로 모두 나뉜다';
+COMMENT ON COLUMN ASSESSMENT.AGE_BAND_CODE IS '평가 시점 연령대 (20S, 30S, 40S, 50_PLUS). 가입이 19세 이상이라 19세는 20S로 넣고, 4구간으로 모두 나뉜다(C23)';
 COMMENT ON COLUMN ASSESSMENT.INPUT_BASE_MONTH IS '산출에 쓴 입력의 기준월 (YYYY-MM, 소득 12개월 범위의 끝 달 = 산출 시점의 가장 늦은 소득 달, D-16). 서비스 회원만, 합성 고객은 NULL. v0.2 (R3): 현재 달과의 차이가 APP_SETTING INPUT_MAX_AGE_MONTHS를 넘으면 STALE_INPUT으로 산출하지 않는다';
 COMMENT ON COLUMN ASSESSMENT.MODEL_VERSION IS '모델 버전 (MODEL_REGISTRY를 가리킴. 서비스 중 교체 안 함, 투표 D8). v0.2 (P2): 같은 이름으로 파일만 바꾸지 말고 새 버전을 등록한다';
 COMMENT ON COLUMN ASSESSMENT.FEATURE_SET_VERSION IS 'v0.2 (B2) 이 평가에 쓴 피처 정의서 버전 (SCORED면 필수)';
