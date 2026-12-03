@@ -168,12 +168,75 @@ class JobChangeServiceTest {
         verify(financialInput, never()).save(anyLong(), any());
     }
 
+    // 평가 행 하나(이 시험에서 쓰는 값만).
+    private static AssessmentRow assessment(long assessmentId, long userId, String workerType, String status) {
+        AssessmentRow row = new AssessmentRow();
+        row.setAssessmentId(assessmentId);
+        row.setUserId(userId);
+        row.setWorkerTypeCode(workerType);
+        row.setGradeStatusCode(status);
+        return row;
+    }
+
+    // 처음 요청으로 직군이 이미 바뀐 상태(지금 직군 FREELANCER).
+    private void givenChangedTo(String workerType) {
+        UserAccount changed = UserFixtures.user(7L, "employee");
+        changed.setWorkerTypeCode(workerType);
+        given(users.requireUserWithJob(7L)).willReturn(changed);
+    }
+
     @Test
-    void 같은_요청_번호를_다시_보내면_처음_결과를_주고_직군은_다시_바꾸지_않는다() {
-        given(assessmentMapper.selectByRequestId(REQUEST_ID)).willReturn(new AssessmentRow());
+    void 같은_직군_변경_요청을_다시_보내면_처음_결과를_주고_직군은_다시_바꾸지_않는다() {
+        givenChangedTo("FREELANCER");
+        AssessmentRow changeRow = assessment(20L, 7L, "FREELANCER", "SCORED");
+        given(assessmentMapper.selectByRequestId(REQUEST_ID)).willReturn(changeRow);
+        given(assessmentMapper.selectHistory(7L)).willReturn(List.of(changeRow, assessment(10L, 7L, "EMPLOYEE", "SCORED")));
         given(scoreCalculation.calculate(7L, REQUEST_ID)).willReturn(response("SCORED", null));
 
         assertThat(service.change(7L, request("FREELANCER", "2026-11")).gradeStatusCode()).isEqualTo("SCORED");
+        verify(userMapper, never()).updateWorkerTypeFrom(anyLong(), anyString(), anyString(), any());
+        verify(financialInput, never()).save(anyLong(), any());
+        verify(systemLog, never()).record(any(), anyString(), anyString(), anyLong());
+    }
+
+    @Test
+    void 평가가_하나뿐인_직군_변경도_재전송이면_처음_결과() {
+        givenChangedTo("FREELANCER");
+        AssessmentRow changeRow = assessment(20L, 7L, "FREELANCER", "SCORED");
+        given(assessmentMapper.selectByRequestId(REQUEST_ID)).willReturn(changeRow);
+        given(assessmentMapper.selectHistory(7L)).willReturn(List.of(changeRow));
+        given(scoreCalculation.calculate(7L, REQUEST_ID)).willReturn(response("SCORED", null));
+
+        assertThat(service.change(7L, request("FREELANCER", "2026-11")).gradeStatusCode()).isEqualTo("SCORED");
+    }
+
+    @Test
+    void 일반_점수_산출의_요청_번호면_409_REQUEST_ID_CONFLICT이고_아무것도_바꾸지_않는다() {
+        // (a) 직군을 바꾸기 전에 낸 일반 산출 — 평가 직군(EMPLOYEE)이 요청 직군(FREELANCER)과 다르다.
+        AssessmentRow before = assessment(10L, 7L, "EMPLOYEE", "SCORED");
+        given(assessmentMapper.selectByRequestId(REQUEST_ID)).willReturn(before);
+        given(assessmentMapper.selectHistory(7L)).willReturn(List.of(before));
+        assertThat(codeOf(() -> service.change(7L, request("FREELANCER", "2026-11")))).isEqualTo("409 REQUEST_ID_CONFLICT");
+
+        // (b) 직군을 바꾼 뒤 낸 일반 산출 — 바로 앞 평가(직군 변경 확정)와 직군이 같다.
+        givenChangedTo("FREELANCER");
+        AssessmentRow after = assessment(30L, 7L, "FREELANCER", "SCORED");
+        given(assessmentMapper.selectByRequestId(REQUEST_ID)).willReturn(after);
+        given(assessmentMapper.selectHistory(7L))
+                .willReturn(List.of(after, assessment(20L, 7L, "FREELANCER", "SCORED"), assessment(10L, 7L, "EMPLOYEE", "SCORED")));
+        assertThat(codeOf(() -> service.change(7L, request("FREELANCER", "2026-11")))).isEqualTo("409 REQUEST_ID_CONFLICT");
+
+        // (c) 산출 불가 평가 — 직군 변경은 SCORED만 남기므로 일반 산출의 것이다.
+        AssessmentRow notScorable = assessment(40L, 7L, "FREELANCER", "NOT_SCORABLE");
+        given(assessmentMapper.selectByRequestId(REQUEST_ID)).willReturn(notScorable);
+        given(assessmentMapper.selectHistory(7L)).willReturn(List.of(notScorable, assessment(10L, 7L, "EMPLOYEE", "SCORED")));
+        assertThat(codeOf(() -> service.change(7L, request("FREELANCER", "2026-11")))).isEqualTo("409 REQUEST_ID_CONFLICT");
+
+        // (d) 다른 회원의 평가
+        given(assessmentMapper.selectByRequestId(REQUEST_ID)).willReturn(assessment(50L, 8L, "FREELANCER", "SCORED"));
+        assertThat(codeOf(() -> service.change(7L, request("FREELANCER", "2026-11")))).isEqualTo("409 REQUEST_ID_CONFLICT");
+
+        verify(scoreCalculation, never()).calculate(anyLong(), anyString());
         verify(userMapper, never()).updateWorkerTypeFrom(anyLong(), anyString(), anyString(), any());
         verify(financialInput, never()).save(anyLong(), any());
         verify(systemLog, never()).record(any(), anyString(), anyString(), anyLong());
