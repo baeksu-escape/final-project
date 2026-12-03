@@ -70,6 +70,12 @@ registerMockHandlers({
     }
   },
 
+  // N-04-2 가림 해제 — FP-322 비밀번호 확인 없이 토큰의 본인 원래 값을 돌려준다(서버 MEM-02와 같음). 휴대폰이 없으면 null이다.
+  'POST /api/members/me/profile/unmask': ({ token }) => {
+    const account = requireAccountByToken(token)
+    return { profile: { name: account.user.name, phone: formatPhone(account.phone), email: account.email } }
+  },
+
   // N-04-3 이메일 변경 — 새 이메일의 인증 토큰(목적 CHANGE_EMAIL)을 한 번 쓰고 저장한다.
   // FP-258 서버처럼 앞뒤 공백을 빼고 소문자로 바꾼 이메일로 판정·저장한다.
   'PUT /api/members/me/email': ({ body, token }) => {
