@@ -80,7 +80,7 @@ export function adaptSimulationInputs(raw) {
 export function fromCreditCareBase(raw) {
   if (!raw || typeof raw !== 'object' || !raw.values || typeof raw.values !== 'object') throw malformed('응답 본문')
   const inputs = Object.fromEntries(INPUT_KEYS.map((key) => [key, raw.values[API_CHANGE_KEYS[key]] ?? null]))
-  return { currentScore: raw.score ?? null, inputs, deductions: adaptReductionFactors(raw.topReductionFactors) }
+  return { currentScore: raw.score ?? null, inputs, deductions: adaptReductionFactors(raw.topReductionFactors), baseRequestId: raw.baseRequestId ?? null }
 }
 
 // N-18-8 서버의 topReductionFactors(rank, featureCode, featureName, featureValue, shapScore, recoverScore)를 감점 카드 모양으로 바꾼다.

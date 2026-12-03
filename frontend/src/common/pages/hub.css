@@ -161,18 +161,6 @@
   background: var(--panel);
 }
 
-.hub-preview__badge {
-  position: absolute;
-  top: 20px;
-  right: 24px;
-  padding: 4px 10px;
-  border-radius: 999px;
-  background: var(--panel2);
-  color: var(--mut2);
-  font-size: 12px;
-  font-weight: 700;
-}
-
 .hub-preview__pair {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
