@@ -1,3 +1,4 @@
+import BannerArt from '../../../common/components/BannerArt.jsx'
 import GroupCompareSection from '../components/GroupCompareSection.jsx'
 import MyPositionSection from '../components/MyPositionSection.jsx'
 import '../comparison.css'
@@ -11,6 +12,7 @@ export default function ComparisonPage() {
           <h1 className="page-head__title">비교 분석</h1>
           <p className="page-head__lead">같은 직군·연령대 회원들과 내 대안 점수를 비교합니다.</p>
         </div>
+        <BannerArt kind="compare" />
       </div>
 
       <MyPositionSection />

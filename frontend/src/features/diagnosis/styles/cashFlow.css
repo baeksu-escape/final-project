@@ -6,13 +6,6 @@
 .cf-row { display: flex; justify-content: space-between; margin: 4px 0 0; }
 
 /* 히어로 배너 — 민트~블루 그라데이션 */
-.cf-hero { position: relative; display: flex; justify-content: space-between; align-items: center; gap: var(--sp-5); overflow: hidden; padding: var(--sp-7) var(--sp-8);
-  border-radius: var(--r-lg);
-  background: linear-gradient(105deg, var(--sel) 0%, var(--panel) 45%, color-mix(in srgb, var(--mint) 14%, var(--panel)) 70%, color-mix(in srgb, var(--vio) 22%, var(--panel)) 100%); }
-.cf-hero__text { display: grid; gap: var(--sp-2); min-width: 0; }
-.cf-hero h1 { margin: 0; font-size: 30px; font-weight: 800; letter-spacing: -0.03em; color: var(--fg); }
-.cf-hero p { margin: 0; max-width: 46ch; color: var(--fg2); line-height: 1.6; }
-.cf-hero .cf-hero__note { color: var(--mut2); font-size: var(--fs-xs); }
 
 /* 예측 조건 — 머리(제목·한 줄 설명·[조건 열기/접기]) → 조건 3열 → 아래 상태 줄 + 오른쪽 버튼 2개.
    회색 줄로 묻히지 않게 왼쪽 주 색 선 + 머리는 주 색을 아주 옅게 섞은 바탕. 색은 토큰만 쓴다. */
@@ -59,7 +52,7 @@
 .cf-legend b { color: var(--fg2); font-weight: 700; }
 .cf-swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; vertical-align: middle; margin-right: 4px; }
 /* 색은 위 소득 추이 그래프(incomeVolatility.css의 .iv-bar)와 같다 — 소득 연한 파랑, 부족 빨강, 지출 회색 */
-.cf-swatch--act { background: color-mix(in srgb, var(--pri) 24%, var(--panel)); }
+.cf-swatch--act { background: var(--pri); }
 .cf-swatch--deficit { background: var(--bad); }
 .cf-swatch--forecast { background: color-mix(in srgb, var(--pri) 24%, var(--panel)); opacity: .55; }
 .cf-swatch--expense { background: var(--line2); }
@@ -72,8 +65,13 @@
 .cf-chart__axis--dense { font-size: 11px; letter-spacing: -0.02em; }
 .cf-chart__bar { fill: color-mix(in srgb, var(--pri) 24%, var(--panel)); }
 .cf-chart__bar--on { fill: var(--pri); }
-.cf-chart__bar--deficit { fill: var(--bad); }
+/* 부족한 달 — 평소엔 연한 빨강, 고르면 진한 빨강(소득은 연한 파랑 → 진한 파랑, 지출은 연한 회색 → 진한 회색) */
+.cf-chart__bar--deficit { fill: color-mix(in srgb, var(--bad) 60%, var(--panel)); }
+.cf-chart__bar--deficit.cf-chart__bar--on { fill: var(--bad); }
 .cf-chart__expense { fill: var(--line2); }
+.cf-chart__expense--on { fill: var(--fg2); }
+/* 예측 구간 막대도 고르면 같은 진한 색(반투명 해제) */
+.cf-chart__bar.cf-chart__bar--on.cf-chart__bar--forecast, .cf-chart__expense.cf-chart__expense--on.cf-chart__bar--forecast { fill-opacity: 1; }
 /* 예측 — 점선 테두리 없이 같은 색을 옅게. 구간 구분은 뒤 바탕(--forecast-zone)과 점선 경계·"예측 구간" 이름표가 맡는다 */
 .cf-chart__forecast-zone { fill: var(--panel2); }
 .cf-chart__bar--forecast { fill-opacity: .55; }
@@ -130,7 +128,6 @@
   .cf-breakdown > * + * { border-left: 0; padding-top: var(--sp-2); border-top: 1px solid var(--line); }
 }
 @media (max-width: 640px) {
-  .cf-hero { padding: var(--sp-6); }
   /* 한 줄 설명은 숨기지 않는다 — 접혀 있을 때 경고·오류가 이 자리에 나온다 */
   .cf-conditions__bar { align-items: flex-start; }
 }

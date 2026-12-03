@@ -12,21 +12,16 @@ export const VIEW_OPTIONS = Object.freeze([
 ])
 export const DEFAULT_VIEW = 'GRID'
 
-// N-26-6 격자 칸에 표시할 값 — 대안 평균 점수·상승폭·보통 이상 비율(11/06 UI의 '칸에 표시할 값'). field는 ADM-04 집단의 필드 이름.
-// 등급 이름은 UI 리뉴얼 규칙대로 한글('보통 이상')로 쓴다.
+// N-26-6 격자 칸에 표시할 값 — 대안 평균 점수 하나(12/03 상승폭·보통 이상은 뺐다). field는 ADM-04 집단의 필드 이름.
 export const CELL_METRICS = Object.freeze([
   { value: 'ALT_SCORE', label: '대안 점수', field: 'avgAltScore', formatValue: (v) => `${v.toFixed(1)}점` },
-  { value: 'UPLIFT', label: '상승폭', field: 'avgScoreUplift', formatValue: (v) => `${v > 0 ? '+' : ''}${v.toFixed(1)}점` },
-  { value: 'STANDARD_OR_ABOVE', label: '보통 이상', field: 'standardOrAboveRatePct', formatValue: (v) => `${v.toFixed(1)}%` },
 ])
 export const DEFAULT_CELL_METRIC = 'ALT_SCORE'
 
-// N-26-7 직군별·연령대별 색 칸의 열 — 지표마다 기존 → 대안을 한 줄 두 칸으로 나란히(같은 단위라 한 색 범위로 비교). 상승폭은 1열.
+// N-26-7 직군별·연령대별 행 카드의 열 — 기존 → 대안을 한 줄 두 칸으로 나란히 보여 준다.
 // 명세의 점 그래프 대신 쓰는 표현이다(11/23 광희 결정).
 export const STRIP_COLUMNS = Object.freeze({
   ALT_SCORE: [{ label: '기존 평균', field: 'avgTradScore' }, { label: '대안 평균', field: 'avgAltScore' }],
-  UPLIFT: [{ label: '상승폭', field: 'avgScoreUplift' }],
-  STANDARD_OR_ABOVE: [{ label: '기존', field: 'tradStandardOrAboveRatePct' }, { label: '대안', field: 'standardOrAboveRatePct' }],
 })
 
 // 격자의 행(직군)·열(연령대) 순서 — 서버 응답의 고정 순서와 같다.

@@ -65,15 +65,19 @@ export default function MyPositionSection() {
       </div>
       <div className="peer__body">
         <div className="peer__me">
-          <p className="hint">내 집단 · {name}</p>
-          <p className="peer__score num">
-            <b>{avg === null ? '—' : avg.toFixed(1)}</b>
-            {avg !== null && <small>점</small>}
-          </p>
-          <p className="hint num">{(cell?.memberCount ?? 0).toLocaleString('ko-KR')}명 기준</p>
-          <div className="peer__mine num">
-            <span className="peer__mine-score">내 점수<b>{position.myScore}점</b></span>
-            {cell && <span><MyPlace group={cell} minGroupSize={position.minGroupSize} /></span>}
+          {/* 기준 집단을 한눈에 알 수 있게 배지로, 아래는 내 점수와 내 집단 평균을 같은 크기로 나란히(내 점수가 주인이라 파랑) */}
+          <p className="peer__group">내 집단 · {name}</p>
+          <div className="peer__duo">
+            <div className="peer__duo-cell peer__duo-cell--me">
+              <p className="peer__duo-label">내 점수</p>
+              <p className="peer__score num"><b>{position.myScore}</b><small>점</small></p>
+              {cell && <p className="peer__duo-sub num"><MyPlace group={cell} minGroupSize={position.minGroupSize} /></p>}
+            </div>
+            <div className="peer__duo-cell">
+              <p className="peer__duo-label">내 집단 평균</p>
+              <p className="peer__score peer__score--avg num"><b>{avg === null ? '—' : avg.toFixed(1)}</b>{avg !== null && <small>점</small>}</p>
+              <p className="peer__duo-sub num">{(cell?.memberCount ?? 0).toLocaleString('ko-KR')}명 기준</p>
+            </div>
           </div>
         </div>
         <ul className="peer__list">
@@ -105,10 +109,7 @@ export default function MyPositionSection() {
           })}
         </ul>
       </div>
-      <p className="peer__note">
-        서비스에 쓰는 모델({position.modelVersion})로 점수를 낸 회원끼리 비교합니다(본인 포함, 탈퇴 회원 제외). 직군·연령대는 점수를 낼 때의 값이며,
-        합성 데이터로 만든 참고 값입니다.
-      </p>
+      <p className="peer__note">합성 데이터로 만든 참고 값이에요. ({position.modelVersion} 모델 기준)</p>
     </Card>
   )
 }

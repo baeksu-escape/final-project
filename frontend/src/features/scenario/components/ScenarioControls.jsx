@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Button, Card, MoneyInput } from '../../../common/components/index.js'
 import { EXPENSE_CHIPS, INCOME_CHIPS, RATE_CHIPS, SCENARIO_FIELDS, amountFromPct, amountRange, baseAmountOf, inRange, pctFromAmount } from './scenarioConfig.js'
 
@@ -44,7 +45,7 @@ export default function ScenarioControls({ values, inputError, calcError, variab
 
   return (
     <Card title="직접 조절하기" className="sc-controls">
-      <button type="button" className="sc-reset" onClick={onReset}>
+      <button type="button" className={`sc-reset${SCENARIO_FIELDS.some((field) => values[field.key] !== 0) ? ' is-dirty' : ''}`} onClick={onReset}>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5" /></svg>
         초기화
       </button>
@@ -88,6 +89,8 @@ export default function ScenarioControls({ values, inputError, calcError, variab
 // 월 소득·월 지출 — 이름 줄(오른쪽 배지·안내) → 금액 칸(원) → 지금 대비 문구 → 빠른 선택 칩.
 // 지금 금액을 모르면 금액으로 바꿀 수 없어 칸을 막고 이유를 보여 준다.
 function AmountField({ field, baseline, value, onChange, side, chips }) {
+  // 칸을 벗어날 때 범위를 넘은 값을 경계값으로 맞췄으면 그 사실을 한 줄로 알린다
+  const [clamped, setClamped] = useState('')
   const base = baseAmountOf(field, baseline)
   const valid = Number.isFinite(value)
   const amount = base && valid ? amountFromPct(base, value) : null
@@ -98,10 +101,18 @@ function AmountField({ field, baseline, value, onChange, side, chips }) {
       <div className="sc-field__head"><span className="sc-field__label">{field.label}</span>{side(value)}</div>
       {base ? <>
         <div className="sc-money">
-          <MoneyInput label={`${field.label} 금액`} value={amount} error={outOfRange ? `${won(min)}~${won(max)} 사이로 입력해 주세요.` : undefined}
-            onChange={(v) => onChange(field.key, v === null ? null : pctFromAmount(base, v))} />
+          <MoneyInput label={`${field.label} 금액`} value={amount} max={max} error={outOfRange ? `${won(min)}~${won(max)} 사이로 입력해 주세요.` : undefined}
+            onChange={(v) => { setClamped(''); onChange(field.key, v === null ? null : pctFromAmount(base, v)) }}
+            onBlur={() => {
+              if (!outOfRange) return
+              const below = value < field.inputMin
+              onChange(field.key, below ? field.inputMin : field.inputMax)
+              setClamped(`입력 범위를 넘어 ${won(below ? min : max)}으로 맞췄어요.`)
+            }} />
         </div>
-        <p className="sc-hint sc-num-text">{diffText(base, amount)}</p>
+        <p className="sc-hint sc-num-text">{clamped || diffText(base, amount)}</p>
+        {/* 입력 범위 안내 — 서버가 받는 퍼센트 범위(−100~+1000%)를 금액으로 바꾼 값. 최대는 지금 금액의 (1 + 1000%)배 */}
+        <p className="sc-hint sc-num-text">입력 범위 {won(min)} ~ {won(max)} (지금 금액의 최대 {1 + field.inputMax / 100}배)</p>
         {chips(base, value, (pct) => onChange(field.key, pct))}
       </> : <p className="sc-hint">저장된 {field.label}이 없어 바꿔 볼 수 없어요. 데이터 입력에서 먼저 입력해 주세요.</p>}
     </section>

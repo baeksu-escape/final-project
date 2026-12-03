@@ -10,7 +10,7 @@ import ProviderIcon from './ProviderIcon.jsx'
 import '../styles/loans.css'
 
 // N-37-1 목록 한 줄(비교 화면 시안, 12/02) — 순위 · 금융사 · 상품명·특징 칩 · 금리 · 한도 · 점수 조건 충족 · [신청하기][상세][☆].
-// 카드(LoanProductCard)는 시뮬레이터 추천이 그대로 쓴다. 승인 가능성은 판단하지 않아 '점수 조건 충족'만 보여 주고, [신청하기]는 N-37-2처럼 시연용 안내만 연다.
+// 대출 목록과 시뮬레이터 추천이 같은 행을 쓴다. 승인 가능성은 판단하지 않아 '점수 조건 충족'만 보여 주고, [신청하기]는 N-37-2처럼 시연용 안내만 연다.
 // compact: 한눈에 카드 안의 한 줄 모양(순위·점수 조건 칩을 숨기고 아이콘·이름·금리·한도·버튼만, CSS가 정한다).
 export default function LoanProductRow({ product, rank, score, compact = false }) {
   const { user } = useAuth()
