@@ -482,6 +482,9 @@ class AuthServiceTest {
         assertThat(result.userId()).isEqualTo(100L);
         verify(notificationService).notifyQuietly(100L, "WELCOME", "Avenue에 오신 것을 환영해요",
                 "내 정보를 입력하고 재무 진단을 시작해 보세요.", "/data-input");
+        // 소셜 연결 없이 가입하면 연결 알림은 보내지 않는다.
+        verify(notificationService, never()).notifyQuietly(100L, "WELCOME", "간편 로그인이 연결됐어요",
+                "이제 연결한 계정으로 바로 로그인할 수 있어요.", "/mypage");
         ArgumentCaptor<UserAccount> saved = ArgumentCaptor.forClass(UserAccount.class);
         verify(userMapper).insertUser(saved.capture());
         UserAccount account = saved.getValue();
@@ -721,6 +724,9 @@ class AuthServiceTest {
         verify(socialMapper).insertLink(100L, "GOOGLE", "dev-google-user");
         verify(notificationService).notifyQuietly(100L, "WELCOME", "Avenue에 오신 것을 환영해요",
                 "내 정보를 입력하고 재무 진단을 시작해 보세요.", "/data-input");
+        // 가입하면서 연결했으면 가입 환영 알림에 더해 연결 알림도 보낸다(같은 WELCOME 종류, 2건).
+        verify(notificationService).notifyQuietly(100L, "WELCOME", "간편 로그인이 연결됐어요",
+                "이제 연결한 계정으로 바로 로그인할 수 있어요.", "/mypage");
         assertThat(socialStore.findLinkKey(key)).isEmpty();
         assertThat(codeOf(() -> service.signup(signup("새닉네임", 1990, PHONE, true, "unknown-key")))).isEqualTo("400 SOCIAL_LINK_EXPIRED");
     }
