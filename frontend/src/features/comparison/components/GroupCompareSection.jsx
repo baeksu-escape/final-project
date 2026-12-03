@@ -25,7 +25,7 @@ const VIEW_TITLES = Object.freeze({ GRID: '직군 × 연령별 한눈에 비교'
 
 // FP-164 N-26-5~7 비교 분석 '같은 집단과 나란히 보기' 구역 — 동주 님 화면 틀(ComparisonPage, FP-253)의 내 위치 카드 아래에 둔다.
 // ADM-04를 한 번 불러 보기 전환(직군 × 연령 / 직군별 / 연령대별)마다 다시 부르지 않는다. 집계 기준은 관리자 통계·내 위치와 같다.
-// 세 보기 모두 카드형 셀 매트릭스(CardMatrix — 12/01 FP-318에 공통 HeatmapGrid 색 칸에서 바꿈, 칸에 표시할 값: 대안 점수·상승폭·보통 이상)이고,
+// 세 보기 모두 카드형 셀 매트릭스(CardMatrix — 12/01 FP-318에 공통 HeatmapGrid 색 칸에서 바꿈, 칸에 표시할 값: 대안 점수)이고,
 // 칸을 누르면 선택한 집단 상세가 팝업으로 뜬다.
 // 직군별·연령대별은 아래에 요약표(전체 행 포함, 명세 N-26-7)를 둔다.
 // 12/01(FP-318) 위에 연령대 카드 2×2(사진·평균·직군 칩)를 더했다. 카드·직군 칩·색 칸 어디서 골라도 하나의 선택(selection)으로 묶여
@@ -33,7 +33,6 @@ const VIEW_TITLES = Object.freeze({ GRID: '직군 × 연령별 한눈에 비교'
 export default function GroupCompareSection() {
   const [state, setState] = useState({ data: null, error: null })
   const [view, setView] = useState(DEFAULT_VIEW)
-  const [metricKey, setMetricKey] = useState(DEFAULT_CELL_METRIC)
   // 고른 집단 — { kind: 'GRID'(직군 × 연령) | 'AGE_BAND' | 'WORKER_TYPE', ageBandCode?, workerTypeCode? }. 아직 고르지 않았으면 내 칸(없으면 첫 칸).
   const [picked, setPicked] = useState(null)
 
@@ -65,7 +64,7 @@ export default function GroupCompareSection() {
   if (!data.modelVersion) return <Notice>지금은 비교할 수 있는 점수가 없어요.</Notice>
 
   const me = data.me
-  const metric = CELL_METRICS.find((item) => item.value === metricKey) ?? CELL_METRICS[0]
+  const metric = CELL_METRICS.find((item) => item.value === DEFAULT_CELL_METRIC) ?? CELL_METRICS[0]
   const pick = (stats) => stats?.[metric.field] ?? null
   const findGroup = (groups, code) => groups.find((group) => group.groupCode === code)
   // 아직 고르지 않았으면 빈 선택 — 상세 패널을 숨기고 연령대 카드가 폭을 다 쓴다
@@ -130,10 +129,6 @@ export default function GroupCompareSection() {
           <h3 className="cmp-block__title">{VIEW_TITLES[view]}</h3>
           <div className="l-row cmp-controls">
             <SegmentedControl label="비교 보기" options={VIEW_OPTIONS} value={view} onChange={setView} />
-            <span className="cmp-controls__metric">
-              <span className="hint">칸에 표시할 값</span>
-              <SegmentedControl label="칸에 표시할 값" options={CELL_METRICS} value={metric.value} onChange={setMetricKey} />
-            </span>
           </div>
           <p className="hint">칸을 누르면 그 집단의 상세를 보여 드려요.</p>
           {view === 'GRID' ? (
@@ -165,7 +160,7 @@ export default function GroupCompareSection() {
             />
           )}
           <p className="hint">
-            <b className="cmx__me cmx__me--legend">나</b> 내가 속한 집단 · 최고·최저는 {view === 'GRID' ? '칸' : '대안 값'} 중 가장 높고 낮은 값 · — 인원이 적어 숨긴 값
+            <b className="cmx__me cmx__me--legend">나</b> 내가 속한 집단{view === 'GRID' && ' · 최고·최저는 칸 중 가장 높고 낮은 값'} · — 인원이 적어 숨긴 값
           </p>
         </div>
 
