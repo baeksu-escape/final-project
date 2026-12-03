@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useAuth } from '../../../common/auth/useAuth.js'
 import { SegmentedControl } from '../../../common/components/index.js'
@@ -18,14 +17,12 @@ const TAB_OPTIONS = Object.freeze([
 
 // N-04 마이페이지 — [진단내역 | 내정보] 탭(FP-222 v2, FP-259). 탭 전환은 한 화면 안의 보기 바꾸기라 공통 SegmentedControl을 쓴다
 // (공통 TabMenu는 주소 경로로 현재 탭을 고르는 페이지 이동용이라 ?tab 값에는 맞지 않는다).
-// 진단내역 = 신용 기록 요약 + 점수 변화 그래프 + 표(N-04-6), 내정보 = 비밀번호 확인 뒤 내 정보·계정 관리(회원 탈퇴 포함).
-// FP-259 탭 위 인사말은 로그인 정보(이름·직군)로 만든다(내 정보는 비밀번호 확인 뒤에만 보이므로).
+// 진단내역 = 신용 기록 요약 + 점수 변화 그래프 + 표(N-04-6), 내정보 = 내 정보(가린 값)·계정 관리(회원 탈퇴 포함).
+// FP-259 탭 위 인사말은 로그인 정보(이름·직군)로 만든다.
+// FP-322 내정보 탭의 비밀번호 확인을 없앴다. 탭을 열면 가린 값부터 보이고, 원래 값은 내 정보 카드 [표시]로만 본다(탭을 옮기면 다시 가려진다).
 export default function MyPage() {
   const { user } = useAuth()
   const [searchParams, setSearchParams] = useSearchParams()
-  // FP-259 [내정보] 확인 상태와 원래 값(MEM-02 응답)은 이 화면 상태에만 둔다. 다른 페이지·새로고침·로그아웃으로 화면이 사라지면 지워진다.
-  const [profileUnlocked, setProfileUnlocked] = useState(false)
-  const [unmaskedProfile, setUnmaskedProfile] = useState(null)
   const requested = searchParams.get('tab')
   const tab = Object.values(TABS).includes(requested) ? requested : TABS.HISTORY
 
@@ -42,14 +39,7 @@ export default function MyPage() {
       {/* UI 리뉴얼(FP-252) 신용 기록 요약(점수 링·숫자 타일) — 진단 내역 표 위(FP-259) */}
       {tab === TABS.HISTORY && <MyCreditSummary />}
       {tab === TABS.HISTORY && <DiagnosisHistoryPanel />}
-      {tab === TABS.PROFILE && (
-        <MyProfileTab
-          unlocked={profileUnlocked}
-          onUnlock={() => setProfileUnlocked(true)}
-          unmasked={unmaskedProfile}
-          onUnmaskedChange={setUnmaskedProfile}
-        />
-      )}
+      {tab === TABS.PROFILE && <MyProfileTab />}
     </section>
   )
 }

@@ -19,9 +19,9 @@ export function fetchMyProfile() {
   return apiGet(MY_PAGE_API.PROFILE)
 }
 
-// N-04-2 가림 해제 — { password } → { profile: { name, phone, email } }
-export function requestUnmaskProfile(password) {
-  return apiPost(MY_PAGE_API.PROFILE_UNMASK, { password })
+// N-04-2 가림 해제 — 본문 없음 → { profile: { name, phone, email } }. FP-322 비밀번호 확인 없이 로그인한 본인 값만 받는다([표시]를 누를 때만 부른다).
+export function requestUnmaskProfile() {
+  return apiPost(MY_PAGE_API.PROFILE_UNMASK)
 }
 
 // N-04-3 이메일 변경 — { email, emailVerificationToken } → {}

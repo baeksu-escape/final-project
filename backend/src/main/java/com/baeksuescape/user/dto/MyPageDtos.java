@@ -22,9 +22,7 @@ public final class MyPageDtos {
     public record UnmaskedResponse(UnmaskedProfile profile) {
     }
 
-    // MEM-02 가림 해제 요청
-    public record Unmask(String password) {
-    }
+    // FP-322 MEM-02 요청 본문({ password })은 비밀번호 확인을 없애며 지웠다. 요청 본문 없이 부른다.
 
     // MEM-03 이메일 변경
     public record EmailChange(
@@ -48,5 +46,9 @@ public final class MyPageDtos {
     }
 
     public record JobType(String jobType) {
+    }
+
+    // MEM-09 N-04-8 직군 변경 확정(FP-322) — 점수 산출 요청 번호(소문자 UUID)·바꿀 직군·새 직군으로 입력한 값(INP-02 본문과 같은 모양).
+    public record JobChange(String requestId, String jobType, DataInputDtos.FinancialInput input) {
     }
 }

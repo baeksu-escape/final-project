@@ -12,6 +12,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -29,12 +30,13 @@ import com.baeksuescape.global.log.SystemLogMapper;
 import com.baeksuescape.global.security.JwtTokenProvider;
 import com.baeksuescape.global.util.PiiCrypto;
 import com.baeksuescape.user.dto.UserAccount;
+import com.baeksuescape.user.mapper.FinancialInputMapper;
 import com.baeksuescape.user.mapper.UserAccountMapper;
 import com.baeksuescape.user.service.EmailVerificationService;
 import com.baeksuescape.user.service.PhoneVerificationService;
 
-// FP-298 N-04-8 마이페이지 직군 변경(MEM-05 PATCH /api/members/me/job-type) API — 실제 MyPageService와 JWT 필터를 타고,
-// DB 대신 계정 한 줄을 기억하는 mock 매퍼를 쓴다. 저장한 회원도 바꾸고, 같은 직군·틀린 값은 400, 잠긴·탈퇴 계정은 401이다.
+// FP-298 MEM-05 PATCH /api/members/me/job-type API — 실제 MyPageService와 JWT 필터를 타고, DB 대신 계정 한 줄을 기억하는 mock 매퍼를 쓴다.
+// FP-322 입력을 저장한 회원은 409 JOB_TYPE_LOCKED(직군 변경은 MEM-09로만), 저장 전이면 다시 고를 수 있다. 같은 직군·틀린 값은 400, 잠긴·탈퇴 계정은 401이다.
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
@@ -56,8 +58,10 @@ class JobTypeChangeApiTest {
     private EmailVerificationService emailVerification;
     @MockBean
     private PhoneVerificationService phoneVerification;
+    @MockBean
+    private FinancialInputMapper financialInputMapper;
 
-    // DB의 APP_USER 한 줄 대신 — 입력을 저장하고 평가도 받은 급여소득자.
+    // DB의 APP_USER 한 줄 대신 — 입력을 저장한 급여소득자(저장한 기준월은 setUp의 financialInputMapper).
     private UserAccount account;
 
     @BeforeEach
@@ -81,6 +85,7 @@ class JobTypeChangeApiTest {
             account.setWorkerTypeCode(invocation.getArgument(2));
             return 1;
         });
+        given(financialInputMapper.selectSavedBaseMonths(7L)).willReturn(List.of("2026-10"));
     }
 
     private MockHttpServletRequestBuilder jobType(String body) {
@@ -90,7 +95,17 @@ class JobTypeChangeApiTest {
     }
 
     @Test
-    void 저장한_회원도_다른_직군으로_바꾸면_200과_새_직군() throws Exception {
+    void 입력을_저장한_회원이_다른_직군으로_바꾸면_409_JOB_TYPE_LOCKED() throws Exception {
+        mvc.perform(jobType("{\"jobType\":\"FREELANCER\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("JOB_TYPE_LOCKED"));
+        verify(userAccountMapper, never()).updateWorkerTypeFrom(anyLong(), anyString(), anyString(), any());
+        verify(systemLogMapper, never()).insertLog(anyString(), anyString(), anyString(), any(), any());
+    }
+
+    @Test
+    void 저장_전이면_다른_직군으로_다시_고르고_200과_새_직군() throws Exception {
+        given(financialInputMapper.selectSavedBaseMonths(7L)).willReturn(List.of());
         mvc.perform(jobType("{\"jobType\":\"FREELANCER\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.user.jobType").value("FREELANCER"));
