@@ -790,8 +790,8 @@
   color: var(--pri);
 }
 
-/* ===== 6단계 대안 데이터 — 불러온 뒤에는 화면을 넓혀 5개 기관을 2열 카드로 한눈에 ===== */
-.fin-form.data-input-page:has(.alt-data-source.is-imported) {
+/* 6단계는 불러오기 전부터 화면을 넓게 잡아 연동해도 너비가 바뀌지 않게 한다. */
+.fin-form.data-input-page:has(.alt-data) {
   grid-template-columns: minmax(0, 1fr) 280px;
   max-width: 1200px;
 }
