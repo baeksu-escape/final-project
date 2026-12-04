@@ -493,7 +493,9 @@ export default function AltDataImport({ baseMonth, imported, onImported, onDisco
               error={consentError}
             />
             {/* FP-227 필수 동의에 체크하기 전에는 [동의하고 불러오기]를 꺼 두고 안내를 보인다(위 오류 문구는 안전장치로만 남긴다). */}
-            {!consentChecked && <p className="hint">필수 동의에 체크하면 불러올 수 있습니다.</p>}
+            <p className={`hint${consentChecked ? ' alt-data-consent__hint--done' : ''}`} aria-hidden={consentChecked}>
+              필수 동의에 체크하면 불러올 수 있습니다.
+            </p>
             <Button type="submit" variant="primary" disabled={pendingKey !== null || !consentChecked}>
               동의하고 불러오기
             </Button>
