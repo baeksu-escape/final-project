@@ -1,0 +1,12 @@
+# FP-142·FP-286 컨테이너에 넣지 않는 것 — 학습 데이터(용량 큼, Git 제외), 생성 코드, 테스트, 캐시, 비밀값 파일, 가상환경,
+# 모델 파일(실행할 때 볼륨으로 연결)
+.venv/
+artifacts/
+data/
+data_generation/
+tests/
+**/__pycache__/
+*.pyc
+.env
+.env.*
+!.env.example

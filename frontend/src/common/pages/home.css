@@ -1,0 +1,374 @@
+/* UI 리뉴얼 — 로그인 후 홈(대시보드) */
+
+.dash {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.dash-head {
+  padding: 24px 0 16px;
+}
+
+.dash-head__eyebrow {
+  color: var(--acc);
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.dash-head__title {
+  margin-top: 10px;
+  font-size: clamp(30px, 3.6vw, 46px);
+  font-weight: 800;
+  line-height: 1.22;
+  letter-spacing: -0.045em;
+}
+
+.dash-grid {
+  display: grid;
+  gap: 24px;
+}
+
+.dash-grid--top {
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+}
+
+.dash-grid--mid {
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+}
+
+.dash-card {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  min-width: 0;
+  padding: 32px;
+  border-radius: 28px;
+  background: var(--panel);
+  color: var(--fg);
+  text-decoration: none;
+  animation: dash-rise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.dash-grid > :nth-child(2) { animation-delay: 0.08s; }
+.dash-grid--mid > :nth-child(1) { animation-delay: 0.14s; }
+.dash-grid--mid > :nth-child(2) { animation-delay: 0.2s; }
+
+@keyframes dash-rise {
+  from { opacity: 0; transform: translateY(24px); }
+}
+
+a.dash-card {
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+
+a.dash-card:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--shadow);
+}
+
+.dash-card__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.dash-card__head h2 {
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+.dash-more {
+  color: var(--mut2);
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.dash-more:hover {
+  color: var(--fg);
+}
+
+/* 점수 카드 */
+.dash-score__body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-around;
+  gap: 20px;
+}
+
+.dash-score__facts {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  margin: 0;
+}
+
+.dash-score__facts dt {
+  color: var(--mut2);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.dash-score__facts dd {
+  margin: 2px 0 0;
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+.dash-score__facts small {
+  margin-left: 2px;
+  color: var(--mut);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.dash-score__facts .is-up { color: var(--mint); }
+.dash-score__facts .is-down { color: var(--bad); }
+
+/* 다음에 해 볼 것 */
+.dash-actions {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dash-actions li + li {
+  border-top: 1px solid var(--line);
+}
+
+.dash-actions a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 4px;
+  color: var(--mut2);
+  text-decoration: none;
+  transition: color 0.15s, padding 0.2s;
+}
+
+.dash-actions a:hover {
+  padding-left: 10px;
+  color: var(--fg);
+}
+
+.dash-actions b {
+  display: block;
+  color: var(--fg);
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.dash-actions small {
+  color: var(--mut2);
+  font-size: 14px;
+}
+
+/* 분류 바로가기 — 큰 글자 타일. FP-307 분류가 5개가 되어 한 줄 5칸에 맞게 타일을 줄였다(11/27) */
+.dash-groups {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.dash-group {
+  --tone: var(--acc);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 180px;
+  padding: 22px;
+  border-radius: 22px;
+  background: color-mix(in srgb, var(--tone) 9%, var(--panel));
+  color: var(--fg);
+  text-decoration: none;
+  transition: transform 0.2s, background 0.2s;
+}
+
+/* 한눈에 '내 신용의 길' — 캐릭터 그림 칸 배경을 카드와 같은 흰 면으로(공통 viz.css .road-art의 회색 면을 이 화면에서만 덮는다) */
+.dash-road .road-art { background: var(--panel); }
+
+.dash-group:hover {
+  transform: translateY(-4px);
+  background: color-mix(in srgb, var(--tone) 15%, var(--panel));
+}
+
+.dash-group--finance { --tone: var(--mint); }
+.dash-group--loans { --tone: var(--c-violet); }
+.dash-group--market { --tone: var(--c-pink); }
+.dash-group--lounge { --tone: var(--c-orange); }
+
+.dash-group__label {
+  color: var(--tone);
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.dash-group b {
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1.4;
+  letter-spacing: -0.03em;
+}
+
+.dash-group__items {
+  margin-top: auto;
+  color: var(--mut);
+  font-size: 14px;
+}
+
+.dash-group__arrow {
+  position: absolute;
+  top: 20px;
+  right: 22px;
+  color: var(--tone);
+  font-size: 20px;
+  font-weight: 700;
+  transition: transform 0.2s;
+}
+
+.dash-group:hover .dash-group__arrow {
+  transform: translateX(4px);
+}
+
+@media (max-width: 1100px) {
+  .dash-grid--top,
+  .dash-grid--mid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .dash-groups {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .dash-card {
+    padding: 24px 20px;
+  }
+
+  .dash-groups {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .dash-group {
+    min-height: 0;
+  }
+}
+
+/* 점수 조회 실패 안내 */
+.dash-error {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  color: var(--bad);
+  font-size: 15px;
+}
+
+/* 점수 길 카드 아래 숫자 3칸 */
+.dash-facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 18px 0 4px;
+  border-top: 1px solid var(--line);
+}
+
+.dash-facts dt { color: var(--mut2); font-size: 14px; font-weight: 600; }
+.dash-facts dd { margin: 2px 0 0; font-size: 24px; font-weight: 800; letter-spacing: -0.03em; }
+.dash-facts small { margin-left: 2px; color: var(--mut); font-size: 14px; font-weight: 700; }
+.dash-facts .is-up { color: var(--mint); }
+.dash-facts .is-down { color: var(--bad); }
+
+/* 길 카드와 높이가 달라도 추이 그래프를 카드 가운데에 */
+.dash-trend .viz-trend { margin: auto 0; }
+
+/* 가입 직후처럼 점수가 없을 때의 시작 안내 — 세 단계와 시작 버튼 */
+.dash-start {
+  align-items: flex-start;
+}
+
+.dash-start h2 {
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+.dash-start__steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dash-start__steps li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px 10px 10px;
+  border-radius: 999px;
+  background: var(--panel2);
+  color: var(--mut);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.dash-start__steps b {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--line);
+  color: var(--fg2);
+  font-size: 13px;
+}
+
+.dash-start__steps li.is-on { color: var(--fg); background: var(--sel); }
+.dash-start__steps li.is-on b { background: var(--acc); color: var(--pri-fg); }
+.dash-start__steps li.is-done b { background: var(--mint); color: var(--pri-fg); }
+
+/* 한눈에 정돈(12/02) — 또래·직군 비교는 비교 분석 화면의 카드와 같은 모양(옅은 파랑 박스 16px · 차이 알약)을 줄인 것.
+   장식은 덜고 위계는 글자 크기·색으로 만든다: 제목·핵심 수치는 진하게, 부가 설명·태그는 작고 옅게. 파랑은 핵심 수치(점수·금리)에만 쓴다. */
+.peer-mini { container-type: inline-size; gap: 18px; font-variant-numeric: tabular-nums; }
+/* 위 블록 — 은은한 파랑 면과 경계로 아래 대출 영역과 나눈다 */
+.peer-mini__block { display: grid; gap: 14px; padding: 18px; border: 1px solid color-mix(in srgb, var(--pri) 16%, var(--panel)); border-radius: 16px; background: color-mix(in srgb, var(--pri) 5%, var(--panel)); }
+.peer-mini__group { align-self: flex-start; justify-self: start; width: fit-content; margin: 0; padding: 5px 12px; border-radius: 999px; background: color-mix(in srgb, var(--pri) 14%, var(--panel)); color: var(--fg); font-size: var(--fs-xs); font-weight: 800; letter-spacing: -0.01em; }
+.peer-mini__hero { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
+.peer-mini__my { display: grid; gap: 2px; }
+.peer-mini__my > .hint { margin: 0; font-size: 13px; }
+.peer-mini__score { margin: 0; color: var(--pri); font-size: 44px; font-weight: 800; letter-spacing: -0.04em; line-height: 1.1; white-space: nowrap; }
+.peer-mini__score small { margin-left: 2px; color: var(--fg2); font-size: 18px; font-weight: 700; letter-spacing: 0; }
+.peer-mini__rank { margin: 0 0 6px; padding: 6px 12px; border-radius: 999px; background: var(--sel); color: var(--pri); font-size: var(--fs-xs); font-weight: 800; white-space: nowrap; }
+.peer-mini__headline { margin: 0; color: var(--fg); font-size: 15px; font-weight: 700; line-height: 1.5; letter-spacing: -0.02em; }
+.peer-mini__up { color: var(--mint); }
+.peer-mini__down { color: var(--bad); }
+/* 내 집단 평균 — 비교 기준선 역할의 흰 박스(왼쪽 진한 막대). 라벨은 진한 회색 600, 수치는 800·숫자 폭 고정으로 내 점수(611점)와 나란히 읽히게 */
+.peer-mini__avg { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 13px 16px; border: 1px solid var(--pri); border-left: 5px solid var(--pri); border-radius: 12px; background: var(--panel); }
+.peer-mini__avg span { color: var(--fg2); font-size: var(--fs-sm); font-weight: 700; }
+.peer-mini__avg b { color: var(--fg); font-size: var(--fs-lg); font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+.peer-mini__foot { margin: 0; color: var(--mut); font-size: var(--fs-xs); line-height: var(--lh-text); }
+
+/* 내 점수 맞춤 대출상품 — 구분선 하나, 행은 박스 없이 얇은 선으로만 나눈다 */
+.peer-mini__loans { display: grid; gap: 2px; margin-top: auto; padding-top: 16px; border-top: 1px solid var(--line); }
+.peer-mini__loans-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 2px; }
+.peer-mini__loans-head h3 { margin: 0; color: var(--fg); font-size: var(--fs-md); font-weight: 800; }
+.peer-mini__loan-list { display: grid; }
+.peer-mini__loan-list .loan-row--compact:last-child { border-bottom: 0; padding-bottom: 0; }
+.peer-mini__loan-empty { display: grid; gap: 10px; padding: 12px 0 0; }
+.peer-mini__loan-empty p { margin: 0; color: var(--fg2); font-size: 13.5px; line-height: 1.5; }
+.peer-mini__loan-empty b { color: var(--fg); }
+.peer-mini__loan-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+

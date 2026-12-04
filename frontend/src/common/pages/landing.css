@@ -1,0 +1,334 @@
+/* N-10 메인(홍보) 페이지 아래쪽 — 우리가 하는 일 · 카드 콜라주 · 숫자 · 마지막 버튼 */
+
+.landing {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: var(--sp-8);
+}
+
+/* ===== 우리가 하는 일 (토스 회사 소개 같은 2단) ===== */
+.landing-mission {
+  position: relative;
+  padding: 48px 0 40px;
+}
+
+.landing-mission::before {
+  content: '';
+  position: absolute;
+  top: 40px;
+  left: 50%;
+  z-index: -1;
+  width: min(1100px, 90vw);
+  height: 360px;
+  transform: translateX(-50%);
+  background: radial-gradient(50% 50% at 50% 30%, color-mix(in srgb, var(--acc) 22%, transparent), transparent 70%);
+  filter: blur(20px);
+}
+
+.landing-mission__head {
+  padding-bottom: 64px;
+}
+
+.landing-mission__eyebrow {
+  color: var(--acc);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.landing-mission__title {
+  margin: 12px 0 16px;
+  font-size: clamp(48px, 7.5vw, 104px);
+  font-weight: 800;
+  line-height: 1.02;
+  letter-spacing: -0.05em;
+}
+
+.landing-mission__sub {
+  color: var(--fg2);
+  font-size: clamp(20px, 2.2vw, 28px);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+
+.landing-mission__row {
+  align-items: start;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 40px;
+  padding: 48px 0 56px;
+  border-top: 1px solid var(--line);
+}
+
+.landing-mission__tag {
+  margin: 0;
+  color: var(--acc);
+  font-size: clamp(22px, 2vw, 28px);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+.landing-mission__row h3 {
+  font-size: clamp(24px, 2.4vw, 34px);
+  line-height: 1.3;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+.landing-mission__row p:not(.landing-mission__tag) {
+  margin-top: 14px;
+  color: var(--mut);
+  font-size: clamp(16.5px, 1.3vw, 19px);
+  line-height: 1.75;
+}
+
+
+/* ===== 카드 콜라주 ===== */
+.landing-collage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 56px;
+  padding: 160px 0 80px;
+}
+
+.landing-collage h2,
+.landing-end h2 {
+  font-size: clamp(32px, 4.4vw, 56px);
+  font-weight: 800;
+  line-height: 1.25;
+  letter-spacing: -0.04em;
+  text-align: center;
+}
+
+.landing-collage__cards {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 20px;
+}
+
+.record-card {
+  --tone: var(--c-blue);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 190px;
+  height: 250px;
+  padding: 22px;
+  border-radius: 26px;
+  background: color-mix(in srgb, var(--tone) 12%, var(--panel));
+  transform: rotate(var(--tilt));
+  transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.35s;
+}
+
+.record-card:hover {
+  transform: rotate(0deg) translateY(-10px) scale(1.04);
+  box-shadow: var(--shadow);
+}
+
+.record-card__tag {
+  align-self: flex-start;
+  margin-bottom: auto;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--tone);
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.record-card b {
+  color: var(--tone);
+  font-size: 40px;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+}
+
+.record-card > span:last-child {
+  color: var(--fg2);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.record-card--blue { --tone: var(--c-blue); --tilt: -6deg; }
+.record-card--green { --tone: var(--c-green); --tilt: 4deg; }
+.record-card--violet { --tone: var(--c-violet); --tilt: -3deg; }
+.record-card--orange { --tone: var(--c-orange); --tilt: 5deg; }
+.record-card--sky { --tone: var(--c-sky); --tilt: -5deg; }
+
+.landing-collage__note {
+  text-align: center;
+}
+
+/* ===== 숫자 ===== */
+.landing-stats {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+  padding: 40px 0 120px;
+}
+
+.landing-stats > div {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 32px;
+  border-radius: 28px;
+  background: var(--panel);
+}
+
+.landing-stats b {
+  font-size: 56px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.05em;
+}
+
+.landing-stats span {
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.landing-stats small {
+  color: var(--mut2);
+  font-size: 13.5px;
+  font-weight: 500;
+}
+
+/* ===== 등장 효과 ===== */
+[data-reveal] {
+  opacity: 0;
+  transform: translateY(24px);
+  transition: opacity 0.6s ease-out, transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition-delay: var(--delay, 0ms);
+}
+
+[data-reveal].is-in {
+  opacity: 1;
+  transform: none;
+}
+
+.record-card[data-reveal] {
+  transform: translateY(60px) rotate(0deg);
+}
+
+.record-card[data-reveal].is-in {
+  transform: rotate(var(--tilt));
+}
+
+.record-card[data-reveal].is-in:hover {
+  transform: rotate(0deg) translateY(-10px) scale(1.04);
+  transition-delay: 0ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-reveal] {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* 마무리 — 페이지 맨 아래 큰 파란 띠 */
+.landing-final {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+  margin: 40px 0 24px;
+  padding: 120px 24px;
+  border-radius: 40px;
+  background: radial-gradient(80% 120% at 70% 0%, #3478f6 0%, #1f4fd6 45%, #0f2a7a 100%);
+  color: #ffffff;
+  text-align: center;
+}
+
+.landing-final__eyebrow {
+  font-size: 18px;
+  font-weight: 800;
+  opacity: 0.8;
+}
+
+.landing-final h2 {
+  font-size: clamp(36px, 5vw, 72px);
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: -0.05em;
+}
+
+.landing-final .landing-final__cta {
+  margin-top: 16px;
+  background: #ffffff;
+  color: #1f4fd6;
+}
+
+.landing-pill {
+  margin-top: 36px;
+}
+
+.landing-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 18px 32px;
+  border-radius: 999px;
+  background: var(--fg);
+  color: var(--bg);
+  font-size: 18px;
+  font-weight: 700;
+  text-decoration: none;
+  transition: transform 0.15s, opacity 0.15s;
+}
+
+.landing-pill:hover {
+  transform: translateY(-2px);
+  opacity: 0.92;
+}
+
+.landing-pill--blue {
+  background: var(--pri);
+  color: var(--pri-fg);
+}
+
+
+/* ===== 좁은 화면 ===== */
+@media (max-width: 900px) {
+  .landing-final {
+    padding: 80px 20px;
+    border-radius: 28px;
+  }
+
+  .landing-mission {
+    padding-top: 56px;
+  }
+
+  .landing-mission__row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .landing-collage {
+    padding: 100px 0 60px;
+  }
+
+  .record-card {
+    width: 150px;
+    height: 200px;
+    padding: 18px;
+  }
+
+  .record-card b {
+    font-size: 32px;
+  }
+
+  .landing-stats {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* 마무리: 도착 사진 — 흰 글자가 읽히게 사진 위에 남색 막을 깐다(사진 위 색이라 테마와 상관없이 고정) */
+.landing-final--photo {
+  justify-content: center;
+  min-height: min(78vh, 720px);
+  background: linear-gradient(rgba(10, 24, 64, 0.55), rgba(10, 24, 64, 0.35)), url('../../assets/landing-arrive.webp') center 62% / cover;
+}

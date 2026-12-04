@@ -1,0 +1,770 @@
+/* N-24 상권 분석 화면 전용 스타일 — 'Avenue 기능 데모 v2'의 서울 상권 히트맵 기준.
+   색·글꼴은 tokens.css 변수를 쓰고, 상권 전용 색(지도 지표별 5단계, 판정 7색, 매출 보라)만 이 파일에 둔다(두 테마 공통).
+   1차 시연 후속: 지도·범례·구별 평균·분포·상하위 동은 고른 지표 색 5단계(값이 클수록 진함), 판정 7색은 배지 글자 판정에만 남긴다.
+   FP-278(11/26): 지표마다 색을 나눴다 — 폐업률 갈색, 매출 전년비 초록, 개업률 주황, 점포 수·유동인구 증감 파랑. */
+.market-page {
+  --market-neu: #45ad78;
+  --market-neg1: #f2a3b6;
+  --market-neg2: #ee7495;
+  --market-neg3: #e2416c;
+  --market-pos1: #a6dcf3;
+  --market-pos2: #6cc0ea;
+  --market-pos3: #3b98d6;
+  --market-none: var(--line);
+  --market-sales: #a78bfa;
+  --market-sales-dim: #4b3f8f;
+
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  /* 데모 앱 폭. 넓은 화면에서 정보 카드가 커지면 SVG 글자까지 같이 커지는 것을 막는다 */
+  max-width: 1320px;
+}
+
+/* 색 구간 — 쓰는 곳에서 var(--bin)으로 칠한다 */
+.market-bin--neg3 { --bin: var(--market-neg3); }
+.market-bin--neg2 { --bin: var(--market-neg2); }
+.market-bin--neg1 { --bin: var(--market-neg1); }
+.market-bin--neu { --bin: var(--market-neu); }
+.market-bin--pos1 { --bin: var(--market-pos1); }
+.market-bin--pos2 { --bin: var(--market-pos2); }
+.market-bin--pos3 { --bin: var(--market-pos3); }
+.market-bin--none { --bin: var(--market-none); }
+
+/* FP-278 지표별 색 5단계(--market-heat1~5). 가장 진한 단계도 너무 어둡지 않게 해 칸끼리 차이는 보이되 눈이 편하게 했다(11/26 동주). 화면(.market-page)에는 고른 지표, 지표 칩·상세 창 지표 카드에는 그 칸의 지표 클래스를 붙인다.
+   클래스가 없으면 폐업률 갈색을 쓴다. */
+.market-page,
+.market-metric--closeRate {
+  --market-heat1: #f1e8de;
+  --market-heat2: #e2cdb5;
+  --market-heat3: #cdad8b;
+  --market-heat4: #b08a63;
+  --market-heat5: #8b6844;
+}
+
+.market-metric--salesYoY {
+  --market-heat1: #e3f4ea;
+  --market-heat2: #c0e6cf;
+  --market-heat3: #92d2ad;
+  --market-heat4: #5fb688;
+  --market-heat5: #3a926a;
+}
+
+.market-metric--openRate {
+  --market-heat1: #fff0dc;
+  --market-heat2: #ffd9ab;
+  --market-heat3: #ffbd76;
+  --market-heat4: #f59e45;
+  --market-heat5: #d97f24;
+}
+
+.market-metric--storeYoY,
+.market-metric--livingPopYoY {
+  --market-heat1: #e2edfc;
+  --market-heat2: #c2d8f8;
+  --market-heat3: #98bcf1;
+  --market-heat4: #6c9ce6;
+  --market-heat5: #4a7cc9;
+}
+
+/* 지도 색 단계 — 값이 클수록 진하다. 가장 진한 단계도 밝은 편이라 위 글자는 모두 어두운 색이다 */
+.market-heat--1 { --bin: var(--market-heat1); }
+.market-heat--2 { --bin: var(--market-heat2); }
+.market-heat--3 { --bin: var(--market-heat3); }
+.market-heat--4 { --bin: var(--market-heat4); }
+.market-heat--5 { --bin: var(--market-heat5); }
+.market-heat--none { --bin: var(--market-none); }
+
+/* 공통 글자 */
+.market-tag {
+  font: 600 11px var(--f-d);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--mut2);
+}
+
+.market-hint {
+  font-size: 12.5px;
+  color: var(--mut2);
+}
+
+.market-num {
+  font-family: var(--f-d);
+  font-variant-numeric: tabular-nums;
+}
+
+.market-page p {
+  margin: 0;
+}
+
+/* 머리말 */
+.market-page__head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.market-page__title {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 700;
+}
+
+/* 보기 조건 */
+.market-filters {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.market-filters__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.market-filters__row--region {
+  align-items: flex-end;
+}
+
+/* 업종 — 고른 버튼이 티 나게 연한 파랑 바탕 + 파란 굵은 글씨(라운지 조회 범위와 같은 방식, 공통 CSS는 그대로, 11/26) */
+.market-filters .segmented__button[aria-pressed='true'] {
+  background: var(--sel);
+  color: var(--acc);
+  font-weight: 700;
+  box-shadow: none;
+}
+
+/* 고른 지표의 뜻 한 줄(1차 시연 후속) — 지표 칩과 같은 들여쓰기 */
+.market-filters__desc {
+  padding-left: 52px;
+  font-size: 13px;
+  color: var(--fg2);
+}
+
+@media (max-width: 640px) {
+  .market-filters__desc {
+    padding-left: 0;
+  }
+}
+
+.market-filters__label {
+  min-width: 44px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--mut2);
+}
+
+.market-filters__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.market-filters__search {
+  display: flex;
+  flex: 1 1 220px;
+  flex-direction: column;
+  gap: 5px;
+  max-width: 340px;
+}
+
+.market-filters__search-row {
+  display: flex;
+  gap: 8px;
+}
+
+.market-metric-chip {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  min-width: 118px;
+  padding: 8px 14px;
+  border: 1px solid var(--line2);
+  border-radius: 12px;
+  background: var(--panel2);
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.market-metric-chip b {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+/* FP-278 지표 이름 앞 색 점 — 그 지표 색(4단계) */
+.market-metric-chip b::before {
+  content: '';
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--market-heat4);
+}
+
+.market-metric-chip span {
+  font-size: 12px;
+  color: var(--mut);
+}
+
+/* 고른 지표 칩은 그 지표 색 — 테두리 4단계, 바탕은 3단계를 옅게 섞어 다크 모드에서도 글자가 보이게 */
+.market-metric-chip[aria-pressed='true'] {
+  border-color: var(--market-heat4);
+  background: color-mix(in srgb, var(--market-heat3) 18%, var(--panel));
+}
+
+.market-metric-chip[aria-pressed='true'] b {
+  color: var(--market-heat4);
+}
+
+/* 지도 + 오른쪽 정보 (데모 상권 탭처럼 지도 아래에 정보 카드를 가로로 놓는다) */
+.market-main {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* 지도 (N-24-4) — 칸 색은 --bin, 선 굵기는 확대해도 그대로(non-scaling-stroke) */
+.market-map__wrap {
+  position: relative;
+}
+
+.market-map__svg {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1.6 / 1;
+  border-radius: 10px;
+  background: var(--panel2);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.market-map__svg:active {
+  cursor: grabbing;
+}
+
+.market-map__land { fill: var(--line); }
+
+.market-map__dong {
+  fill: var(--bin);
+  stroke: var(--panel2);
+  stroke-width: 0.8;
+  cursor: pointer;
+  transition: fill 0.25s, opacity 0.25s;
+}
+
+.market-map__dong:hover,
+.market-map__dong--on {
+  stroke: var(--fg);
+  stroke-width: 2.2;
+}
+
+.market-map__dong--dim { opacity: 0.28; }
+
+/* 구를 골랐을 때 다른 구의 동 — 색을 빼고 흐린 회색으로. 누르면 그 구로 이동한다(테두리 강조 없음, 11/26) */
+.market-map__svg--dong .market-map__dong--dim {
+  fill: var(--market-none);
+  opacity: 0.5;
+}
+
+.market-map__svg--dong .market-map__dong--dim:hover {
+  stroke: var(--panel2);
+  stroke-width: 0.8;
+  opacity: 0.8;
+}
+
+/* FP-278 구 색(서울 전체를 멀리서 볼 때) — 구 모양을 칠한다. 마우스를 올린 구는 구 경계선을 진하게 한다(.market-map__gu--on) */
+.market-map__gu-fill {
+  fill: var(--bin);
+  cursor: pointer;
+  transition: fill 0.25s, opacity 0.25s;
+}
+
+/* FP-278 동 색(확대했을 때) — 칸 색을 바탕과 섞어 단계 차이를 약하게 한다. 섞는 비율만 바꾸면 세기가 바뀐다(범례 막대도 같은 값) */
+.market-map__svg--dong .market-map__dong:not(.market-map__dong--dim),
+.market-legend--dong .market-ramp__cell {
+  fill: color-mix(in srgb, var(--bin) 85%, var(--panel));
+  background: color-mix(in srgb, var(--bin) 85%, var(--panel));
+}
+
+/* 다크 모드는 70%가 알맞아 따로 둔다(화이트 모드는 70%면 너무 연하다는 의견, 11/26) */
+:root[data-theme='dark'] .market-map__svg--dong .market-map__dong:not(.market-map__dong--dim),
+:root[data-theme='dark'] .market-legend--dong .market-ramp__cell {
+  fill: color-mix(in srgb, var(--bin) 70%, var(--panel));
+  background: color-mix(in srgb, var(--bin) 70%, var(--panel));
+}
+
+.market-map__gu {
+  fill: none;
+  stroke: var(--fg);
+  stroke-width: 1.4;
+  opacity: 0.6;
+}
+
+.market-map__gu--on {
+  stroke-width: 2.6;
+  opacity: 1;
+}
+
+.market-map__outline {
+  fill: none;
+  stroke: var(--fg);
+  stroke-width: 2;
+}
+
+.market-map__gu-label,
+.market-map__dong-label {
+  font-family: var(--f-b);
+  text-anchor: middle;
+  dominant-baseline: middle;
+}
+
+.market-map__gu-label {
+  fill: var(--fg);
+  font-weight: 600;
+  paint-order: stroke;
+  stroke: var(--panel);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+/* 동 이름 — 잘 안 보인다는 의견(11/26)으로 구 이름처럼 글자 둘레에 바탕색 테두리를 둘렀다 */
+.market-map__dong-label {
+  fill: var(--fg);
+  font-weight: 700;
+  paint-order: stroke;
+  stroke: var(--panel);
+  stroke-width: 4px;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.market-map__ctl {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.market-map__tip {
+  position: absolute;
+  z-index: 5;
+  min-width: 150px;
+  padding: 8px 10px;
+  border: 1px solid var(--line2);
+  border-radius: 10px;
+  background: var(--float-bg);
+  box-shadow: var(--shadow);
+  font-size: 12.5px;
+  pointer-events: none;
+}
+
+.market-map__tip--flip {
+  transform: translateX(calc(-100% - 28px));
+}
+
+.market-side {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  align-items: stretch;
+}
+
+.market-side > .card {
+  flex: 1 1 250px;
+  min-width: 0;
+}
+
+.market-summary .card__body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13.5px;
+  color: var(--fg2);
+}
+
+/* 범례 */
+.market-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  padding: 10px 4px 2px;
+}
+
+.market-legend__ramp {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.market-ramp {
+  display: flex;
+  overflow: hidden;
+  border-radius: 6px;
+}
+
+.market-ramp__cell {
+  display: block;
+  width: 34px;
+  height: 12px;
+  background: var(--bin);
+}
+
+/* 범례 설명 줄(색 뜻·구간 경계) — 한 줄 전체를 쓴다 */
+.market-legend__desc {
+  flex-basis: 100%;
+}
+
+/* 지도 아래 지역 비교 카드 4개 접기(1차 시연 후속) — 기본은 접혀 있고 제목 줄을 누르면 펼친다 */
+.market-more {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+}
+
+.market-more > summary {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  padding: 14px 18px;
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+
+.market-more > summary::-webkit-details-marker {
+  display: none;
+}
+
+.market-more > summary::before {
+  content: '▸';
+  color: var(--mut);
+}
+
+.market-more[open] > summary::before {
+  content: '▾';
+}
+
+.market-more > summary:focus-visible {
+  outline: 2px solid var(--info);
+  outline-offset: -2px;
+  border-radius: 14px;
+}
+
+.market-more > .market-side {
+  padding: 0 14px 14px;
+}
+
+/* SVG 차트 */
+.market-chart__axis { stroke: var(--line2); }
+.market-chart__grid { stroke: var(--line); }
+.market-chart__hit { cursor: pointer; }
+.market-chart__hit:focus-visible { outline: 2px solid var(--info); }
+.market-chart__label { fill: var(--fg2); font-family: var(--f-b); }
+.market-chart__label--on { fill: var(--fg); font-weight: 700; }
+/* 가장 연한 단계 막대도 흰 바탕에서 보이게 조금 진한 얇은 테두리를 둔다(11/26) */
+.market-chart__bar {
+  fill: var(--bin);
+  stroke: color-mix(in srgb, var(--bin) 75%, var(--fg));
+  stroke-width: 0.6;
+}
+.market-chart__bar--on { stroke: var(--fg); stroke-width: 1; }
+.market-chart__value { fill: var(--fg2); }
+.market-chart__tick { fill: var(--mut2); }
+.market-chart__tick--close { fill: var(--market-neg1); }
+.market-chart__avg { stroke: var(--fg); }
+.market-chart__avg-text { fill: var(--fg); }
+
+/* 주의할 동·좋은 동 */
+.market-rank__cols {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+  gap: 12px;
+}
+
+.market-rank__title {
+  margin: 0 0 6px;
+  font-size: 14px;
+}
+
+.market-rank {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.market-rank__item {
+  display: grid;
+  grid-template-columns: 22px 1fr auto;
+  gap: 8px;
+  align-items: center;
+  width: 100%;
+  padding: 6px 4px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.market-rank__value {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  line-height: 1.3;
+}
+
+.market-rank__value .market-hint {
+  font-size: 11px;
+}
+
+.market-rank__item:hover {
+  background: var(--sel);
+}
+
+.market-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 6px;
+  border-radius: 3px;
+  background: var(--bin);
+  vertical-align: middle;
+}
+
+.market-dot--sales { background: var(--market-sales); }
+.market-dot--close { background: var(--market-neg2); margin-left: 10px; }
+
+/* 행정동 상세 창 — 이 화면에서만 공통 모달을 데모 크기(880px)로 넓힌다 */
+.market-page .modal {
+  width: min(880px, 100%);
+  gap: 16px;
+}
+
+.market-page .modal__body {
+  gap: 16px;
+}
+
+.market-detail__head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 10px;
+  align-items: flex-start;
+}
+
+.market-detail__badges {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.market-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--bin);
+  color: var(--bin-fg, #0b1222);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.market-kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+  gap: 10px;
+}
+
+.market-kpis--two {
+  grid-template-columns: 1fr 1fr;
+}
+
+.market-kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--bin, var(--market-neu));
+  border-radius: 12px;
+  background: var(--panel2);
+}
+
+.market-kpi--store {
+  border-left-color: var(--market-sales);
+}
+
+.market-kpi[aria-current='true'] {
+  outline: 1px solid var(--vio);
+}
+
+.market-kpi__value {
+  font: 700 22px/1.2 var(--f-d);
+  font-variant-numeric: tabular-nums;
+}
+
+.market-kpi__cmp {
+  font-size: 11.5px;
+  color: var(--mut2);
+}
+
+/* 지표 카드의 뜻 한 줄(1차 시연 후속) */
+.market-kpi__desc {
+  font-size: 11.5px;
+  color: var(--mut);
+}
+
+/* 상세 창 탭과 탭 내용 */
+.market-detail__tab {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.market-detail__panels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.market-detail__panel {
+  display: flex;
+  flex: 1 1 300px;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.market-detail__title {
+  margin: 0;
+  font-size: 14px;
+}
+
+.market-detail__text {
+  font-size: 13px;
+  color: var(--fg2);
+}
+
+.market-trend__bar { fill: var(--market-sales-dim); }
+.market-trend__bar--last { fill: var(--market-sales); }
+.market-trend__line { stroke: var(--market-neg2); }
+.market-trend__dot { fill: var(--market-neg2); }
+
+.market-detail__ranking {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.market-detail__ranking-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: center;
+}
+
+.market-table-wrap {
+  overflow-x: auto;
+}
+
+.market-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.market-table th {
+  padding: 6px;
+  border-bottom: 1px solid var(--line2);
+  color: var(--mut2);
+  font-size: 12px;
+  font-weight: 500;
+  text-align: left;
+}
+
+.market-table td {
+  padding: 7px 6px;
+  border-bottom: 1px solid var(--line);
+}
+
+.market-table__r {
+  text-align: right;
+}
+
+.market-table th.market-table__r {
+  text-align: right;
+}
+
+.market-table__bar-col {
+  width: 34%;
+}
+
+.market-table__row--me td {
+  background: var(--sel);
+}
+
+.market-table__link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.market-table__link:hover {
+  text-decoration: underline;
+}
+
+.market-track {
+  position: relative;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--line);
+}
+
+.market-track i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 4px;
+  background: var(--bin);
+}
+
+.market-track i.market-rank-bar--plain {
+  background: var(--market-sales);
+}
+
+.market-note {
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  color: var(--mut2);
+  font-size: 12px;
+}
+
+.market-footnote {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}

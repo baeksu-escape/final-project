@@ -1,0 +1,120 @@
+/* N-31-2 AI 요약 카드(FP-182) — 신용 리포트 두 열의 아래 끝을 맞춘다.
+   왼쪽 SHAP 카드와 오른쪽 열(요약 카드 + AI 카드)을 같은 높이로 늘리고, 남는 높이는 짧은 쪽 카드가 채운다. */
+.ai-summary-row {
+  align-items: stretch;
+}
+
+.ai-summary-row > .l-cols__main {
+  display: flex;
+  flex-direction: column;
+}
+
+.ai-summary-row > .l-cols__main > .card {
+  flex: 1;
+}
+
+.ai-summary-side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-5);
+  min-width: 0;
+}
+
+.ai-summary-card {
+  flex: 1;
+}
+
+.ai-summary-card > .card__body {
+  flex: 1;
+}
+
+/* 버튼은 카드가 늘어나도 맨 아래에 붙는다 */
+.ai-summary-card__action {
+  margin-top: auto;
+}
+
+.ai-summary-card .hint {
+  margin: 0;
+}
+
+/* 요약 상자 — 위아래 여백을 카드 여백과 맞추고 글자는 15px·줄간격 1.75로 읽기 편하게(12/01) */
+.ai-summary-card .panel-sunk {
+  padding: var(--sp-4) var(--sp-5);
+}
+
+.ai-summary-card__text {
+  margin: 0;
+  font-size: var(--fs-md);
+  line-height: 1.75;
+  word-break: keep-all;
+}
+
+/* 요약 문장 속 강조 — 점수는 파랑, +n점·좋음은 mint, -n점·주의는 bad. 숫자 폭 고정 */
+.ai-summary-card__mark {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.ai-summary-card__mark.is-key {
+  color: var(--pri);
+}
+
+.ai-summary-card__mark.is-up {
+  color: var(--mint);
+}
+
+.ai-summary-card__mark.is-down {
+  color: var(--bad);
+}
+
+/* 12/02 카드 높이를 옆 카드에 맞출 때 안쪽을 위(요약 상자·칩)·아래(안내 문구)로 나눈다 */
+.ai-summary-card > .card__body {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--sp-4);
+}
+
+.ai-summary-card__main {
+  display: grid;
+  gap: var(--sp-4);
+}
+
+/* 핵심 진단 칩 — 알약. up mint · down bad · key 파랑 · neutral 회색, 면은 토큰을 옅게 섞는다 */
+.ai-summary-card__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ai-chip {
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+}
+
+.ai-chip--up {
+  background: var(--ok-bg);
+  color: var(--mint);
+}
+
+.ai-chip--down {
+  background: color-mix(in srgb, var(--bad) 10%, var(--panel));
+  color: var(--bad);
+}
+
+.ai-chip--key {
+  background: color-mix(in srgb, var(--pri) 10%, var(--panel));
+  color: var(--pri);
+}
+
+.ai-chip--neutral {
+  background: var(--panel2);
+  color: var(--fg2);
+}

@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- FP-284·D-23 회원 본인 알림을 USER_NOTIFICATION에서 조회하고 기록한다. -->
+<mapper namespace="com.baeksuescape.notification.mapper.NotificationMapper">
+    <sql id="columns">
+        NOTIFICATION_ID AS notificationId, USER_ID AS userId,
+        NOTIFICATION_TYPE_CODE AS typeCode, TITLE AS title, CONTENT AS content,
+        LINK_URL AS linkUrl, READ_AT AS readAt, CREATED_AT AS createdAt
+    </sql>
+    <!-- FP-300·D-23 읽음 여부·종류·커서 조건을 적용하고 다음 페이지 확인용으로 요청 수보다 한 건 더 조회한다. 커서(before)가 알림 번호라 정렬도 알림 번호 기준으로 맞춘다. -->
+    <select id="selectFiltered" resultType="com.baeksuescape.notification.dto.NotificationRow">
+        SELECT <include refid="columns"/> FROM USER_NOTIFICATION
+         WHERE USER_ID = #{userId}
+        <if test="unreadOnly">AND READ_AT IS NULL</if>
+        <if test="typeCode != null">AND NOTIFICATION_TYPE_CODE = #{typeCode}</if>
+        <if test="before != null">AND NOTIFICATION_ID &lt; #{before}</if>
+         ORDER BY NOTIFICATION_ID DESC
+         FETCH FIRST #{limit} ROWS ONLY
+    </select>
+    <!-- FP-300·D-23 안 읽은 목록과 전체 안 읽은 개수를 한 문장으로 조회해, 목록과 개수가 같은 시점 기준이 되게 한다. -->
+    <select id="selectUnreadWithTotal" resultType="com.baeksuescape.notification.dto.NotificationRow">
+        SELECT <include refid="columns"/>, COUNT(*) OVER () AS unreadTotal FROM USER_NOTIFICATION
+         WHERE USER_ID = #{userId} AND READ_AT IS NULL
+         ORDER BY NOTIFICATION_ID DESC
+         FETCH FIRST #{limit} ROWS ONLY
+    </select>
+    <!-- FP-284·D-23 본인 안 읽은 알림 개수를 센다. -->
+    <select id="countUnread" resultType="long">
+        SELECT COUNT(*) FROM USER_NOTIFICATION WHERE USER_ID = #{userId} AND READ_AT IS NULL
+    </select>
+    <!-- FP-284·D-23 본인 알림 한 건을 번호와 회원 번호가 모두 맞을 때만 조회한다. -->
+    <select id="selectOwned" resultType="com.baeksuescape.notification.dto.NotificationRow">
+        SELECT <include refid="columns"/> FROM USER_NOTIFICATION
+         WHERE USER_ID = #{userId} AND NOTIFICATION_ID = #{notificationId}
+    </select>
+    <!-- FP-284·D-23 본인 안 읽은 알림 한 건만 READ_AT을 채운다. 이미 읽었으면 갱신 건수는 0이다. -->
+    <update id="markRead">
+        UPDATE USER_NOTIFICATION SET READ_AT = #{now}
+         WHERE USER_ID = #{userId} AND NOTIFICATION_ID = #{notificationId} AND READ_AT IS NULL
+    </update>
+    <!-- FP-284·D-23 본인 안 읽은 알림 전체의 READ_AT을 채운다. -->
+    <update id="markAllRead">
+        UPDATE USER_NOTIFICATION SET READ_AT = #{now}
+         WHERE USER_ID = #{userId} AND READ_AT IS NULL
+    </update>
+    <!-- FP-284·D-23 알림 한 건을 저장하고 생성된 NOTIFICATION_ID를 객체에 돌려준다. -->
+    <insert id="insert" useGeneratedKeys="true" keyProperty="notificationId" keyColumn="NOTIFICATION_ID">
+        INSERT INTO USER_NOTIFICATION
+            (USER_ID, NOTIFICATION_TYPE_CODE, TITLE, CONTENT, LINK_URL, CREATED_AT)
+        VALUES
+            (#{userId}, #{typeCode}, #{title}, #{content}, #{linkUrl}, #{createdAt})
+    </insert>
+    <!-- FP-301·D-23 같은 글 링크의 안 읽은 댓글 알림 한 건을 찾는다. 없으면 null이다. -->
+    <select id="selectUnreadByLink" resultType="com.baeksuescape.notification.dto.NotificationRow">
+        SELECT <include refid="columns"/> FROM USER_NOTIFICATION
+         WHERE USER_ID = #{userId} AND NOTIFICATION_TYPE_CODE = #{typeCode} AND LINK_URL = #{linkUrl} AND READ_AT IS NULL
+         ORDER BY NOTIFICATION_ID DESC
+         FETCH FIRST 1 ROWS ONLY
+    </select>
+    <!-- FP-301·D-23 회원의 한 종류 알림 개수를 센다(종류별 상한 확인용). -->
+    <select id="countByType" resultType="long">
+        SELECT COUNT(*) FROM USER_NOTIFICATION WHERE USER_ID = #{userId} AND NOTIFICATION_TYPE_CODE = #{typeCode}
+    </select>
+    <!-- FP-301·D-23 본인 알림 한 건을 지운다(묶기 때 기존 행을 새 행으로 바꾸기 위해 쓴다). -->
+    <delete id="deleteOwned">
+        DELETE FROM USER_NOTIFICATION WHERE USER_ID = #{userId} AND NOTIFICATION_ID = #{notificationId} AND READ_AT IS NULL
+    </delete>
+    <!-- FP-301·D-23 한 종류가 상한을 넘은 만큼 지운다. 읽은 알림을 먼저, 그다음 안 읽은 알림 중 가장 오래된 것부터 지운다. -->
+    <delete id="deleteExcessByType">
+        DELETE FROM USER_NOTIFICATION
+         WHERE NOTIFICATION_ID IN (
+               SELECT NOTIFICATION_ID FROM (
+                   SELECT NOTIFICATION_ID FROM USER_NOTIFICATION
+                    WHERE USER_ID = #{userId} AND NOTIFICATION_TYPE_CODE = #{typeCode}
+                    ORDER BY CASE WHEN READ_AT IS NULL THEN 1 ELSE 0 END, NOTIFICATION_ID
+                    FETCH FIRST #{excess} ROWS ONLY))
+    </delete>
+    <!-- FP-301·D-23 같은 회원에게 가는 알림 생성을 한 번에 하나씩 처리하도록 수신자 회원 행을 잠근다. 잠금이 풀린 뒤의 조회가 먼저 커밋된 알림을 보게 한다. -->
+    <select id="lockRecipient" resultType="long">
+        SELECT USER_ID FROM APP_USER WHERE USER_ID = #{userId} FOR UPDATE
+    </select>
+</mapper>

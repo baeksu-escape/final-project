@@ -1,0 +1,451 @@
+/* UI 리뉴얼 — 큰 분류 화면(GroupHubPage): 큰 제목 → 기능별 넓은 구간(왼쪽 이름표 · 오른쪽 제목/설명/미리보기) */
+
+.hub {
+  display: flex;
+  flex-direction: column;
+}
+
+.hub-hero {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 80px 0 104px;
+  text-align: center;
+}
+
+.hub-hero::before {
+  content: '';
+  position: absolute;
+  inset: -40px 0 auto;
+  z-index: -1;
+  height: 340px;
+  background: radial-gradient(45% 60% at 50% 20%, color-mix(in srgb, var(--acc) 20%, transparent), transparent 70%);
+  filter: blur(24px);
+}
+
+.hub-hero__eyebrow {
+  color: var(--acc);
+  font-size: 17px;
+  font-weight: 800;
+}
+
+.hub-hero__title {
+  max-width: 16em;
+  margin-top: 14px;
+  font-size: clamp(36px, 5.2vw, 72px);
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.045em;
+}
+
+.hub-hero__index {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 44px;
+}
+
+.hub-hero__index a {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 20px;
+  border: 1px solid var(--line2);
+  border-radius: 999px;
+  color: var(--fg2);
+  font-size: 15px;
+  font-weight: 700;
+  text-decoration: none;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.hub-hero__index a:hover {
+  border-color: var(--fg);
+  background: var(--panel);
+}
+
+.hub-hero__index .num {
+  color: var(--mut2);
+  font-size: 13px;
+}
+
+.hub-section {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 48px;
+  padding: 64px 0 112px;
+  border-top: 1px solid var(--line);
+  scroll-margin-top: 140px;
+}
+
+.hub-section__tag {
+  position: sticky;
+  top: 160px;
+  align-self: start;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--fg);
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.hub-section__tag .num {
+  color: var(--acc);
+}
+
+/* 제목·설명·바로가기·미리보기가 모두 같은 왼쪽 선(본문 칸 왼쪽)에서 시작한다. 세로 간격은 아래 margin-top 네 값으로만 정한다
+   (제목 → 설명 16px, 설명 → 바로가기 12px, 바로가기 → 미리보기 32px) */
+.hub-section__body {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  min-width: 0;
+  text-align: left;
+}
+
+.hub-section__title {
+  margin: 0;
+  font-size: clamp(30px, 3.6vw, 48px);
+  font-weight: 800;
+  line-height: 1.25;
+  letter-spacing: -0.04em;
+  word-break: keep-all;
+}
+
+/* 제목 한 줄 — 블록이라 줄마다 왼쪽 선이 같다. 칸이 좁아 다시 접힐 때도 낱말 단위로 고르게 접는다 */
+.hub-section__line {
+  display: block;
+  text-wrap: balance;
+}
+
+/* 제목 → 설명 한두 줄 → 바로가기를 한 덩어리로(간격을 좁게), 미리보기는 그 아래 넉넉히 띄운다 */
+.hub-section__text {
+  max-width: 32em;
+  margin: 16px 0 0;
+  color: var(--fg2);
+  font-size: 17px;
+  line-height: 1.65;
+  word-break: keep-all;
+}
+
+.hub-section__cta {
+  display: inline-flex;
+  align-self: flex-start;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+  color: var(--acc);
+  font-size: 17px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.hub-section__cta span {
+  transition: transform 0.15s;
+}
+
+.hub-section__cta:hover span {
+  transform: translateX(4px);
+}
+
+/* 미리보기 — 화면 폭을 크게 쓰는 둥근 판 */
+.hub-preview {
+  position: relative;
+  width: 100%;
+  margin-top: 32px;
+  padding: 56px clamp(24px, 5vw, 72px);
+  border-radius: 32px;
+  background: var(--panel);
+}
+
+.hub-preview__pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 32px;
+}
+
+.hub-preview__pair p {
+  color: var(--mut);
+  font-size: 15px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.hub-preview__rings {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-around;
+  gap: 32px;
+}
+
+.hub-preview__heat {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.hub-preview__heat i {
+  aspect-ratio: 1;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--bad) calc(var(--v) * 85% + 8%), var(--panel2));
+  opacity: 0;
+  transform: scale(0.6);
+  transition: opacity 0.4s, transform 0.4s;
+  transition-delay: calc(var(--i) * 18ms);
+}
+
+.hub-preview.is-in .hub-preview__heat i {
+  opacity: 1;
+  transform: none;
+}
+
+/* 등장 — 흐릿하게 아래에서 떠올라 선명해진다 */
+[data-hub-reveal] {
+  opacity: 0;
+  filter: blur(10px);
+  transform: translateY(36px);
+  transition: opacity 0.9s cubic-bezier(0.2, 0.8, 0.2, 1), transform 0.9s cubic-bezier(0.2, 0.8, 0.2, 1), filter 0.9s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+[data-hub-reveal].is-in {
+  opacity: 1;
+  filter: none;
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-hub-reveal] { opacity: 1; filter: none; transform: none; }
+}
+
+@media (max-width: 900px) {
+  .hub-hero {
+    padding: 40px 0 56px;
+  }
+
+  .hub-section {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+    padding: 48px 0 72px;
+  }
+
+  .hub-section__tag {
+    position: static;
+  }
+
+  .hub-preview {
+    padding: 48px 20px 28px;
+  }
+
+  .hub-preview__pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .hub-preview__heat {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+  }
+}
+
+/* 시뮬레이터 미리보기(자동 재생) */
+.hub-sim {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: 32px;
+  align-items: center;
+  margin-bottom: 40px;
+}
+
+.hub-sim__control > span,
+.hub-sim__result > span {
+  color: var(--mut);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.hub-sim__control b {
+  display: block;
+  margin: 6px 0 16px;
+  font-size: 44px;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+}
+
+.hub-sim__track {
+  height: 14px;
+  border-radius: 999px;
+  background: var(--panel2);
+}
+
+.hub-sim__track i {
+  position: relative;
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--acc);
+  transition: width 0.9s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.hub-sim__track i::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: -14px;
+  width: 28px;
+  height: 28px;
+  margin-top: -14px;
+  border-radius: 50%;
+  background: var(--panel);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
+}
+
+.hub-sim__result {
+  display: flex;
+  flex-direction: column;
+  padding: 28px;
+  border-radius: 24px;
+  background: var(--sel);
+}
+
+.hub-sim__result b {
+  color: var(--acc);
+  font-size: 64px;
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.05em;
+}
+
+.hub-sim__result small {
+  margin-left: 4px;
+  font-size: 22px;
+}
+
+.hub-sim__result em {
+  color: var(--mint);
+  font-size: 17px;
+  font-style: normal;
+  font-weight: 800;
+}
+
+/* ---- 재무 진단 미리보기 (N-16·N-21·N-17) — 상세 화면과 같은 모양, 숫자는 모두 tabular-nums ---- */
+.hub-neg { color: var(--bad); }
+.hub-pos { color: var(--mint); }
+
+/* 01 자산·부채 — 상세 화면의 반원 게이지(MetricGauge) 3개. 게이지 색·띠는 assetDebt.css의 ad-gauge ad-risk--* 를 그대로 쓴다 */
+.hub-gauges { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-4); }
+.hub-gauge { display: grid; gap: var(--sp-2); padding: var(--sp-4) var(--sp-4) var(--sp-3); border-radius: var(--r); background: var(--panel2); }
+.hub-gauge__head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); margin: 0; color: var(--fg); font-size: 15px; font-weight: 700; }
+.hub-gauge__head .chip { padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+.hub-gauge .ad-gauge__svg { max-width: 200px; }
+.hub-gauge__sub { margin: 0; text-align: center; }
+
+/* 02 현금흐름 — 최근 12개월 월 소득 막대. --h(높이 %)·--i(순번)는 JSX 계산값 */
+.hub-bars { display: grid; gap: var(--sp-5); }
+.hub-bars__plot { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); align-items: end; gap: 6px; height: 200px; }
+.hub-bars__col { display: grid; grid-template-rows: 1fr auto; align-items: end; justify-items: center; gap: 8px; height: 100%; min-width: 0; }
+.hub-bars__bar { display: block; width: min(100%, 40px); height: var(--h); border-radius: 6px 6px 2px 2px;
+  background: color-mix(in srgb, var(--pri) 24%, var(--panel)); transform-origin: bottom; }
+.hub-bars__bar.is-last { background: var(--pri); }
+.hub-bars__bar.is-short { background: var(--bad); }
+.hub-preview.is-in .hub-bars__bar { animation: hub-bar-rise .9s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; animation-delay: calc(var(--i) * 30ms); }
+@keyframes hub-bar-rise { from { transform: scaleY(0); } }
+.hub-bars__label { color: var(--mut2); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.hub-bars__label.is-last { color: var(--fg); font-weight: 700; }
+
+/* 숫자 두 칸 요약(현금흐름·시나리오 공통) — 이름 작게 위, 큰 숫자 아래 */
+.hub-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-3); margin: 0; }
+.hub-facts > div { display: grid; gap: 4px; padding: var(--sp-4) var(--sp-5); border-radius: var(--r); background: var(--panel2); }
+.hub-facts dt { color: var(--mut); font-size: 14px; font-weight: 600; }
+.hub-facts dd { margin: 0; color: var(--fg); font-size: 24px; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
+.hub-facts dd.hub-neg { color: var(--bad); }
+.hub-facts dd.hub-pos { color: var(--mint); }
+
+/* 03 시나리오 — 지금 소득 사용 비율 막대 → 상황 4개 한 달 남는 돈 → 앞으로 12개월 요약 */
+.hub-scn { display: grid; gap: var(--sp-5); }
+.hub-scn__now { display: grid; gap: var(--sp-2); }
+.hub-scn__label { margin: 0; color: var(--fg2); font-size: 15px; font-weight: 600; }
+.hub-scn__label b { color: var(--fg); font-variant-numeric: tabular-nums; }
+.hub-scn__bar { display: flex; gap: 3px; height: 12px; }
+.hub-scn__bar i { display: block; width: var(--w); min-width: 0; border-radius: 4px; background: color-mix(in srgb, var(--pri) 40%, var(--panel)); }
+.hub-scn__bar i.is-left { background: var(--mint); }
+.hub-scn__bar i.is-over { background: var(--bad); }
+.hub-scn__legend { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px var(--sp-4); margin: 0; color: var(--fg2); font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.hub-scn__list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-2); margin: 0; padding: 0; list-style: none; }
+.hub-scn__list li { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); min-width: 0; padding: var(--sp-3) var(--sp-4); border-radius: var(--r); background: var(--panel2); }
+.hub-scn__case { display: grid; gap: 2px; min-width: 0; }
+.hub-scn__case b { color: var(--fg); font-size: 15px; }
+.hub-scn__case small { color: var(--mut); font-size: 12.5px; }
+.hub-scn__value { display: grid; justify-items: end; gap: 2px; text-align: right; font-variant-numeric: tabular-nums; }
+.hub-scn__value b { color: var(--fg); font-size: 17px; font-weight: 800; white-space: nowrap; }
+.hub-scn__value b.hub-neg { color: var(--bad); }
+.hub-scn__value small { color: var(--mut); font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+/* 지금 대비 변화 — 줄면 빨강, 늘면 초록(위 회색 규칙보다 뒤에 둬야 이긴다) */
+.hub-scn__value small.hub-neg { color: var(--bad); }
+.hub-scn__value small.hub-pos { color: var(--mint); }
+
+@media (max-width: 900px) {
+  .hub-gauges, .hub-scn__list { grid-template-columns: minmax(0, 1fr); }
+  .hub-bars__plot { height: 160px; gap: 3px; }
+  .hub-bars__label { font-size: 10.5px; }
+}
+@media (max-width: 480px) {
+  .hub-facts { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* 상권 미리보기 — 칸이 물결처럼 깜빡인다 */
+.hub-preview.is-in .hub-preview__heat i {
+  animation: heat-wave 3.2s ease-in-out infinite;
+  animation-delay: calc(var(--i) * 60ms);
+}
+
+@keyframes heat-wave {
+  50% { filter: brightness(1.25) saturate(1.2); transform: scale(0.92); }
+}
+
+@media (max-width: 900px) {
+  .hub-sim {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* 03 비교 분석 미리보기(12/02) — 링 차트 대신 2단: 왼쪽 내 집단 평균 박스(옅은 파랑 면, 16px) | 오른쪽 평균 3줄 + 차이 알약. 색은 토큰, 숫자는 tabular-nums. */
+.peer-prev { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 24px; align-items: stretch; width: 100%; max-width: 760px; margin: 0 auto; font-variant-numeric: tabular-nums; }
+.peer-prev__me { display: grid; align-content: center; gap: 6px; padding: 24px; border-radius: 16px; background: color-mix(in srgb, var(--pri) 7%, var(--panel2)); text-align: left; }
+.peer-prev__me .hint { margin: 0; }
+.peer-prev__score { margin: 0; color: var(--pri); font-size: 40px; font-weight: 800; line-height: 1.1; letter-spacing: -0.03em; }
+.peer-prev__mine { margin: 8px 0 0; padding: 10px 14px; border-radius: 12px; background: var(--panel); color: var(--fg2); font-size: 13px; line-height: 1.5; }
+.peer-prev__mine b { color: var(--fg); font-weight: 800; }
+.peer-prev__mine .peer-prev__top { color: var(--pri); }
+.peer-prev__up { color: var(--mint); font-weight: 700; }
+.peer-prev__down { color: var(--bad); font-weight: 700; }
+.peer-prev__list { display: grid; align-content: center; margin: 0; padding: 0; list-style: none; }
+.peer-prev__list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 64px; padding: 10px 0; border-top: 1px solid var(--line); }
+.peer-prev__list li:last-child { border-bottom: 1px solid var(--line); }
+.peer-prev__name { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; min-width: 0; text-align: left; }
+.peer-prev__name b { color: var(--fg); font-size: 15px; font-weight: 700; }
+.peer-prev__name small { color: var(--mut); font-size: 13px; }
+.peer-prev__diff { min-width: 80px; padding: 5px 10px; border-radius: 999px; background: var(--panel2); color: var(--fg2); font-size: 14px; font-weight: 800; text-align: center; white-space: nowrap; }
+.peer-prev__diff.is-up { background: var(--ok-bg); color: var(--mint); }
+.peer-prev__diff.is-down { background: color-mix(in srgb, var(--bad) 10%, var(--panel)); color: var(--bad); }
+@media (max-width: 640px) {
+  .peer-prev { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+}
+
+/* 함께 보면 좋아요 + 슬로건(12/02) — 분류 소개 화면 맨 아래. 카드 2개(흰 면, 둥근 모서리) 아래 큰 슬로건. */
+.hub-more { display: grid; gap: 20px; width: min(1100px, 100% - 48px); margin: 56px auto 24px; }
+.hub-more__title { margin: 0; color: var(--fg); font-size: 22px; font-weight: 800; letter-spacing: -0.02em; }
+.hub-more__cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.hub-more__card { position: relative; display: grid; gap: 6px; padding: 24px 56px 24px 28px; border-radius: 24px; background: var(--panel); color: inherit; text-decoration: none; transition: transform .15s, box-shadow .15s; }
+.hub-more__card:hover { box-shadow: var(--shadow); transform: translateY(-2px); }
+.hub-more__card:focus-visible { outline: 2px solid var(--pri); outline-offset: 2px; }
+.hub-more__card b { color: var(--fg); font-size: 18px; font-weight: 800; }
+.hub-more__card span { color: var(--mut); font-size: 14px; line-height: 1.5; }
+.hub-more__card i { position: absolute; top: 50%; right: 24px; color: var(--pri); font-size: 28px; font-style: normal; transform: translateY(-50%); }
+.hub-more__accent { color: var(--pri); }
+.hub-more__slogan { margin: 32px 0 16px; color: var(--fg); font-size: clamp(26px, 4vw, 40px); font-weight: 800; line-height: 1.3; letter-spacing: -0.03em; text-align: center; }
+@media (max-width: 720px) {
+  .hub-more { width: calc(100% - 32px); margin-top: 40px; }
+  .hub-more__cards { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) { .hub-more__card { transition: none; } .hub-more__card:hover { transform: none; } }
