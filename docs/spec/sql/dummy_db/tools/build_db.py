@@ -771,7 +771,7 @@ def build_seed_rows(source, tables, base_rows, keys, demo_password=None):
         add('SCORE_BAND_OFFER',offer)
     if demo_password is not None:
         # N-01-5 관리자 시연 계정: 더미 회원을 바꾸지 않고 새 행으로 추가한다. 회원 데이터 행(동의·소득 등)은 만들지 않는다.
-        admin_name, admin_email = '시연 관리자', 'demo-admin@avenue.example'
+        admin_name, admin_email = '시연 관리자', 'avenuedemoadmin@gmail.com'
         add('APP_USER', dict(USER_ID=max(ids.values())+1, LOGIN_ID=DEMO_ADMIN_LOGIN_ID, PASSWORD_HASH=bcrypt_hash(demo_password),
             NICKNAME='시연관리자', NAME_ENC=encrypt_text(admin_name,aes_key), PHONE_ENC=None, PHONE_HMAC=None,
             EMAIL_ENC=encrypt_text(admin_email,aes_key), EMAIL_HMAC=search_hmac(admin_email,'email',hmac_key),
