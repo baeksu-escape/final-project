@@ -27,6 +27,7 @@
 
 /* 오류 — 빨간 상자 없이 칸 아래 차분한 12px 글자 */
 .fin-form .field-error,
+.alt-data-consent .field-error,
 .fin-form .auth-form__error,
 .fin-form .login-page__social-message {
   padding: 0;
