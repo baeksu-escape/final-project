@@ -109,6 +109,8 @@ export default function AltDataImport({ baseMonth, imported, onImported, onDisco
   const consentOpen = consentSource !== null || bulkConsent !== null
   useEffect(() => {
     onConsentOpenChange?.(consentOpen)
+    // 창이 열린 채 화면이 사라져도 [다음] 버튼이 계속 막히지 않게 닫힘으로 돌려놓는다.
+    return () => onConsentOpenChange?.(false)
   }, [consentOpen, onConsentOpenChange])
   // [동의하고 불러오기]를 누르면, 그리고 다 불러오면 아래 [다음] 버튼까지 부드럽게 내려간다(버튼 줄이 없으면 이 영역 끝까지)
   useEffect(() => {
