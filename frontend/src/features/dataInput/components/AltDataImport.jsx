@@ -82,7 +82,7 @@ function findActiveConsent(consents, source) {
 // imported: { [종류 key]: { importedAt, rows } }   onImported(key, { importedAt, rows }): 불러오기에 성공하면 부모에 알린다.
 // onDisconnected(key): [연결 해제]에 성공하면 부모에 알린다(부모는 그 종류의 표와 완료 현황을 비운다).
 // FP-322 lockedMessage: 값이 있으면 읽기 전용 — 그 안내를 보이고 동의·불러오기·연결 해제를 모두 막는다(직군 변경 중에는 서버에 바로 반영되지 않게).
-export default function AltDataImport({ baseMonth, imported, onImported, onDisconnected, lockedMessage = '' }) {
+export default function AltDataImport({ baseMonth, imported, onImported, onDisconnected, onConsentOpenChange, lockedMessage = '' }) {
   const [pendingKey, setPendingKey] = useState(null)
   const [errors, setErrors] = useState({})
   const [notices, setNotices] = useState({})
@@ -105,6 +105,11 @@ export default function AltDataImport({ baseMonth, imported, onImported, onDisco
   const sectionRef = useRef(null)
   const progressRef = useRef(null)
   const bulkConsentFormRef = useRef(null)
+  // 동의 창이 열려 있는 동안 위쪽 화면이 [다음]을 막을 수 있게 열림 여부를 알려 준다.
+  const consentOpen = consentSource !== null || bulkConsent !== null
+  useEffect(() => {
+    onConsentOpenChange?.(consentOpen)
+  }, [consentOpen, onConsentOpenChange])
   // [동의하고 불러오기]를 누르면, 그리고 다 불러오면 아래 [다음] 버튼까지 부드럽게 내려간다(버튼 줄이 없으면 이 영역 끝까지)
   useEffect(() => {
     if (bulkStatus === null) return

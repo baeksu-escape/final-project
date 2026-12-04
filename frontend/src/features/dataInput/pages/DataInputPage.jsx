@@ -92,6 +92,8 @@ export default function DataInputPage() {
     [sections],
   )
   const [loading, setLoading] = useState(true)
+  // 6단계 정보 제공 동의 창이 열려 있으면 [다음]을 막는다.
+  const [altConsentOpen, setAltConsentOpen] = useState(false)
   const [loadError, setLoadError] = useState('')
   const [status, setStatus] = useState(null)
   const [savedAt, setSavedAt] = useState(null)
@@ -700,12 +702,13 @@ export default function DataInputPage() {
             imported={altData}
             onImported={handleAltImported}
             onDisconnected={handleAltDisconnected}
+            onConsentOpenChange={setAltConsentOpen}
             lockedMessage={altDataLockedMessage}
           />
           </div>
           <div className="fin-actions">
             {backButton}
-            <button type="button" className="fin-submit" onClick={handleAltDataNext}>
+            <button type="button" className="fin-submit" onClick={handleAltDataNext} disabled={altConsentOpen}>
               다음
             </button>
           </div>
