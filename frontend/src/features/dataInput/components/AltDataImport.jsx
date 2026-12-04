@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Button, Card, Checkbox, FieldError, Modal, Notice, ProgressBar } from '../../../common/components/index.js'
 import { formatWithComma } from '../../../common/utils/number.js'
 import { agreeConsent, fetchConsents, importAltData, withdrawConsent } from '../api/dataInputApi.js'
@@ -464,8 +465,10 @@ export default function AltDataImport({ baseMonth, imported, onImported, onDisco
         )
       })}
 
-      {/* N-05-9 정보 제공 동의 창 — 제공 기관·불러오는 항목·이용 목적·보관 기간을 보여 주고 [필수] 체크를 받는다. */}
-      <Modal open={consentSource !== null} title={`${consentSource?.label ?? ''} 정보 제공 동의`} onClose={closeConsent}>
+      {/* N-05-9 정보 제공 동의 창 — 제공 기관·불러오는 항목·이용 목적·보관 기간을 보여 주고 [필수] 체크를 받는다.
+          body로 빼서 띄운다 — 6단계 영역 폭에 갇히지 않고 화면 기준으로 넓게 뜬다. */}
+      {createPortal(
+        <Modal open={consentSource !== null} title={`${consentSource?.label ?? ''} 정보 제공 동의`} onClose={closeConsent}>
         {consentSource && (
           <form className="alt-data-consent" onSubmit={handleAgree} noValidate>
             <dl className="alt-data-consent__terms">
@@ -490,24 +493,24 @@ export default function AltDataImport({ baseMonth, imported, onImported, onDisco
               error={consentError}
             />
             {/* FP-227 필수 동의에 체크하기 전에는 [동의하고 불러오기]를 꺼 두고 안내를 보인다(위 오류 문구는 안전장치로만 남긴다). */}
-            {!consentChecked && <p className="hint">필수 동의에 체크하면 불러올 수 있습니다.</p>}
+            <p className={`hint${consentChecked ? ' alt-data-consent__hint--done' : ''}`} aria-hidden={consentChecked}>
+              필수 동의에 체크하면 불러올 수 있습니다.
+            </p>
             <Button type="submit" variant="primary" disabled={pendingKey !== null || !consentChecked}>
               동의하고 불러오기
             </Button>
             <Button onClick={closeConsent}>취소</Button>
           </form>
         )}
-      </Modal>
+      </Modal>,
+        document.body,
+      )}
 
       {/* FP-260 N-05-9 일괄 불러오기 동의 창 — 동의가 없는 종류만 모아 종류별 창과 같은 항목·문구로 보여 주고, 종류마다 [필수] 체크를 받는다. */}
-      <Modal open={bulkConsent !== null} title={`정보 제공 동의 (${bulkConsentKeys.length}개)`} onClose={closeBulkConsent}>
+      {createPortal(
+        <Modal open={bulkConsent !== null} title={`정보 제공 동의 (${bulkConsentKeys.length}개)`} onClose={closeBulkConsent}>
         {bulkConsent && (
           <form ref={bulkConsentFormRef} className="alt-data-consent" onSubmit={handleBulkAgree} noValidate>
-            <Checkbox
-              label="[필수] 아래 기관의 정보 제공에 모두 동의합니다."
-              checked={bulkConsentAll}
-              onChange={toggleAllBulkConsent}
-            />
             {bulkConsent.needConsent.map((source) => (
               <div key={source.key}>
                 <dl className="alt-data-consent__terms">
@@ -529,14 +532,24 @@ export default function AltDataImport({ baseMonth, imported, onImported, onDisco
                 />
               </div>
             ))}
-            {!bulkConsentAll && <p className="hint">필수 동의에 모두 체크하면 불러올 수 있습니다.</p>}
+            {/* 모두 체크해도 자리는 남겨 두어 버튼이 위아래로 흔들리지 않게 한다. */}
+            <p className={`hint${bulkConsentAll ? ' alt-data-consent__hint--done' : ''}`} aria-hidden={bulkConsentAll}>
+              필수 동의에 모두 체크하면 불러올 수 있습니다.
+            </p>
+            <Checkbox
+              label="[필수] 위 기관의 정보 제공에 모두 동의합니다."
+              checked={bulkConsentAll}
+              onChange={toggleAllBulkConsent}
+            />
             <Button type="submit" variant="primary" disabled={busy || !bulkConsentAll}>
               동의하고 불러오기
             </Button>
             <Button onClick={closeBulkConsent}>취소</Button>
           </form>
         )}
-      </Modal>
+      </Modal>,
+        document.body,
+      )}
     </section>
   )
 }
