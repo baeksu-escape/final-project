@@ -68,6 +68,7 @@ export default function AssetDebtRatios({ result, statusKey, blankLabels = [] })
     <section className={`ad-overall ad-risk--${overall}`} aria-label="건전성 진단 종합">
       <div className="ad-overall__text">
         <h2>건전성 진단</h2>
+        {/* N-16-3 비어 있는 입력 항목만 종합 진단 안내에 표시한다. */}
         <p>{messageKey === 'unavailable' && blankLabels.length > 0 ? `판단할 수 있는 지표가 부족해요. ${blankLabels.join('·')} 입력값을 확인해 주세요.` : OVERALL_MESSAGES[messageKey] ?? OVERALL_MESSAGES.unavailable}</p>
         {incomplete && <p className="ad-hint">계산할 수 없는 지표는 빼고 보여 드려요.</p>}
       </div>
