@@ -13,8 +13,12 @@ export function readTheme() {
 
 // 테마를 html에 적용하고 저장한다. 화이트는 data-theme을 지워 기본값을 쓴다.
 export function applyTheme(theme) {
+  // 테마 색이 한꺼번에 바뀌도록 잠시 전환 효과를 끄고 두 프레임 뒤 복원한다.
+  document.documentElement.classList.add('theme-switching')
   if (theme === 'dark') document.documentElement.dataset.theme = 'dark'
   else delete document.documentElement.dataset.theme
+  void document.documentElement.offsetWidth
+  requestAnimationFrame(() => requestAnimationFrame(() => document.documentElement.classList.remove('theme-switching')))
   try {
     localStorage.setItem(THEME_KEY, theme)
   } catch {

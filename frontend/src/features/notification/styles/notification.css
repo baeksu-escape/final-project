@@ -22,4 +22,5 @@
 .nt-item__time { font-size: 11.5px; font-weight: 400; color: var(--mut); }
 .nt-panel__actions { display: flex; align-items: center; gap: var(--sp-3); }
 .nt-all-link::after { content: none; }
+.nt-panel .nt-all-link { font-weight: 400; }
 .nt-more { display: flex; justify-content: center; padding-top: var(--sp-3); }

@@ -790,12 +790,6 @@
   color: var(--pri);
 }
 
-/* ===== 6단계 대안 데이터 — 불러온 뒤에는 화면을 넓혀 5개 기관을 2열 카드로 한눈에 ===== */
-.fin-form.data-input-page:has(.alt-data-source.is-imported) {
-  grid-template-columns: minmax(0, 1fr) 280px;
-  max-width: 1200px;
-}
-
 .fin-form .alt-data {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
@@ -1004,6 +998,12 @@
 .data-input-page .text-input__control,
 .data-input-page .text-input__control::placeholder {
   text-align: left;
+}
+
+/* N-05-5 목록 항목의 글자 입력과 안내 문구는 금액 칸처럼 오른쪽에 맞춘다. */
+.data-input-page .editable-list__item .text-input__control,
+.data-input-page .editable-list__item .text-input__control::placeholder {
+  text-align: right;
 }
 
 .data-input-page .date-select__part .text-input__control,

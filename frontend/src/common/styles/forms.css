@@ -16,6 +16,10 @@ body {
   outline-offset: 2px;
 }
 
+html.theme-switching *,
+html.theme-switching *::before,
+html.theme-switching *::after { transition: none !important; }
+
 @media (prefers-reduced-motion: reduce) {
   * {
     transition: none !important;
