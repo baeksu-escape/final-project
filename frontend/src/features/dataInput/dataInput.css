@@ -714,6 +714,39 @@
   gap: 12px;
 }
 
+/* 동의 창은 body로 띄워 .fin-form 밖에 있으므로, 이 화면의 알약 버튼 모양(finForm.css)을 창 안 버튼에 그대로 입힌다 */
+.alt-data-consent .button {
+  min-height: 44px;
+  padding: 0 20px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--fg);
+  font-size: 14.5px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.alt-data-consent .button:hover:not(:disabled) {
+  border-color: var(--line2);
+  background: var(--panel2);
+}
+
+.alt-data-consent .button--primary,
+.alt-data-consent .button--primary:hover:not(:disabled) {
+  border: 0;
+  color: var(--pri-fg);
+}
+
+.alt-data-consent .button--primary {
+  background: var(--pri);
+}
+
+.alt-data-consent .button--primary:hover:not(:disabled) {
+  background: var(--pri2);
+}
+
 /* 모두 동의하면 안내 문구만 감춘다(자리는 유지해 창 높이가 변하지 않게) */
 .alt-data-consent__hint--done {
   visibility: hidden;
