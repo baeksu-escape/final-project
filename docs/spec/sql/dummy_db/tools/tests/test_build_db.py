@@ -573,8 +573,8 @@ class FullSourceTests(unittest.TestCase):
             self.assertEqual(len(admin),1);admin=admin[0]
             self.assertEqual(admin['USER_ID'],max(int(m['member_id'][3:]) for m in members)+1)
             self.assertEqual((admin['LOGIN_ID'],admin['BIRTH_YEAR'],admin['WORKER_TYPE_CODE'],admin['PHONE_ENC'],admin['DUMMY_YN']),('demo_admin',None,None,None,'Y'))
-            self.assertEqual(db.decrypt_text(admin['EMAIL_ENC'],{'v1':TEST_AES}),'demo-admin@avenue.example')
-            self.assertEqual(admin['EMAIL_HMAC'],db.search_hmac('demo-admin@avenue.example','email',TEST_HMAC))
+            self.assertEqual(db.decrypt_text(admin['EMAIL_ENC'],{'v1':TEST_AES}),'avenuedemoadmin@gmail.com')
+            self.assertEqual(admin['EMAIL_HMAC'],db.search_hmac('avenuedemoadmin@gmail.com','email',TEST_HMAC))
             self.assertTrue(bcrypt.checkpw(TEST_PASSWORD.encode(),admin['PASSWORD_HASH'].encode()))
             for name,table_rows in demo_rows.items():
                 if name!='APP_USER':self.assertFalse(any(r.get('USER_ID')==admin['USER_ID'] for r in table_rows),name)
