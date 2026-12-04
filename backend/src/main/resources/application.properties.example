@@ -1,0 +1,89 @@
+# Avenue 백엔드 설정 견본 — 이 파일을 같은 폴더에 application.properties로 복사해 쓴다. application.properties는 커밋하지 않는다(.gitignore).
+# 비밀값(DB 비밀번호, JWT 키, 개인정보 AES·HMAC 키)은 이 파일에 값으로 적지 않는다. 아래처럼 ${환경변수} 자리로 두고 환경변수로 넣는다.
+# 팀 개발 키는 디스코드 비공개 채널의 env 파일 값을 쓴다(docs/spec/sql/dummy_db/README.md 「팀 개발 키로 시드 만들기」). 더미 시드와 같은 키여야 복호화·검색이 맞는다.
+
+# ---- DB (Oracle) — 각자 채운다. 비밀번호는 환경변수로 넣는 것을 권장한다 ----
+spring.datasource.url=
+spring.datasource.username=
+spring.datasource.password=
+spring.datasource.driver-class-name=oracle.jdbc.OracleDriver
+
+# ---- MyBatis — mapper XML 위치(resources/mapper/<도메인>/*.xml) ----
+mybatis.mapper-locations=classpath:mapper/**/*.xml
+
+# ---- FP-87 인증 (avenue.auth.*) ----
+# JWT 서명 키: Base64, 디코딩 후 32바이트 이상. 값은 환경변수 AVENUE_JWT_SECRET로만 넣는다.
+avenue.auth.jwt.secret=${AVENUE_JWT_SECRET}
+# 액세스 토큰 유효 시간(분)
+avenue.auth.jwt.expires-minutes=60
+# 이메일 인증코드 보내는 방식: LOG(서버 로그, 개발용) | FIXED(정해진 코드) | SMTP(실제 메일)
+avenue.auth.email.mode=LOG
+# FIXED일 때만 쓰는 고정 인증코드
+avenue.auth.email.fixed-code=
+# SMTP일 때 보내는 사람 주소. 메일 서버 설정은 spring.mail.*를 환경변수(SPRING_MAIL_HOST, SPRING_MAIL_PORT, SPRING_MAIL_USERNAME, SPRING_MAIL_PASSWORD)로 넣는다.
+# FP-295 비워 두면 보내는 계정(spring.mail.username = 환경변수 SPRING_MAIL_USERNAME)을 쓴다. 둘 다 없으면 SMTP 모드 서버가 시작할 때 멈춘다.
+avenue.auth.email.from=
+# FP-295 보낸 사람 표시 이름. 비우면 Avenue, 이름 없이 주소만 보내려면 \u0020(공백 한 칸)을 넣는다. from에 "이름 <주소>"가 있으면 그 이름을 쓴다.
+# 표시 이름만 바뀌고, 받는 사람이 보낸 사람을 누르면 실제 주소가 보인다. 개인 주소를 숨기려면 전용 계정으로 SPRING_MAIL_USERNAME·PASSWORD를 바꾼다.
+avenue.auth.email.from-name=
+# FP-295 (선택, 기본값 있음) 같은 이메일로 인증코드를 다시 받기까지 기다릴 초(목적 무관, 0이면 기다리지 않음). 모든 모드에 적용된다.
+avenue.auth.email.resend-wait-seconds=60
+# FP-295 (선택, 기본값 있음) SMTP 모드에서 서비스 전체가 하루(한국 시간 0시부터)에 보낼 인증 메일 수 상한. Gmail 계정 정지를 막는다. LOG·FIXED 모드는 보지 않는다.
+avenue.auth.email.daily-global-limit=300
+# FP-295 SMTP 연결 설정(Gmail 기준: 587 포트 + STARTTLS + 로그인). 서버·포트·계정·앱 비밀번호는 여기 쓰지 않고 위 환경변수 4개로만 넣는다.
+# LOG·FIXED 모드에서는 메일 서버 설정(SPRING_MAIL_HOST)이 없어 이 줄들은 쓰이지 않는다. 시간 제한은 밀리초(연결·읽기·쓰기 5초).
+spring.mail.properties.mail.smtp.auth=true
+spring.mail.properties.mail.smtp.starttls.enable=true
+spring.mail.properties.mail.smtp.starttls.required=true
+spring.mail.properties.mail.smtp.connectiontimeout=5000
+spring.mail.properties.mail.smtp.timeout=5000
+spring.mail.properties.mail.smtp.writetimeout=5000
+# 휴대폰 인증코드 보내는 방식: LOG(서버 로그, 기본) | FIXED(정해진 코드, 시연용). 이메일 설정과 같은 모양이다.
+avenue.auth.phone.mode=LOG
+# FIXED일 때만 쓰는 고정 인증코드(비어 있으면 서버가 시작하지 않는다). STS·Docker 모두 이 파일을 읽으므로 .env에는 따로 적지 않는다.
+avenue.auth.phone.fixed-code=
+# 소셜 로그인: DEV(개발용 가짜 제공자) | REAL(실제 OAuth — Google·카카오·네이버, FP-291)
+avenue.auth.social.mode=DEV
+# 간편 로그인을 마친 뒤 돌려보낼 프론트 콜백 주소. REAL에서는 이 값이 세 제공자의 redirect_uri이므로 각 콘솔에 같은 주소를 등록한다
+# (Google 「승인된 리디렉션 URI」, 카카오 「카카오 로그인 > Redirect URI」, 네이버 「API 설정 > Callback URL」)
+avenue.auth.social.callback-url=http://localhost:5173/oauth/callback
+# FP-291 Google OAuth 클라이언트 ID·시크릿 — 값은 이 파일에 쓰지 않고 환경변수로만 넣는다. 이 두 줄은 그대로 복사한다
+# 환경변수가 없으면 빈 값이 되어 서버는 그대로 켜지고, REAL에서 Google 버튼만 "쓸 수 없음" 안내로 돌아온다(DEV에서는 쓰지 않음)
+avenue.auth.social.google.client-id=${AVENUE_SOCIAL_GOOGLE_CLIENT_ID:}
+avenue.auth.social.google.client-secret=${AVENUE_SOCIAL_GOOGLE_CLIENT_SECRET:}
+# FP-291 카카오(REST API 키·Client Secret — 콘솔 「보안」에서 Client Secret을 켠다)·네이버(Client ID·Client Secret). 위와 같이 환경변수로만 넣고 네 줄은 그대로 복사한다
+# 카카오는 비즈 앱이 아니면 이메일을 주지 않아 가입 화면에서 이메일을 직접 입력·인증한다(닉네임은 닉네임 칸 초안)
+avenue.auth.social.kakao.client-id=${AVENUE_SOCIAL_KAKAO_CLIENT_ID:}
+avenue.auth.social.kakao.client-secret=${AVENUE_SOCIAL_KAKAO_CLIENT_SECRET:}
+avenue.auth.social.naver.client-id=${AVENUE_SOCIAL_NAVER_CLIENT_ID:}
+avenue.auth.social.naver.client-secret=${AVENUE_SOCIAL_NAVER_CLIENT_SECRET:}
+# 다른 팀 경로를 인증 없이 임시로 열어 둔다(쉼표로 구분). 빼려면 인증 담당에게 말한다(backend/README.md).
+avenue.auth.temporary-open-paths=/api/finance/**,/api/diagnosis/**,/api/simulation/**
+
+# ---- CORS — 프론트 개발 서버 주소(쉼표로 여러 개) ----
+avenue.cors.allowed-origins=http://localhost:5173
+
+# ---- 대안 데이터 모의 연동 (작업 5에서 씀) ----
+# 더미 기관 응답 폴더: 저장소의 docs/spec/sql/dummy_db/external_api를 각자 application.properties에 절대 경로로 지정한다.
+avenue.altdata.source-dir=
+# 더미 응답에 회원 자료가 없을 때: EMPTY(빈 결과) | BORROW(다른 더미 회원 자료를 빌려 씀)
+avenue.altdata.missing-member-mode=EMPTY
+
+# ---- FP-142 점수 계산 서버(FastAPI) — 비워 두면 http://localhost:8000 (한 PC). docker compose로 켜면 compose가 http://fastapi:8000으로 덮어쓴다 ----
+avenue.prediction.base-url=
+
+# ---- FP-181 OpenAI (N-31-2 AI 요약 RPT-04, N-32-2 용어 도우미 자유 질문 HELP-03) — 강사 제공 키 ----
+# 키 값은 이 파일에 쓰지 않는다. 환경변수 OPENAI_API_KEY에만 넣는다(강사 안내: .env 또는 환경변수만). 이 줄은 그대로 복사한다
+# 환경변수가 없으면 빈 값이 되어 백엔드는 그대로 켜지고 두 API만 503 AI_UNAVAILABLE로 답한다. 모델·주소·시간 제한(연결 2초/응답 15초, D-18)은 기본값을 쓴다
+avenue.ai.openai.api-key=${OPENAI_API_KEY:}
+
+# ---- FP-305 Elasticsearch (2차 FP-304 신용 라운지 글 검색) — 기본 꺼짐. 꺼져 있으면 기존 Oracle 검색 그대로다 ----
+# Docker(docker compose)로 켜면 compose가 검색을 켜고 주소를 넘기므로 이 두 값은 쓰이지 않는다.
+# STS로 켤 때만: elasticsearch/README.md대로 8.10.4를 띄운 뒤 true로 바꾼다(Docker로 띄운 검색 서버면 url을 http://localhost:19200으로).
+# 개발·시연용 서버는 보안을 끄고 띄워 비밀번호가 없다
+avenue.search.enabled=false
+avenue.search.url=http://localhost:9200
+
+# ---- 개인정보 암호화 키 (N-02-4) — Base64. AES는 정확히 32바이트, HMAC은 32바이트 이상, 둘은 서로 달라야 한다 ----
+avenue.pii.aes-key=${AVENUE_DEV_AES_KEY}
+avenue.pii.hmac-key=${AVENUE_DEV_HMAC_KEY}

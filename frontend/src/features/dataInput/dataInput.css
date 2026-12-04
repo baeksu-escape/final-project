@@ -1,0 +1,809 @@
+/* N-05 직군 선택·데이터 입력·대안 데이터 불러오기 화면 스타일 — 'Avenue 기능 데모 v2'의 직군 선택(vJob)·데이터 입력(vInput) 기준.
+   기존 className에만 입힌다. 색은 tokens.css 변수만 쓴다. */
+
+/* ===== 공통: 화면 제목·버튼 ===== */
+.job-select-page__title,
+.data-input-page__title {
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.job-select-page__message,
+.data-input-page__job {
+  color: var(--mut);
+}
+
+/* 기본 버튼(데모 .btn-p) */
+.job-select-form__submit,
+.data-input-form__submit,
+.data-input-page__calculate,
+.alt-data-source__import {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 8px 16px;
+  border: 1px solid var(--pri);
+  border-radius: 10px;
+  background: var(--pri);
+  color: var(--pri-fg);
+  font: inherit;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.job-select-form__submit:hover,
+.data-input-form__submit:hover,
+.data-input-page__calculate:hover,
+.alt-data-source__import:hover {
+  border-color: var(--pri2);
+  background: var(--pri2);
+}
+
+.job-select-form__submit:disabled,
+.data-input-form__submit:disabled,
+.data-input-page__calculate:disabled,
+.alt-data-source__import:disabled,
+.alt-data-source__disconnect:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* 보조 버튼(데모 .btn) */
+.alt-data-source__disconnect {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 4px 12px;
+  border: 1px solid var(--line2);
+  border-radius: 10px;
+  background: var(--inp);
+  color: var(--fg2);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.alt-data-source__disconnect:hover {
+  border-color: var(--acc);
+  color: var(--fg);
+}
+
+.alt-data-source__import,
+.alt-data-source__disconnect {
+  align-self: flex-start;
+  min-height: 36px;
+  padding: 4px 12px;
+  font-size: 13px;
+}
+
+/* ===== 직군 선택 (N-05-1) — 직군 3개를 큰 카드로 ===== */
+.job-select-page {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+/* FP-322 직군 변경(마이페이지 모드) 안내 두 줄 — 화면 gap(18px) 대신 문단 간격으로 붙여 한 덩어리로 보이게 한다. */
+.job-select-page__intro {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+
+.job-select-form {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.job-select-form__options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: 18px;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.job-select-form__legend {
+  margin-bottom: 8px;
+  padding: 0;
+  color: var(--mut);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+.job-select-form__option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 88px;
+  padding: 20px;
+  border: 1px solid var(--line2);
+  border-radius: 14px;
+  background: var(--panel);
+  color: var(--fg);
+  font-size: 18px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.job-select-form__text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.job-select-form__text small {
+  color: var(--mut);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.job-select-form__option {
+  transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.2s, border-color 0.2s;
+}
+
+/* 마우스를 올리거나 고른 카드는 살짝 떠오른다(볼록) */
+.job-select-form__option:hover {
+  border-color: var(--vio);
+  transform: translateY(-4px);
+  box-shadow: var(--shadow);
+}
+
+.job-select-form__option:has(input:checked) {
+  border-color: var(--vio);
+  background: var(--sel);
+  transform: translateY(-4px);
+  box-shadow: var(--shadow);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .job-select-form__option { transition: none; }
+}
+
+.job-select-form__option input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  accent-color: var(--vio);
+}
+
+/* ===== 데이터 입력 (N-05) — 왼쪽 입력 카드, 오른쪽 입력 현황(따라옴), 아래 점수 산출 ===== */
+.data-input-page {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.data-input-page > * {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+.data-input-page > .data-input-form,
+.data-input-page > .alt-data {
+  grid-column: 1;
+}
+
+.data-input-page > .input-status {
+  grid-column: 2;
+  grid-row: span 2;
+  position: sticky;
+  top: 12px;
+}
+
+.data-input-page__calculate {
+  justify-self: start;
+}
+
+@media (max-width: 960px) {
+  .data-input-page {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .data-input-page > .data-input-form,
+  .data-input-page > .alt-data,
+  .data-input-page > .input-status {
+    grid-column: 1;
+    grid-row: auto;
+    position: static;
+  }
+}
+
+.data-input-page__loading {
+  padding: 48px 16px;
+  color: var(--mut);
+  text-align: center;
+}
+
+.data-input-page__error,
+.data-input-page__calculate-error,
+.data-input-form__error {
+  color: var(--bad);
+  font-size: 13px;
+}
+
+/* 입력 카드 묶음 */
+.data-input-form {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 18px;
+}
+
+.data-input-form__submit {
+  align-self: flex-start;
+}
+
+/* FP-227 단계 아래 버튼 줄 — 왼쪽 입력 열 너비 안에서 [이전]은 왼쪽 끝, 주 버튼은 오른쪽 끝(가운데는 비움).
+   좁아서 줄이 넘쳐도 오른쪽 묶음은 margin-left: auto로 오른쪽에 붙고 버튼끼리 겹치지 않는다. */
+.data-input-form__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.data-input-form__actions-start,
+.data-input-form__actions-end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.data-input-form__actions-end {
+  margin-left: auto;
+}
+
+/* 고칠 항목 개수 · 덮어쓰기 안내 — 데모 .warnbox */
+.data-input-form__error-summary,
+.data-input-form__overwrite-notice {
+  padding: 12px 14px;
+  border: 1px solid var(--warn-line);
+  border-radius: 10px;
+  background: var(--warn-bg);
+  color: var(--warn-fg);
+  font-size: 13px;
+}
+
+/* 저장됨 — 데모 .okbox */
+.data-input-form__saved {
+  padding: 12px 14px;
+  border: 1px solid var(--ok-line);
+  border-radius: 10px;
+  background: var(--ok-bg);
+  color: var(--ok-fg);
+  font-size: 13px;
+}
+
+.input-section__description,
+.input-section__summary {
+  color: var(--mut2);
+  font-size: 12.5px;
+}
+
+/* FP-227 "없음"·"신용 이력이 없어요" 체크로 잠긴 영역 — 숨기지 않고 흐리게만 보여 준다(새 색 없이 투명도만). 칸·버튼은 disabled다. */
+.input-section__locked {
+  opacity: 0.6;
+}
+
+.input-section__locked button:disabled {
+  cursor: not-allowed;
+}
+
+/* FP-260 잠긴 금액 칸의 빠른 입력 칩 — 자리(높이)만 남기고 보이지 않게 한다. 체크 전후로 폼 높이가 같아 화면이 출렁이지 않는다. */
+.money-quick--locked .money-quick__chips {
+  visibility: hidden;
+}
+
+/* FP-322 잠긴 칸의 '해당 없음'은 금액 칸처럼 오른쪽 정렬(잠긴 숫자·글자·기간·월 칸은 TextInput, 종류 칸은 Select로 그린다). 색은 바꾸지 않는다.
+   선택 칸(대출 종류·고정/변동 등)은 평소('선택하세요'·고른 값)에도 오른쪽 정렬 — 공통 finForm.css의 왼쪽 정렬을 이 화면에서만 덮는다(select 태그로 우선순위를 높임). */
+.data-input-page .text-input__control:disabled, .data-input-page select.select__control { text-align: right; text-align-last: right; }
+
+/* 선택 칸(대출 종류·지출 종류 등)을 펼친 목록도 CSS로 꾸며, 글자가 오른쪽 끝에 붙지 않게 오른쪽 여백을 준다.
+   base-select를 지원하는 브라우저(Chrome·Edge 최신)에서만 적용되고, 그 밖의 브라우저는 기본 목록 그대로다. */
+@supports (appearance: base-select) {
+  .data-input-page select.select__control,
+  .data-input-page select.select__control::picker(select) {
+    appearance: base-select;
+  }
+
+  /* base-select에서는 칸과 항목이 flex로 바뀌어 text-align이 먹지 않으므로 justify-content로 오른쪽에 붙인다 */
+  .data-input-page select.select__control {
+    justify-content: flex-end;
+    gap: var(--sp-2);
+  }
+
+  /* 화살표 왼쪽에 여백을 줘야 선택된 글자가 화살표 옆 오른쪽으로 붙는다(Chromium 151에서 확인) */
+  .data-input-page select.select__control::picker-icon {
+    margin-left: var(--sp-2);
+  }
+
+  .data-input-page select.select__control::picker(select) {
+    padding: var(--sp-1);
+    border: 1px solid var(--line2);
+    border-radius: var(--r-sm);
+    background: var(--inp);
+    box-shadow: var(--shadow);
+  }
+
+  .data-input-page select.select__control option {
+    padding: 10px 24px 10px var(--sp-3);
+    border-radius: var(--r-sm);
+    color: var(--fg);
+    justify-content: flex-end;
+    text-align: right;
+  }
+
+  .data-input-page select.select__control option:hover,
+  .data-input-page select.select__control option:checked {
+    background: var(--sel);
+  }
+
+  .data-input-page select.select__control option::checkmark {
+    display: none;
+  }
+}
+
+/* 불러온 표는 카드 폭 안에서 가로로 스크롤한다(좁은 폭에서 페이지 폭을 넘지 않게). */
+.alt-data-source__scroll {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.input-section__summary {
+  font-family: var(--f-d);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 월별 소득 12칸 — 좁으면 칸 수가 줄어든다(데모 .g2 --min 120px) */
+.input-section__month-rows {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.input-section__month-row {
+  min-width: 0;
+}
+
+/* 입력 진행 단계 = 단계 리모컨(FP-227) — 세로 타임라인. 완료: 초록 체크 · 지금: 파란 번호 뱃지 + 연한 바탕 · 미완료: 연한 회색 번호.
+   번호 동그라미 사이를 1px 세로선으로 잇는다. */
+.input-status {
+  --st-navy: var(--pri);
+  --st-emerald: var(--mint);
+  --st-soft: var(--sel);
+  --st-line: var(--line);
+}
+
+.input-status__saved-at {
+  color: var(--mut2);
+  font-size: 12.5px;
+}
+
+.input-status__list {
+  display: flex;
+  flex-direction: column;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.input-status__item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 6px;
+}
+
+/* 번호 동그라미 사이 세로선(마지막 줄은 없음). 완료한 줄 아래 선은 에메랄드 */
+.input-status__item:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  top: 38px;
+  bottom: -2px;
+  left: 23px;
+  width: 1px;
+  background: var(--st-line);
+}
+
+.input-status__item--done:not(:last-child)::after {
+  background: var(--st-emerald);
+}
+
+/* 줄마다 누르는 버튼 — 번호 동그라미 + 단계 이름 */
+.input-status__step {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: var(--mut2);
+  font: inherit;
+  font-size: 14.5px;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.input-status__step:not([aria-disabled='true']):hover {
+  background: var(--st-soft);
+  color: var(--fg);
+}
+
+.input-status__marker {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 1px solid var(--st-line);
+  border-radius: 50%;
+  background: var(--panel);
+  color: var(--mut2);
+  font-size: 12.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.input-status__item--done .input-status__step {
+  color: var(--fg2);
+}
+
+.input-status__item--done .input-status__marker {
+  border-color: var(--st-emerald);
+  background: var(--st-emerald);
+  color: var(--pri-fg);
+}
+
+/* 지금 단계 — 연한 바탕 하이라이트 + 딥 네이비 번호 뱃지 */
+.input-status__step[aria-current='step'] {
+  background: var(--st-soft);
+  color: var(--fg);
+  font-weight: 600;
+  cursor: default;
+}
+
+.input-status__step[aria-current='step'] .input-status__marker {
+  border-color: var(--st-navy);
+  background: var(--st-navy);
+  color: var(--pri-fg);
+}
+
+.input-status__hint {
+  margin: 0 0 4px 48px;
+  color: var(--mut);
+  font-size: 12px;
+}
+
+/* FP-260 9차 [점수 산출하기]를 막고 있는 단계 — 주의(노랑) 테두리 번호와 주의 색 안내. 색은 tokens.css의 --warn 계열(밝은·어두운 테마 모두 있음). */
+.input-status__item--warn .input-status__marker {
+  border-color: var(--warn);
+  background: var(--warn-bg);
+  color: var(--warn-fg);
+}
+
+.input-status__item--warn .input-status__hint {
+  color: var(--warn-fg);
+  font-weight: 600;
+}
+
+/* FP-260 9차 7단계 — 점수를 내려면 남은 항목 목록(이름·이유 + [이 단계로]) */
+.score-missing {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid var(--warn-line);
+  border-radius: 12px;
+  background: var(--warn-bg);
+  color: var(--warn-fg);
+}
+
+.score-missing__title {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.score-missing__list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.score-missing__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.score-missing__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  font-size: 13px;
+}
+
+.score-missing__item > .button {
+  flex: none;
+}
+
+/* FP-260 10차 7단계 — 저장하지 않은 변경 안내 + [저장하기]. 남은 항목(노랑)과 구분해 카드 안 낮은 상자(파랑 왼쪽 선)로 둔다. */
+.score-unsaved {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--acc);
+  border-radius: 12px;
+  background: var(--panel2);
+  color: var(--fg2);
+}
+
+.score-unsaved__text {
+  margin: 0;
+  font-size: 13px;
+}
+
+.score-unsaved > .button {
+  flex: none;
+}
+
+/* FP-260 10차 [저장하고 7단계로]는 [다음]보다 글자가 길어 [점수 산출하기]와 같은 폭으로 둔다(390 폭에서도 [이전]과 한 줄). */
+.data-input-page .fin-actions .data-input-page__save-return {
+  flex-basis: 180px;
+}
+
+/* 완료 애니메이션 — 단계가 완료되면 초록 동그라미가 톡 튀어나오고, 체크가 그려지고, 아래 세로선이 위에서부터 초록으로 찬다.
+   처음 화면에 들어올 때는 완료된 단계가 위에서부터 차례로(--i) 나타난다. 움직임 줄이기 설정이면 멈춘다. */
+.input-status__item--done .input-status__marker {
+  animation: status-pop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  animation-delay: calc(var(--i, 0) * 70ms);
+}
+
+.input-status__item--done .input-status__marker path {
+  stroke-dasharray: 24;
+  animation: status-check 0.35s ease-out both;
+  animation-delay: calc(var(--i, 0) * 70ms + 0.2s);
+}
+
+.input-status__item--done:not(:last-child)::after {
+  transform-origin: top;
+  animation: status-line 0.4s ease-out both;
+  animation-delay: calc(var(--i, 0) * 70ms + 0.25s);
+}
+
+@keyframes status-pop {
+  0% { transform: scale(0.4); }
+  100% { transform: scale(1); }
+}
+
+@keyframes status-check {
+  from { stroke-dashoffset: 24; }
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes status-line {
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .input-status__item--done .input-status__marker,
+  .input-status__item--done .input-status__marker path,
+  .input-status__item--done:not(:last-child)::after {
+    animation: none;
+  }
+}
+
+/* 누를 수 없는 줄 — 흐리게(이유는 title로 보여 준다) */
+.input-status__step[aria-disabled='true'] {
+  cursor: not-allowed;
+}
+
+/* ===== 대안 데이터 불러오기 (N-05-6·N-05-9) — 5종을 카드로 나란히 ===== */
+.alt-data {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 12px;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+}
+
+.alt-data > :not(.alt-data-source) {
+  grid-column: 1 / -1;
+}
+
+.alt-data__title {
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.alt-data__notice {
+  color: var(--mut2);
+  font-size: 12.5px;
+}
+
+/* 카드 안의 낮은 상자처럼(데모 .sunk) */
+.alt-data .alt-data-source {
+  gap: 8px;
+  padding: 14px;
+  border-radius: 10px;
+  background: var(--panel2);
+}
+
+.alt-data-source .card__title {
+  font-size: 14px;
+}
+
+.alt-data-source .card__body {
+  gap: 8px;
+  overflow-x: auto;
+}
+
+.alt-data-source__consent-date {
+  color: var(--mut2);
+  font-size: 12px;
+}
+
+.alt-data-source__result {
+  color: var(--mint);
+  font-size: 12.5px;
+}
+
+.alt-data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.alt-data-table th {
+  padding: 6px;
+  border-bottom: 1px solid var(--line2);
+  color: var(--mut2);
+  font-weight: 500;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.alt-data-table td {
+  padding: 6px;
+  border-bottom: 1px solid var(--line);
+  font-family: var(--f-d);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* 정보 제공 동의 창 */
+/* 동의 창만 넓게 — 기관 설명이 한두 줄로 보이게 한다. */
+.modal:has(.alt-data-consent) { width: min(640px, 100%); }
+
+.alt-data-consent {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* 모두 동의하면 안내 문구만 감춘다(자리는 유지해 창 높이가 변하지 않게) */
+.alt-data-consent__hint--done {
+  visibility: hidden;
+}
+
+.alt-data-consent__terms {
+  display: grid;
+  grid-template-columns: 96px 1fr;
+  gap: 6px 12px;
+  margin: 0;
+  font-size: 13.5px;
+}
+
+.alt-data-consent__terms dt {
+  color: var(--mut);
+}
+
+.alt-data-consent__terms dd {
+  margin: 0;
+}
+
+/* N-05-7 기간 — 년·개월 두 칸을 한 줄로(FieldControl PeriodInput) */
+.period-input {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.period-input__row {
+  display: flex;
+  gap: 12px;
+}
+
+.period-input__row > .form-field {
+  flex: 1;
+  min-width: 0;
+}
+
+/* 칸 위 이름(재직 기간 년·개월)은 화면 낭독기만 읽고, 눈에는 칸 오른쪽 단위만 보인다 */
+.period-input__row .form-field__label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* N-05-6 전체 불러오기 — 버튼과 진행 상태(종류별 대기·불러오는 중·완료·실패) */
+.alt-data__bulk {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.alt-data__progress {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+
+.alt-data__progress-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.alt-data__progress-list li {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--panel2);
+  color: var(--fg2);
+  font-size: 13px;
+}
+
+.alt-data__progress-list li.is-run b { color: var(--acc); }
+.alt-data__progress-list li.is-done b { color: var(--mint); }
+.alt-data__progress-list li.is-fail b { color: var(--bad); }
+
+.alt-data-bulk__pick {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0 0 8px;
+  padding: 0;
+  border: 0;
+}

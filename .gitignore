@@ -3,6 +3,7 @@ target/
 .mvn/wrapper/maven-wrapper.jar
 !**/src/main/**/target/
 !**/src/test/**/target/
+.vscode
 
 ### Eclipse ###
 .metadata
@@ -81,6 +82,45 @@ release.properties
 ### Windows ###
 Thumbs.db
 Thumbs.db:encryptable
+
+### Frontend (React / Vite) ###
+node_modules/
+dist/
+.env
+.env.local
+.env.*.local
+
+### Python (FastAPI) ###
+__pycache__/
+*.pyc
+.venv/
+venv/
+.ipynb_checkpoints/
+
+### 데이터·모델 파일 (Git에 올리지 않고 드라이브로 공유, 형상 관리자 규칙) ###
+*.csv
+*.xlsx
+*.pkl
+*.joblib
+# 예외: 생성 코드의 정의서·통계 원자료 (7개, 약 480KB)
+!fastapi_server/data_generation/docs/DATA_DICTIONARY.csv
+!fastapi_server/data_generation/field_dictionary.csv
+!fastapi_server/data_generation/reference/**/*.csv
+!fastapi_server/data_generation/reference/statistics/*.xlsx
+
+### Model files (대용량은 공유 드라이브로) ###
+fastapi_server/artifacts/*.pkl
+fastapi_server/artifacts/*.joblib
+# 학습 스크립트(training/)가 모델 옆에 만드는 설명 파일. 학습할 때마다 바뀌는 생성 파일이라 올리지 않는다
+fastapi_server/artifacts/*.meta.json
+# 모델 묶음과 함께 받는 해시 목록. 서버가 켜질 때 joblib을 열기 전에 대조한다(FP-141). 묶음이 바뀌면 같이 바뀌어 올리지 않는다
+fastapi_server/artifacts/SHA256SUMS.txt
+fastapi_server/data/*
+!fastapi_server/data/README.md
+fastapi_server/data_generation/data/
+
+### Claude Code 개인 설정 (.claude/settings.json은 커밋함) ###
+.claude/settings.local.json
 ehthumbs.db
 $RECYCLE.BIN/
 *.stackdump

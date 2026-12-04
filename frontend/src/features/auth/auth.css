@@ -1,0 +1,1317 @@
+/* N-01~N-04 로그인·회원가입·계정 찾기·소셜 연결·마이 페이지 화면 스타일 — 'Avenue 기능 데모 v2'의 로그인(.auth)·가입·찾기·마이 페이지 기준.
+   기존 className에만 입힌다. 색은 tokens.css 변수를 쓰고, 소셜 로그인 버튼만 각 회사의 브랜드 색을 쓴다. */
+
+/* ===== 로그인 전 화면 공통 ===== */
+
+/* 가운데 한 열 — 로그인은 420px, 가입·찾기·연결은 조금 넓게 */
+.auth-page {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+  max-width: 420px;
+  margin: 0 auto;
+  padding-block: 24px 8px;
+}
+
+.signup-page,
+.find-id-page,
+.find-password-page,
+.social-link-page {
+  max-width: 600px;
+}
+
+.auth-page__title {
+  font-size: clamp(26px, 4vw, 34px);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  text-align: center;
+}
+
+.auth-page__message {
+  color: var(--mut);
+  text-align: center;
+}
+
+/* 완료 화면의 [로그인하러 가기] — 데모 기본 버튼(.btn-p) */
+.auth-page__primary-link,
+.auth-form__submit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 8px 16px;
+  border: 1px solid var(--pri);
+  border-radius: 10px;
+  background: var(--pri);
+  color: var(--pri-fg);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.auth-page__primary-link {
+  align-self: center;
+}
+
+.auth-page__primary-link:hover,
+.auth-form__submit:hover {
+  border-color: var(--pri2);
+  background: var(--pri2);
+  color: var(--pri-fg);
+}
+
+.auth-form__submit:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* 입력 묶음 = 데모 카드(.panel) */
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+}
+
+.auth-form > p {
+  color: var(--fg2);
+  font-size: 13.5px;
+}
+
+.auth-form__error,
+.login-page__social-message {
+  color: var(--bad);
+  font-size: 12.5px;
+}
+
+/* 아이디·비밀번호 찾기·회원가입 링크 줄 */
+.auth-links__list {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 18px;
+  margin: 0;
+  padding: 0;
+  font-size: 13px;
+  list-style: none;
+}
+
+.auth-links__link {
+  color: var(--link);
+}
+
+/* 소셜 로그인 — 데모 .social 상자 안에 제공자 버튼 */
+.social-login {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel2);
+}
+
+.social-login__button {
+  flex: 1 1 110px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--line2);
+  border-radius: 999px;
+  background: var(--inp);
+  color: var(--fg);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 400;
+  cursor: pointer;
+}
+
+.social-login__button--google {
+  background: #ffffff;
+  color: #3c4043;
+}
+
+.social-login__button--kakao {
+  border-color: #fee500;
+  background: #fee500;
+  color: #191600;
+}
+
+.social-login__button--naver {
+  border-color: #03c75a;
+  background: #03c75a;
+  color: #ffffff;
+}
+
+.social-callback__message {
+  padding: 48px 16px;
+  color: var(--mut);
+  text-align: center;
+}
+
+/* 이메일 인증 — [인증번호 받기]·[확인]은 보조 버튼 */
+.email-verification {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.email-verification > * {
+  min-width: 0;
+}
+
+.email-verification .form-field {
+  flex: 1 1 200px;
+}
+
+.email-verification__send,
+.email-verification__verify {
+  min-height: 44px;
+  padding: 8px 16px;
+  border: 1px solid var(--line2);
+  border-radius: 10px;
+  background: var(--inp);
+  color: var(--fg2);
+  font: inherit;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.email-verification__send:hover,
+.email-verification__verify:hover {
+  border-color: var(--acc);
+  color: var(--fg);
+}
+
+.email-verification__send:disabled,
+.email-verification__verify:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.email-verification__notice,
+.email-verification__mock-hint {
+  flex-basis: 100%;
+  color: var(--mut2);
+  font-size: 12.5px;
+}
+
+.email-verification__done {
+  flex-basis: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--ok-line);
+  border-radius: 10px;
+  background: var(--ok-bg);
+  color: var(--ok-fg);
+  font-size: 13px;
+}
+
+/* FP-258 2차 비밀번호 칸(PasswordField) — [보기] 버튼을 따로 두므로 Edge 기본 눈 모양만 숨긴다. */
+.password-field input::-ms-reveal {
+  display: none;
+}
+
+/* FP-258 3차 눈 모양 버튼을 칸 안 오른쪽에 둔다. 상자가 입력 칸만 감싸서 아래 오류 문구가 떠도 버튼은 칸 안에 머문다. */
+.password-field__box {
+  position: relative;
+}
+
+/* FP-258 4차 눈 버튼은 값이 있을 때만 보이므로 오른쪽 여백도 그때만 둔다. */
+.password-field--filled .text-input__control {
+  padding-right: 48px;
+}
+
+.password-field__toggle {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--mut);
+  cursor: pointer;
+  transform: translateY(-50%);
+}
+
+.password-field__toggle:hover {
+  color: var(--fg);
+}
+
+.password-field__toggle:focus-visible {
+  outline: 2px solid var(--acc);
+  outline-offset: 1px;
+}
+
+.password-field__toggle:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* FP-258 develop(#166) 반영 — 로그인·가입·찾기 분할 틀(.fin-form) 안에서는 눈 버튼을 #166 모양(둥근 34px, 옅은 회색)에 맞춘다. */
+.fin-form .password-field__toggle {
+  right: 7px;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  color: var(--mut2);
+}
+
+.fin-form .password-field__toggle:hover {
+  color: var(--fg);
+}
+
+.fin-form .password-field--filled .text-input__control {
+  padding-right: 52px;
+}
+
+/* 비밀번호 규칙 — 지킨 규칙은 초록 */
+.password-rules {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: -6px 0 0;
+  padding: 0;
+  color: var(--mut2);
+  font-size: 12.5px;
+  list-style: none;
+}
+
+.password-rules__item::before {
+  content: '○ ';
+}
+
+.password-rules__item--met {
+  color: var(--mint);
+}
+
+.password-rules__item--met::before {
+  content: '● ';
+}
+
+/* ===== 회원가입 입력칸 구조화 (11/18 1차 시연 후속) — 새 클래스만 추가, 프론트 담당 확인 대상 ===== */
+
+/* 칸 + 버튼 한 줄(닉네임·휴대폰·이메일). 좁은 창에서는 두 줄로 내려간다. */
+.signup-form__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.signup-form__row > .form-field {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+/* 휴대폰 010·-, 이메일 @ 같은 고정 글자 */
+.signup-form__fixed {
+  align-self: center;
+  color: var(--mut);
+  font-weight: 500;
+}
+
+/* 휴대폰 가운데·끝 4자리 칸 */
+.signup-form__part {
+  flex: 0 1 88px;
+  width: 88px;
+  min-width: 64px;
+  text-align: center;
+}
+
+/* 이메일 앞부분·직접 입력 도메인 칸 */
+.signup-form__grow {
+  flex: 1 1 140px;
+  min-width: 0;
+}
+
+.signup-email .select__control {
+  flex: 0 1 150px;
+  min-width: 0;
+}
+
+/* FP-258 12차 휴대폰·이메일 묶음(한 상자로 보이는 줄)에 오류가 있으면 상자 테두리를 다른 칸의 오류(forms.css)처럼 빨간 빛 테두리로 한다.
+   분할 틀(.fin-form)은 줄 안 칸의 테두리를 없애므로 줄 상자에 직접 준다. 포커스·마우스 올림보다 앞선다. */
+.fin-form .auth-form .signup-form__row:has(> [aria-invalid='true']) {
+  border-color: var(--bad);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--bad) 22%, transparent);
+}
+
+/* FP-258 12차 좁은 화면(휴대폰 폭)에서는 목록에서 고를 때도 한 줄에 다 들어가지 않아 도메인 글자가 잘리므로, 같은 상자 안에서 줄을 바꿔 놓는다. */
+@media (max-width: 480px) {
+  .fin-form .signup-email .signup-form__row:has(> input, > select) {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+}
+
+/* 휴대폰·이메일 묶음 — 줄 사이 간격 */
+.phone-verification,
+.signup-email {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* [중복 확인]·[인증번호 받기]·[확인] — 이메일 [인증코드 받기]와 같은 보조 버튼 */
+.signup-form__check {
+  min-height: 44px;
+  padding: 8px 16px;
+  border: 1px solid var(--line2);
+  border-radius: 10px;
+  background: var(--inp);
+  color: var(--fg2);
+  font: inherit;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.signup-form__check:hover {
+  border-color: var(--acc);
+  color: var(--fg);
+}
+
+.signup-form__check:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* 휴대폰 개발용 mock 인증번호 안내 */
+.phone-verification__notice {
+  color: var(--mut2);
+  font-size: 12.5px;
+}
+
+/* ===== 11/18 화면 확인 후속 — 새 클래스, 프론트 담당 확인 대상 ===== */
+
+/* 칸 아래 성공·안내 문구 — 공통 .field-error(실패)와 같은 모양(글자 크기·간격·상자 없음)이고 색만 다르다.
+   안내(인증번호 보냄 등)는 기본 글자색, --success(사용할 수 있는 닉네임·비밀번호 일치·인증 완료)는 초록. */
+.auth-message {
+  margin: 0;
+  color: var(--fg);
+  font-size: 12.5px;
+}
+
+.auth-message--success {
+  color: var(--ok-fg);
+}
+
+/* 칸 + 칸 밖 문구 묶음(닉네임·비밀번호 확인) — 문구가 TextInput 안 오류와 같은 간격(.form-field gap 5px)에 놓이게 한다. */
+.auth-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+/* 로그인 화면 [로그인]·[회원가입] 좌우 한 줄(같은 너비). 아주 좁은 창(360px 미만)에서만 위아래로 쌓는다. */
+.login-form__actions {
+  display: flex;
+  gap: 14px;
+}
+
+.login-form__actions > * {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+@media (max-width: 359px) {
+  .login-form__actions {
+    flex-direction: column;
+  }
+}
+
+/* 아이디 찾기 결과 — 데모 .okbox */
+.find-id-result {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--ok-line);
+  border-radius: 10px;
+  background: var(--ok-bg);
+  color: var(--ok-fg);
+}
+
+.find-id-result__login-id {
+  font-family: var(--f-d);
+  font-size: 18px;
+}
+
+.find-id-result .auth-page__primary-link {
+  align-self: flex-start;
+}
+
+/* 소셜 첫 연결 — 기존 계정 연결 / 새로 가입 선택 */
+.social-link-page__choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  gap: 12px;
+}
+
+.social-link-page__choice {
+  min-height: 56px;
+  padding: 12px 16px;
+  border: 1px solid var(--line2);
+  border-radius: 12px;
+  background: var(--panel);
+  color: var(--fg);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.social-link-page__choice:hover {
+  border-color: var(--vio);
+}
+
+/* ===== 마이 페이지 (N-04) — 내 정보(넓게) + 계정 관리, 아래로 진단 내역·탈퇴 ===== */
+
+.my-page {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+  align-items: start;
+}
+
+.my-page > * {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+/* FP-259 4차 탭 줄([진단내역 | 내정보])은 두 열을 합친 전체 폭으로 늘린다(공통 .segmented는 inline-flex라 글자 폭만 차지한다). */
+.my-page > .segmented {
+  display: flex;
+}
+
+/* [내정보] 탭 내용 — 탭 줄 아래에 내 정보(넓게 2칸) + 계정 관리(1칸)를 나란히 두고 윗선을 맞춘다. 좁은 화면은 위아래로 쌓는다.
+   FP-259 5차 내 정보는 늘 자기 내용 높이만 갖고, 계정 관리만 줄 높이만큼 늘어난다.
+   평소에는 두 카드 높이가 같고, [회원 탈퇴] 폼을 펼치면 오른쪽만 길어진다. */
+.my-profile-tab {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 24px;
+  align-items: stretch;
+}
+
+.my-profile-tab > .my-profile-card {
+  align-self: start;
+}
+
+.my-profile-tab .card__body {
+  flex: 1;
+}
+
+@media (max-width: 960px) {
+  .my-profile-tab {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* FP-259 15차 넓은 화면은 계정 관리 열을 넓혀(3:2) 새 이메일 칸이 주소를 더 보이게 한다.
+   1200부터 넣으면 가린 이메일이 줄바꿈되어 내 정보 높이가 출렁이므로 1280부터 적용한다. */
+@media (min-width: 1280px) {
+  .my-profile-tab {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  }
+}
+
+.my-page__title {
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.my-page__error {
+  color: var(--bad);
+  font-size: 13px;
+}
+
+.my-page__loading {
+  padding: 48px 16px;
+  color: var(--mut);
+  text-align: center;
+}
+
+/* 내 정보 — 항목을 칸으로 나열(데모 dl.g2).
+   FP-259 넓은 화면은 3열로 고정한다(자동 칸이면 4열이 되어 휴대폰 번호 같은 긴 값이 좁아졌다). 좁은 화면은 2열. */
+.my-profile-card__list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+
+@media (max-width: 560px) {
+  .my-profile-card__list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.my-profile-card__item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.my-profile-card__label {
+  color: var(--mut2);
+  font-size: 12.5px;
+}
+
+.my-profile-card__value {
+  margin: 0;
+  font-family: var(--f-d);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.my-profile-card__unmasked {
+  color: var(--mut2);
+  font-size: 12.5px;
+}
+
+/* FP-259 6차 내 정보 제목 줄 — 제목 왼쪽, [표시]·[숨기기]·[가림 해제] 오른쪽 끝, 원래 값 안내는 그 버튼 왼쪽에 한 줄로.
+   줄 높이를 버튼 높이(36px)로 고정해 원래 값을 펼치거나 가려도 카드 높이가 변하지 않는다.
+   제목 아래 간격은 카드 기본 제목 간격(--sp-4)과 같게 맞춘다(카드 본문 간격은 --sp-3). */
+.my-profile-card__head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 36px;
+  margin-bottom: calc(var(--sp-4) - var(--sp-3));
+}
+
+.my-profile-card__head .card__title {
+  flex: none;
+}
+
+.my-profile-card__head .my-profile-card__unmasked {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.my-profile-card__head .my-profile-card__unmask {
+  flex: none;
+  align-self: center;
+  margin-left: auto;
+}
+
+/* 좁은 화면에서는 안내 문구만 제목 아래 줄로 내린다(버튼은 제목 줄 오른쪽에 그대로). */
+@media (max-width: 560px) {
+  .my-profile-card__head {
+    flex-wrap: wrap;
+  }
+
+  .my-profile-card__head .my-profile-card__unmasked {
+    order: 3;
+    flex-basis: 100%;
+    text-align: left;
+    white-space: normal;
+  }
+
+  /* FP-259 14차 가린 상태(빈칸)에서도 안내 한 줄 자리를 남겨 [표시] 전후 카드 높이를 같게 한다. */
+  .my-profile-card__head .my-profile-card__unmasked {
+    min-height: 1.5em;
+    line-height: 1.5;
+  }
+
+  /* FP-259 14차 이메일(5번째 항목)은 한 줄 전체를 써서 가린 값·원래 값 모두 단어 중간에서 끊기지 않게 한다. */
+  .my-profile-card__item:nth-child(5) {
+    grid-column: 1 / -1;
+  }
+}
+
+.my-profile-card__unmask-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel2);
+}
+
+/* 마이 페이지·계정 관리 보조 버튼들 — 데모 .btn.btn-s */
+.my-profile-card__unmask,
+.my-profile-card__unmask-submit,
+.my-profile-card__unmask-cancel,
+.account-manage-card__nickname,
+.account-manage-card__email,
+.account-manage-card__password,
+.account-manage-card__data-input,
+.account-manage-card__job-type,
+.account-form__submit,
+.account-form__cancel,
+.account-form__check,
+.withdrawal-card__open {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 4px 12px;
+  border: 1px solid var(--line2);
+  border-radius: 10px;
+  background: var(--inp);
+  color: var(--fg2);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.my-profile-card__unmask:hover,
+.my-profile-card__unmask-cancel:hover,
+.account-manage-card__nickname:hover,
+.account-manage-card__email:hover,
+.account-manage-card__password:hover,
+.account-manage-card__data-input:hover,
+.account-manage-card__job-type:hover,
+.account-form__cancel:hover,
+.account-form__check:hover:not(:disabled) {
+  border-color: var(--acc);
+  color: var(--fg);
+}
+
+.my-profile-card__unmask {
+  align-self: flex-start;
+}
+
+.my-profile-card__unmask-submit,
+.account-form__submit {
+  border-color: var(--pri);
+  background: var(--pri);
+  color: var(--pri-fg);
+  font-weight: 600;
+}
+
+.my-profile-card__unmask-submit:hover,
+.account-form__submit:hover {
+  border-color: var(--pri2);
+  background: var(--pri2);
+}
+
+.account-form__submit:disabled,
+.my-profile-card__unmask-submit:disabled,
+.account-form__cancel:disabled,
+.account-form__check:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* FP-259 계정 관리 버튼 4개는 화면 폭과 상관없이 2×2로 둔다. */
+.account-manage-card__actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.account-manage-card__result {
+  padding: 12px 14px;
+  border: 1px solid var(--ok-line);
+  border-radius: 10px;
+  background: var(--ok-bg);
+  color: var(--ok-fg);
+  font-size: 13px;
+}
+
+/* 이메일·비밀번호 바꾸기, 탈퇴 입력 묶음 — 카드 안의 낮은 상자 */
+.account-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel2);
+}
+
+.account-form__error {
+  color: var(--bad);
+  font-size: 12.5px;
+}
+
+/* 회원 탈퇴 — 데모 .warnbox, 탈퇴 버튼은 위험 색.
+   FP-259 3차 계정 관리 카드 안으로 옮겨, 상자를 카드 폭에 맞춘다(예전 600px 제한은 위 버튼 격자와 폭이 어긋나 뺐다). */
+.withdrawal-form {
+  border-color: var(--warn-line);
+  background: var(--warn-bg);
+}
+
+.withdrawal-form__notice {
+  color: var(--warn-fg);
+  font-size: 13px;
+}
+
+.withdrawal-card__open,
+.withdrawal-form .account-form__submit {
+  align-self: flex-start;
+  border-color: var(--bad);
+  background: var(--inp);
+  color: var(--bad);
+}
+
+.withdrawal-card__open:hover,
+.withdrawal-form .account-form__submit:hover {
+  border-color: var(--bad);
+  background: var(--inp);
+  color: var(--bad);
+}
+
+/* FP-298 맨 아래 줄 [직군 변경하기]·[회원 탈퇴]도 위 2×2와 같은 격자(.account-manage-card__actions)라 칸 너비를 그대로 채운다. */
+.account-manage-card__actions .withdrawal-card__open {
+  align-self: stretch;
+}
+
+/* 두 격자가 바로 붙어 있으면(사이에 폼·안내가 없으면) 카드 안 간격(12px)에서 4px 줄여 위 격자의 줄 간격(8px)과 같게 둔다. */
+.account-manage-card__actions + .account-manage-card__actions {
+  margin-top: -4px;
+}
+
+/* FP-298 N-04-8 직군 변경 폼 — 지금 직군, 새 직군 라디오(지금 직군은 고를 수 없음), 안내문 */
+.job-type-form__current {
+  font-size: 13px;
+}
+
+.job-type-form__options {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.job-type-form__legend {
+  margin-bottom: 4px;
+  padding: 0;
+  color: var(--fg2);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.job-type-form__option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+  cursor: pointer;
+}
+
+.job-type-form__option.is-current {
+  color: var(--mut);
+  cursor: not-allowed;
+}
+
+.job-type-form__notice {
+  color: var(--fg2);
+  font-size: 12.5px;
+}
+
+/* FP-259 12차 계정 관리 폼의 칸 + 버튼 한 줄(닉네임 [중복 확인]·이메일 [인증코드 받기]) — 회원가입 .signup-form__row와 같은 모양.
+   좁은 화면(390)에서 한 줄에 들어가지 않으면 같은 상자 안에서 버튼만 아래 줄로 내려간다(가로로 넘치지 않는다). */
+.account-form__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.account-form__row > :not(button) {
+  flex: 1 1 130px;
+  min-width: 0;
+}
+
+/* 칸 옆 버튼은 입력 칸(forms.css 48px)과 같은 높이 */
+.account-form__row > button {
+  min-height: 48px;
+}
+
+/* FP-259 14차 칸 오류를 TextInput error로 넘기는 줄(닉네임·인증코드) — 칸 묶음을 풀어(display: contents) 격자에 놓는다.
+   이름 1행, 입력 칸·버튼 2행(같은 높이), 안내·오류는 그 아래 한 줄씩. 오류가 생겨도 버튼은 입력 칸 옆에 있다. */
+.account-form__row--grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px 8px;
+  align-items: center;
+}
+
+.account-form__row--grid > :not(button),
+.account-form__row--grid .form-field {
+  display: contents;
+}
+
+.account-form__row--grid .form-field__label,
+.account-form__row--grid .form-field__hint,
+.account-form__row--grid .field-error {
+  grid-column: 1 / -1;
+}
+
+.account-form__row--grid .text-input__control {
+  grid-column: 1;
+  grid-row: 2;
+}
+
+.account-form__row--grid > button {
+  grid-column: 2;
+  grid-row: 2;
+}
+
+/* 이메일 인증 묶음(줄바꿈 flex) 안에서는 칸 + 버튼 줄이 한 줄 전체를 쓴다 */
+.email-verification > .account-form__row {
+  flex-basis: 100%;
+}
+
+/* FP-259 15차 이메일 칸은 220px보다 좁아지지 않게 한다 — 그보다 좁으면 [인증코드 받기]만 같은 상자 안 아래 줄로 내려간다. */
+.email-verification > .account-form__row > :not(button) {
+  flex-basis: 220px;
+}
+
+/* 좁은 화면에서는 이메일 주소가 잘리지 않게 이메일 칸이 한 줄을 다 쓰고 [인증코드 받기]만 같은 상자 안 아래 줄로 내려간다. */
+@media (max-width: 480px) {
+  .email-verification > .account-form__row > :not(button) {
+    flex-basis: 100%;
+  }
+}
+
+/* [탈퇴하기]·[취소]도 위 버튼과 같은 2칸 격자·8px 간격. 상자 안쪽 여백만큼 칸이 조금 좁다. FP-298 [변경하기]·[취소], FP-259 12차 [닉네임 저장]·[취소]도 같다. */
+.nickname-change-form__actions,
+.job-type-form__actions,
+.withdrawal-form__actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.withdrawal-form__actions .account-form__submit {
+  align-self: stretch;
+}
+
+/* 진단 내역 표 — 데모 .tbl */
+.my-page-history-card .card__body {
+  overflow-x: auto;
+}
+
+.diagnosis-history-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.diagnosis-history-table__caption {
+  padding-bottom: 8px;
+  color: var(--mut2);
+  font-size: 12.5px;
+  text-align: left;
+}
+
+.diagnosis-history-table th {
+  padding: 8px;
+  border-bottom: 1px solid var(--line2);
+  color: var(--mut2);
+  font-size: 12px;
+  font-weight: 500;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.diagnosis-history-table td {
+  padding: 10px 8px;
+  border-bottom: 1px solid var(--line);
+  font-family: var(--f-d);
+  font-variant-numeric: tabular-nums;
+}
+
+.diagnosis-history__empty,
+.diagnosis-history__loading {
+  color: var(--mut2);
+  font-size: 13px;
+}
+
+.diagnosis-history__error {
+  color: var(--bad);
+  font-size: 13px;
+}
+
+/* ===== UI 리뉴얼 — 마이페이지 맨 위 "내 신용 한눈에" ===== */
+.my-page {
+  gap: 24px;
+}
+
+.my-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  margin-bottom: 16px;
+}
+
+.my-summary__hello {
+  padding: 16px 0 8px;
+}
+
+.my-summary__eyebrow {
+  color: var(--acc);
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.my-summary__title {
+  margin-top: 8px;
+  font-size: clamp(28px, 3.4vw, 42px);
+  font-weight: 800;
+  line-height: 1.22;
+  letter-spacing: -0.045em;
+}
+
+.my-summary__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+  gap: 24px;
+}
+
+.my-summary__card {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+  padding: 28px;
+  border-radius: 28px;
+  background: var(--panel);
+}
+
+.my-summary__card h2 {
+  color: var(--fg2);
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.my-summary__ring {
+  align-items: center;
+}
+
+.my-summary__ring h2 {
+  align-self: flex-start;
+}
+
+.my-summary__link {
+  color: var(--mut2);
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.my-summary__tiles {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+}
+
+.my-summary__tiles b {
+  font-size: 40px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.04em;
+}
+
+.my-summary__tiles small {
+  margin-left: 4px;
+  color: var(--mut);
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.my-summary__tiles .is-up { color: var(--mint); }
+.my-summary__tiles .is-down { color: var(--bad); }
+
+@media (max-width: 960px) {
+  .my-summary__grid,
+  .my-summary__tiles {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.my-summary__facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+  margin: 4px 0 0;
+  padding: 16px 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  text-align: center;
+}
+
+.my-summary__facts dt {
+  color: var(--mut2);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.my-summary__facts dd {
+  margin: 4px 0 0;
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+.my-summary__facts small {
+  margin-left: 2px;
+  color: var(--mut);
+  font-size: 13px;
+}
+
+.my-summary__facts .is-up { color: var(--mint); }
+.my-summary__facts .is-down { color: var(--bad); }
+
+.my-summary__tip {
+  width: 100%;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: var(--sel);
+  color: var(--note-fg);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.my-summary__links {
+  display: flex;
+  gap: 20px;
+}
+
+/* ===== 로그인·회원가입·계정 찾기 틀(AuthSplitLayout) — 연한 회색 바탕 위 가운데 흰 카드(폼 폭 420px) ===== */
+.auth-split {
+  /* 페이지 바탕(--bg) 위 가운데 흰 카드 하나. 높이는 상단 바를 뺀 한 화면 이상 */
+  min-height: calc(100vh - 69px - var(--sp-7) - var(--sp-8));
+}
+
+.auth-split__main {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  padding: 40px 0 64px;
+}
+
+.auth-split__inner {
+  width: 100%;
+  max-width: 480px;
+  padding: 40px 30px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--panel);
+}
+
+/* 로그인·회원가입 전환 — 위쪽 미니멀 탭 */
+.auth-split__tabs {
+  display: flex;
+  justify-content: center;
+  gap: var(--sp-6);
+  margin-bottom: 40px;
+  border-bottom: 1px solid var(--ff-line);
+}
+
+.auth-split__tabs a {
+  margin-bottom: -1px;
+  padding: 0 0 12px;
+  border-bottom: 2px solid transparent;
+  color: var(--mut2);
+  font-size: 15px;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.auth-split__tabs a:hover {
+  color: var(--fg);
+}
+
+.auth-split__tabs a[aria-current='page'] {
+  border-color: var(--ff-navy);
+  color: var(--fg);
+  font-weight: 600;
+}
+
+/* 분할 안의 화면들 — 가운데 좁은 상자 모양을 걷어 내고 흰 바탕에 바로 놓는다 */
+.auth-split .auth-page {
+  max-width: none;
+  gap: var(--sp-5);
+  padding: 0;
+}
+
+.auth-split .auth-page__title {
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  text-align: center;
+}
+
+.auth-split .auth-page__message,
+.auth-split .signup-page__sub {
+  margin: -8px 0 var(--sp-2);
+  color: var(--mut);
+  font-size: 15px;
+  text-align: left;
+}
+
+.auth-split .auth-form {
+  gap: var(--sp-5);
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.auth-split .login-form__actions {
+  display: flex;
+}
+
+.auth-split .login-form__actions > * {
+  flex: 1;
+}
+
+/* 링크(아이디 찾기·비밀번호 찾기) — 상자 없는 텍스트 링크 */
+.auth-split .auth-links__list {
+  justify-content: center;
+  gap: var(--sp-5);
+}
+
+.auth-split .auth-links__link {
+  color: var(--mut);
+  font-size: 13.5px;
+  text-decoration: none;
+}
+
+.auth-split .auth-links__link:hover {
+  color: var(--fg);
+  text-decoration: underline;
+}
+
+/* 소셜 로그인 — 세 버튼 모두 같은 흰 바탕·1px 테두리, 브랜드 색은 작은 아이콘에만 */
+.auth-split .social-login {
+  flex-direction: column;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.auth-split .social-login__button {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 46px;
+  border: 1px solid var(--ff-line);
+  border-radius: 999px;
+  background: var(--ff-white);
+  color: var(--fg);
+  font-size: 13.5px;
+  font-weight: 500;
+}
+
+.auth-split .social-login__button:hover {
+  border-color: var(--line2);
+  background: var(--ff-bg);
+}
+
+.social-login__icon {
+  flex: none;
+}
+
+@media (max-width: 1023px) {
+  .auth-split__main {
+    padding: 40px var(--sp-4) 56px;
+  }
+}
+
+/* 단계형 회원가입 — 머리(step-head)는 finForm.css에 있다(데이터 입력과 같이 쓴다) */
+.signup-form__slot {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+/* FP-258 13차 가입 1단계 동의 — 맨 위 [전체 동의](아래 구분선), 그 아래 필수 2·선택 1 줄. 줄 오른쪽에 [보기] 글자 버튼. */
+.signup-consent {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.signup-consent__all {
+  padding-bottom: var(--sp-3);
+  border-bottom: 1px solid var(--line);
+  font-weight: 600;
+}
+
+.signup-consent__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+}
+
+.signup-consent__view {
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--mut);
+  font: inherit;
+  font-size: 13px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.signup-consent__view:hover {
+  color: var(--fg);
+}
+
+/* 흰 카드 바로 위 가운데 로고 */
+.auth-split__logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 20px;
+  color: var(--fg);
+  font: 800 22px var(--f-d);
+  letter-spacing: -0.02em;
+  text-decoration: none;
+}
+
+/* [로그인]과 소셜 로그인 사이 — 얇은 선 가운데 '또는' */
+.auth-or {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 4px 0;
+  color: var(--mut2);
+  font-size: 13px;
+}
+
+.auth-or::before,
+.auth-or::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}

@@ -1,0 +1,133 @@
+/* N-21 현금흐름 예측 화면 전용 스타일. 클래스 접두어 cf-, 기존 테마 토큰만 쓴다. */
+.cf-page { display: grid; gap: var(--sp-6); font-variant-numeric: tabular-nums; }
+.cf-hint { color: var(--mut); font-size: var(--fs-sm); }
+.cf-warn { color: var(--warn); font-size: var(--fs-sm); }
+.cf-neg { color: var(--bad); }
+.cf-row { display: flex; justify-content: space-between; margin: 4px 0 0; }
+
+/* 히어로 배너 — 민트~블루 그라데이션 */
+
+/* 예측 조건 — 머리(제목·한 줄 설명·[조건 열기/접기]) → 조건 3열 → 아래 상태 줄 + 오른쪽 버튼 2개.
+   회색 줄로 묻히지 않게 왼쪽 주 색 선 + 머리는 주 색을 아주 옅게 섞은 바탕. 색은 토큰만 쓴다. */
+.cf-conditions { overflow: hidden; border: 1px solid var(--line); border-left: 4px solid var(--pri); border-radius: var(--r); background: var(--panel); }
+.cf-conditions__bar { display: flex; align-items: center; gap: var(--sp-4); padding: var(--sp-4) var(--sp-5); background: color-mix(in srgb, var(--pri) 6%, var(--panel)); }
+.cf-conditions__heading { display: grid; gap: 2px; flex: 1 1 auto; min-width: 0; }
+.cf-conditions__heading h2 { margin: 0; font-size: var(--fs-md); font-weight: 700; color: var(--fg); }
+.cf-conditions__desc { margin: 0; min-width: 0; color: var(--mut); font-size: var(--fs-sm); line-height: 1.5; }
+/* 접기/펼치기 버튼 — 흰 알약 + 주 색 글자·테두리, 펼치면 화살표가 위를 본다 */
+.cf-conditions__toggle { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 4px; padding: 7px 12px 7px 14px; border: 0; border-radius: 999px;
+  background: var(--panel); color: var(--pri); font: inherit; font-size: var(--fs-sm); font-weight: 700; cursor: pointer;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pri) 30%, transparent); transition: background .15s; }
+.cf-conditions__toggle:hover { background: color-mix(in srgb, var(--pri) 10%, var(--panel)); }
+.cf-conditions__toggle:focus-visible { outline: 2px solid var(--pri); outline-offset: 2px; }
+.cf-conditions__chevron { width: 18px; height: 18px; transition: transform .2s; }
+.cf-conditions.is-open .cf-conditions__chevron { transform: rotate(180deg); }
+.cf-conditions__body { display: grid; gap: var(--sp-5); padding: var(--sp-5); border-top: 1px solid var(--line); }
+.cf-conditions__body[hidden] { display: none; }
+/* 조건 3열 — 칸마다 이름 → 세그먼트 버튼(또는 금액 칸) → 작은 안내. 좁으면 1열 */
+.cf-conditions__fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-5); align-items: start; }
+.cf-field { display: grid; align-content: start; gap: var(--sp-2); min-width: 0; }
+.cf-field__label { font-size: var(--fs-sm); font-weight: 600; color: var(--fg2); }
+.cf-field .segmented { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); width: 100%; }
+.cf-field .segmented__button { min-height: 40px; padding: 6px 8px; font-size: var(--fs-sm); white-space: nowrap; }
+.cf-field__hint { margin: 0; color: var(--mut2); font-size: var(--fs-xs); line-height: 1.5; font-variant-numeric: tabular-nums; }
+.cf-field--money .number-input__control { font-variant-numeric: tabular-nums; }
+/* 월 고정 지출 칸 — 옆 세그먼트 버튼(40px)과 같은 높이로 컴팩트하게 */
+.cf-field--money .money-input__control { min-height: 40px; padding-block: 7px; font-weight: 600; }
+/* 아래 — 왼쪽 상태 줄, 오른쪽 [현재 값으로 되돌리기]·[예측 다시 하기] */
+.cf-conditions__foot { display: flex; align-items: center; gap: var(--sp-4); padding-top: var(--sp-4); border-top: 1px solid var(--line); }
+.cf-conditions__foot .cf-status { flex: 1 1 auto; }
+.cf-conditions__actions { display: flex; flex: 0 0 auto; align-items: center; gap: var(--sp-2); }
+/* 예측 상태 줄 — 높이를 고정해 문구·버튼이 바뀌어도 아래 화면이 움직이지 않게 한다. 넘치는 문구는 숨기지 않고 줄 안에서 스크롤로 읽는다. */
+.cf-status { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: start; block-size: 3em; font-size: var(--fs-sm); line-height: 1.5; color: var(--mut); }
+.cf-status__text { block-size: 100%; overflow: auto; }
+.cf-status--warn { color: var(--warn); }
+
+/* 월별 소득과 지출 */
+.cf-result .card__body { display: grid; gap: var(--sp-4); }
+.cf-chart-wrap { overflow-x: auto; }
+.cf-chart-wrap--stale { opacity: .6; transition: opacity .2s; }
+.cf-placeholder { min-block-size: 320px; display: grid; place-items: center; }
+.cf-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0; font-size: var(--fs-xs); color: var(--mut); font-variant-numeric: tabular-nums; }
+.cf-legend b { color: var(--fg2); font-weight: 700; }
+.cf-swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; vertical-align: middle; margin-right: 4px; }
+/* 색은 위 소득 추이 그래프(incomeVolatility.css의 .iv-bar)와 같다 — 소득 연한 파랑, 부족 빨강, 지출 회색 */
+.cf-swatch--act { background: var(--pri); }
+.cf-swatch--deficit { background: var(--bad); }
+.cf-swatch--forecast { background: color-mix(in srgb, var(--pri) 24%, var(--panel)); opacity: .55; }
+.cf-swatch--expense { background: var(--line2); }
+/* 위 소득 추이 그래프와 같은 최소 폭 — 원본 폭 960을 너무 줄이면 글자가 안 읽힌다. 좁은 화면은 가로 스크롤 */
+.cf-chart { width: 100%; min-width: 720px; height: auto; display: block; }
+.cf-chart__grid { stroke: var(--line); }
+.cf-chart__axis { font-size: 12px; fill: var(--mut2); font-variant-numeric: tabular-nums; }
+.cf-chart__axis--on { fill: var(--fg); font-weight: 700; }
+/* 달 라벨이 많을 때(24개) — 한 칸 폭(약 36)에 "12월"이 넉넉히 들어가게 11px·자간을 조금 좁힌다 */
+.cf-chart__axis--dense { font-size: 11px; letter-spacing: -0.02em; }
+.cf-chart__bar { fill: color-mix(in srgb, var(--pri) 24%, var(--panel)); }
+.cf-chart__bar--on { fill: var(--pri); }
+/* 부족한 달 — 평소엔 연한 빨강, 고르면 진한 빨강(소득은 연한 파랑 → 진한 파랑, 지출은 연한 회색 → 진한 회색) */
+.cf-chart__bar--deficit { fill: color-mix(in srgb, var(--bad) 60%, var(--panel)); }
+.cf-chart__bar--deficit.cf-chart__bar--on { fill: var(--bad); }
+.cf-chart__expense { fill: var(--line2); }
+.cf-chart__expense--on { fill: var(--fg2); }
+/* 예측 구간 막대도 고르면 같은 진한 색(반투명 해제) */
+.cf-chart__bar.cf-chart__bar--on.cf-chart__bar--forecast, .cf-chart__expense.cf-chart__expense--on.cf-chart__bar--forecast { fill-opacity: 1; }
+/* 예측 — 점선 테두리 없이 같은 색을 옅게. 구간 구분은 뒤 바탕(--forecast-zone)과 점선 경계·"예측 구간" 이름표가 맡는다 */
+.cf-chart__forecast-zone { fill: var(--panel2); }
+.cf-chart__bar--forecast { fill-opacity: .55; }
+.cf-chart__bar--deficit.cf-chart__bar--forecast { fill-opacity: .4; }
+.cf-chart__expense.cf-chart__bar--forecast { fill-opacity: .6; }
+/* 그래프 상자·고르기 영역·말풍선은 chartBubble.css(소득 추이 그래프와 공통) */
+/* 소득 0원인 달 — 바닥선 위 얇은 표시. 점선 테두리는 3px 높이에서 뭉개지므로 빼고 같은 색을 채운다(예측은 같은 색을 옅게) */
+.cf-chart__bar--zero { stroke: none; }
+.cf-chart__bar--zero.cf-chart__bar--forecast { fill-opacity: .45; }
+.cf-chart__split { stroke: var(--line2); stroke-width: 1.5; stroke-dasharray: 4 3; }
+.cf-chart__pill rect { fill: var(--panel2); stroke: var(--line); }
+.cf-chart__pill text { font-size: 12px; font-weight: 700; fill: var(--fg2); }
+
+/* 하단 요약 — 그래프와 구분선으로 나눈 뒤
+   ① 누적 여유 자금·가장 빠듯한 달: 가로 2열의 낮은 요약 바(이름 왼쪽, 금액 오른쪽)
+   ② 월 지출 구성: 가로 1단 카드 — 위 줄 이름·총액, 아래 세부 3항목을 가로로 나란히(사이 세로선)
+   ③ 각주. 바탕은 --panel2 하나, 새 틴트 없음. 마이너스 금액만 --bad */
+.cf-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-3); padding-top: var(--sp-4); border-top: 1px solid var(--line); }
+.cf-summary__item { display: grid; align-content: start; gap: var(--sp-3); padding: var(--sp-3) var(--sp-5); background: var(--panel2); border-radius: var(--r-sm); }
+.cf-summary__item--wide { grid-column: 1 / -1; padding-block: var(--sp-4); }
+/* 위 두 칸 — 이름 위, 금액 아래를 좁은 간격으로. 두 칸은 그리드라 높이가 자동으로 같다 */
+.cf-summary__stat { gap: var(--sp-1); padding-block: var(--sp-4); }
+.cf-summary__stat .cf-big { white-space: nowrap; }
+.cf-summary__total { display: grid; gap: var(--sp-1); }
+.cf-summary__total .cf-big { white-space: nowrap; }
+.cf-breakdown { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; padding-top: var(--sp-3); border-top: 1px solid var(--line); }
+.cf-breakdown > * { min-width: 0; padding: 0 var(--sp-4); }
+.cf-breakdown > :first-child { padding-left: 0; }
+.cf-breakdown > * + * { border-left: 1px solid var(--line); }
+.cf-breakdown b { color: var(--fg); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cf-breakdown summary { cursor: pointer; }
+/* N-21-5 펼친 월별 항목의 목록 점을 없애고 summary 표시 뒤에 맞춰 들여쓴다. */
+.cf-breakdown details ul { list-style: none; display: grid; gap: 2px; margin: var(--sp-1) 0 0; padding-left: 1em; color: var(--mut2); }
+.cf-big { font: 700 22px/1.2 var(--f-d); color: var(--fg); font-variant-numeric: tabular-nums; }
+.cf-big.cf-neg { color: var(--bad); }
+.cf-big.cf-pos { color: var(--mint); }
+/* 각주 — 카드 밖 한 줄, 위 칸들과 떨어뜨려 작게 */
+.cf-summary__note { grid-column: 1 / -1; margin: 0; padding-inline: var(--sp-1); color: var(--mut2); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
+
+/* 요약을 그래프 플롯 폭(CashFlowChart X0=56 ~ X1=940, 전체 W=960)에 맞춰 들인다.
+   %는 부모(그래프와 같은 카드 본문) 폭 기준이라, 두 칸 사이 간격의 가운데가 플롯 가운데 = 12+12개월일 때 실제·예측 점선에 온다 */
+@media (min-width: 961px) {
+  .cf-summary { padding-inline: calc(100% * 56 / 960) calc(100% * 20 / 960); }
+}
+@media (max-width: 960px) {
+  .cf-conditions__fields, .cf-summary { grid-template-columns: 1fr; }
+  .cf-conditions__foot { flex-direction: column; align-items: stretch; }
+  .cf-conditions__actions { justify-content: flex-end; flex-wrap: wrap; }
+}
+/* 좁으면 월 지출 구성 세부 3항목을 한 줄씩(세로선 대신 가로선) */
+@media (max-width: 640px) {
+  .cf-breakdown { grid-template-columns: 1fr; gap: var(--sp-2); }
+  .cf-breakdown > * { padding: 0; }
+  .cf-breakdown > * + * { border-left: 0; padding-top: var(--sp-2); border-top: 1px solid var(--line); }
+}
+@media (max-width: 640px) {
+  /* 한 줄 설명은 숨기지 않는다 — 접혀 있을 때 경고·오류가 이 자리에 나온다 */
+  .cf-conditions__bar { align-items: flex-start; }
+}

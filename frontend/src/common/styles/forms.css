@@ -1,0 +1,378 @@
+/* 바탕·카드·입력칸 공통 스타일 — 컴포넌트 코드가 쓰는 클래스(card·form-field·*-input 등)에 입힌다. */
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--f-b);
+  font-size: 15px;
+  line-height: 1.6;
+  letter-spacing: -0.005em;
+  word-break: keep-all;
+}
+
+:focus-visible {
+  outline: 2px solid var(--acc);
+  outline-offset: 2px;
+}
+
+html.theme-switching *,
+html.theme-switching *::before,
+html.theme-switching *::after { transition: none !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+/* Card — 흰 면, 옅은 테두리, 넉넉한 안쪽 여백 */
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  min-width: 0;
+  padding: 28px;
+  border: 0;
+  border-radius: var(--r-lg);
+  background: var(--panel);
+}
+
+:root[data-theme='dark'] .card {
+  border: 1px solid var(--line);
+}
+
+.card__title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+
+.card__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+
+/* 입력 칸 공통 틀 */
+.form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.form-field__label {
+  color: var(--fg2);
+  font-size: 13.5px;
+  font-weight: 500;
+}
+
+.form-field__hint {
+  margin: 0;
+  color: var(--mut2);
+  font-size: 13px;
+}
+
+.field-error {
+  margin: 0;
+  color: var(--bad);
+  font-size: 13px;
+}
+
+.text-input__control,
+.number-input__control,
+.money-input__control,
+.select__control {
+  width: 100%;
+  min-height: 48px;
+  padding: 11px 14px;
+  border: 1px solid var(--line2);
+  border-radius: var(--r);
+  background: var(--inp);
+  color: var(--fg);
+  font: inherit;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.text-input__control::placeholder,
+.number-input__control::placeholder,
+.money-input__control::placeholder {
+  color: var(--mut2);
+}
+
+.text-input__control:hover,
+.number-input__control:hover,
+.money-input__control:hover,
+.select__control:hover {
+  border-color: var(--mut2);
+}
+
+.text-input__control:focus,
+.number-input__control:focus,
+.money-input__control:focus,
+.select__control:focus {
+  outline: none;
+  border-color: var(--acc);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--acc) 22%, transparent);
+}
+
+/* 오류 칸은 포커스와 같은 굵기의 빨간 빛 테두리로 표시한다. */
+.text-input__control[aria-invalid='true'],
+.number-input__control[aria-invalid='true'],
+.money-input__control[aria-invalid='true'],
+.select__control[aria-invalid='true'] {
+  border-color: var(--bad);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--bad) 22%, transparent);
+}
+
+.text-input__control:disabled,
+.number-input__control:disabled,
+.money-input__control:disabled,
+.select__control:disabled {
+  background: var(--panel2);
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+/* 숫자·금액 입력 — 단위를 오른쪽에 */
+.number-input,
+.money-input {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 8px;
+  align-items: center;
+}
+
+.number-input > .form-field__label,
+.money-input > .form-field__label,
+.number-input > .field-error,
+.money-input > .field-error {
+  grid-column: 1 / -1;
+}
+
+.number-input__control,
+.money-input__control {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.number-input__unit,
+.money-input__unit {
+  color: var(--mut);
+  font-size: 14px;
+  font-weight: 400;
+}
+
+/* Slider — 라벨 옆 값은 크게 */
+.slider {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  row-gap: 4px;
+}
+
+.slider > .slider__control,
+.slider > .field-error {
+  grid-column: 1 / -1;
+}
+
+.slider > .slider__value {
+  grid-row: 1;
+  grid-column: 2;
+}
+
+.slider__control {
+  width: 100%;
+  min-height: 28px;
+  accent-color: var(--acc);
+  cursor: pointer;
+}
+
+.slider__value {
+  color: var(--acc);
+  font-family: var(--f-d);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+}
+
+/* Checkbox */
+.checkbox {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 10px;
+  align-items: center;
+  min-height: 40px;
+}
+
+.checkbox__control {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--acc);
+}
+
+.checkbox__label {
+  color: var(--fg2);
+  cursor: pointer;
+}
+
+.checkbox > .field-error {
+  grid-column: 1 / -1;
+}
+
+/* 숫자 칸 — 브라우저 기본 화살표(▲▼)를 숨기고 직접 입력만 받는다(NumberInput이 키보드·휠 변경도 막는다) */
+input[type='number']::-webkit-inner-spin-button,
+input[type='number']::-webkit-outer-spin-button {
+  margin: 0;
+  -webkit-appearance: none;
+}
+
+input[type='number'] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+/* DateSelect — 달력 대신 연·월(·일) 숫자 칸을 한 줄로, 칸마다 오른쪽에 단위 */
+.date-select {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.date-select__row {
+  display: flex;
+  gap: var(--sp-2);
+}
+
+.date-select__part {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+/* 단위(년·월·일)만 옅게 — 입력 글자는 다른 입력 칸과 같은 크기·색·굵기 */
+.date-select__part > span {
+  color: var(--mut);
+  font-size: 14px;
+}
+
+.date-select > .form-field__label {
+  padding: 0;
+}
+
+.date-select__part--y {
+  flex: 1.4;
+}
+
+.date-select__part .text-input__control {
+  min-width: 0;
+}
+
+/* EditableList */
+.editable-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.editable-list__label {
+  padding: 0;
+  color: var(--fg2);
+  font-size: 13.5px;
+  font-weight: 500;
+}
+
+.editable-list__empty {
+  margin: 0;
+  padding: var(--sp-4);
+  border: 1px dashed var(--line2);
+  border-radius: var(--r);
+  color: var(--mut2);
+  font-size: 13.5px;
+  text-align: center;
+}
+
+.editable-list__items {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.editable-list__item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  padding: var(--sp-4);
+  border-radius: var(--r);
+  background: var(--panel2);
+}
+
+.editable-list__add,
+.editable-list__remove {
+  align-self: flex-start;
+  min-height: 36px;
+  padding: 6px 14px;
+  border: 1px dashed var(--line2);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--acc);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.editable-list__add:hover {
+  border-color: var(--acc);
+  background: var(--sel);
+}
+
+.editable-list__remove {
+  border: 0;
+  color: var(--bad);
+}
+
+/* 카드 머리말 — 왼쪽 '대출 1', 오른쪽 위 [삭제]/[초기화] */
+.editable-list__item-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  margin: calc(-1 * var(--sp-2)) calc(-1 * var(--sp-2)) 0 0;
+  color: var(--mut);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.editable-list__item-head .editable-list__remove {
+  align-self: auto;
+}
+
+.editable-list__remove--reset {
+  color: var(--mut);
+}
+
+/* 2개 이상일 때 카드 오른쪽 아래 맨 밑의 [삭제] */
+.editable-list__remove--bottom {
+  align-self: flex-end;
+}
+
+.editable-list__add:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}

@@ -1,0 +1,197 @@
+/* FP-253 N-13-4 · FP-164 N-26-5~7 비교 분석 화면 스타일. 색·간격은 tokens.css 변수만 쓴다. */
+
+/* 12/01(FP-318) 또래 비교 — 흰 카드 하나. 위: 제목 | 왼쪽 내 집단 평균(큰 숫자)·내 위치 · 오른쪽 전체·직군·연령대 평균과 차이, 그 안의 내 위치 */
+.peer { font-variant-numeric: tabular-nums; }
+.peer .card__body { gap: var(--sp-5); }
+.peer__head { display: grid; gap: var(--sp-2); }
+/* 12/02 다듬기 — 토스·카카오페이 톤: 왼쪽 대표 점수는 옅은 파랑 면(테두리 선 없이 둥근 16px), 오른쪽은 같은 높이의 행 + 차이 알약.
+   색은 토큰만(옅은 파랑 = pri 7%를 panel에 섞은 값 ≈ #F0F6FF, 다크에서는 아래 다크 보정이 진하게). */
+.peer__eyebrow { justify-self: start; padding: 4px 12px; border-radius: 999px; background: color-mix(in srgb, var(--pri) 10%, var(--panel)); color: var(--pri); font-size: var(--fs-xs); font-weight: 700; }
+.peer__head { gap: 6px; }
+.peer__headline { margin: 0; color: var(--fg); font-size: 24px; font-weight: 800; line-height: 1.35; letter-spacing: -0.02em; }
+.peer__body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: var(--sp-5); align-items: stretch; }
+.peer__me { display: grid; align-content: center; gap: 16px; padding: 24px; border-radius: 16px; background: color-mix(in srgb, var(--pri) 7%, var(--panel)); }
+/* 기준 집단 배지 — 작은 회색 글씨로 묻히지 않게 진한 글씨 + 파랑 틴트 배경 */
+.peer__group { justify-self: start; margin: 0; padding: 6px 14px; border-radius: 999px; background: color-mix(in srgb, var(--pri) 14%, var(--panel)); color: var(--fg); font-size: var(--fs-xs); font-weight: 800; letter-spacing: -0.01em; }
+/* 내 점수 | 내 집단 평균 — 같은 크기로 나란히. 내 점수는 파랑·파랑 테두리, 평균은 진한 슬레이트 */
+.peer__duo { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; }
+.peer__duo-cell { display: grid; align-content: start; gap: 6px; padding: 16px; border: 1.5px solid transparent; border-radius: 12px; background: var(--panel); }
+.peer__duo-cell--me { border-color: var(--pri); }
+.peer__duo-label { margin: 0; color: var(--fg2); font-size: var(--fs-sm); font-weight: 700; }
+.peer__score { margin: 0; white-space: nowrap; }
+.peer__score b { color: var(--pri); font-size: 34px; font-weight: 800; line-height: 1.1; letter-spacing: -0.03em; }
+.peer__score small { margin-left: 3px; color: var(--pri); font-size: var(--fs-md); font-weight: 700; }
+.peer__score--avg b, .peer__score--avg small { color: var(--fg); }
+.peer__duo-sub { margin: 0; color: var(--mut); font-size: var(--fs-xs); line-height: 1.5; }
+.peer__place { color: var(--fg2); }
+.peer__top { color: var(--pri); font-weight: 800; }
+.peer .cmp-dir--up { color: var(--mint); }
+.peer .cmp-dir--down { color: var(--bad); }
+/* 오른쪽 비교 리스트 — 머리 줄(열 이름) + 같은 높이(72px) 세 행, 1px 구분선은 행 사이만 */
+.peer__list { display: grid; align-content: center; margin: 0; padding: 0; list-style: none; }
+.peer__row { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); min-height: 72px; padding: 12px 0; border-top: 1px solid var(--line); }
+.peer__row.hint { min-height: 0; padding: 0 0 8px; border-top: 0; color: var(--mut); font-size: var(--fs-xs); font-weight: 600; }
+.peer__row.hint span:last-child { text-align: right; }
+.peer__row > span { display: grid; gap: 3px; min-width: 0; }
+.peer__name { display: flex; align-items: baseline; gap: 8px; }
+.peer__name b { color: var(--fg); font-size: 15px; font-weight: 700; }
+.peer__row small { color: var(--mut); font-size: var(--fs-sm); }
+.peer__row .peer__place { color: var(--fg2); font-size: var(--fs-sm); }
+/* 차이 값 — 내 집단 평균 − 각 평균. 오른쪽 열은 폭을 고정해 세 줄이 세로로 맞는다 */
+.peer__diff { min-width: 88px; padding: 6px 12px; border-radius: 999px; background: var(--panel2); color: var(--fg2); font-size: 15px; font-weight: 800; text-align: center; white-space: nowrap; }
+.peer__diff.cmp-dir--up { background: var(--ok-bg); }
+.peer__diff.cmp-dir--down { background: color-mix(in srgb, var(--bad) 10%, var(--panel)); }
+.peer__note { margin: 0; color: var(--mut); font-size: var(--fs-xs); line-height: 1.6; }
+
+/* 카드형 셀 매트릭스 — 행 이름 | 칸(흰 카드) × 열 | 직군 평균. 아래 줄은 연령 평균·전체 평균. 행 묶음은 display: contents로 한 격자에 놓는다 */
+.cmx-scroll { overflow-x: auto; }
+.cmx { display: grid; grid-template-columns: 88px repeat(var(--cmx-cols), minmax(112px, 1fr)); gap: var(--sp-2); align-items: stretch; min-width: 560px;
+  font-variant-numeric: tabular-nums; }
+.cmx[data-summary] { grid-template-columns: 88px repeat(var(--cmx-cols), minmax(112px, 1fr)) 112px; }
+.cmx__row { display: contents; }
+.cmx__head { padding-bottom: var(--sp-1); color: var(--mut); font-size: var(--fs-sm); text-align: center; }
+.cmx__label { display: flex; align-items: center; color: var(--fg); font-size: 14px; font-weight: 700; }
+.cmx__label--sum { color: var(--mut); font-weight: 600; }
+.cmx__cell { position: relative; display: grid; place-content: center; justify-items: center; gap: 2px; min-height: 92px; padding: var(--sp-4) var(--sp-2) var(--sp-3);
+  border: 1.5px solid transparent; border-radius: var(--r-lg); background: var(--panel2); color: var(--fg); font: inherit; cursor: pointer;
+  transition: border-color .15s, background .15s; }
+.cmx__cell:hover { border-color: color-mix(in srgb, var(--pri) 35%, transparent); }
+.cmx__cell:focus { outline: none; }
+.cmx__cell:focus-visible { box-shadow: 0 0 0 3px color-mix(in srgb, var(--pri) 30%, transparent); }
+/* 색 뜻: 최고 초록 · 최저 빨강 · 나/선택 파랑. 칸 숫자는 fg로 두고 면·테두리·뱃지로 구분한다 */
+.cmx__cell.is-best { border-color: color-mix(in srgb, var(--mint) 45%, transparent); background: var(--ok-bg); }
+/* 최저 — 빨강 계열(높음 초록 · 낮음 빨강 · 나/선택 파랑으로 색 뜻을 맞춤). 숫자 글자는 fg 그대로라 읽기 쉽다 */
+.cmx__cell.is-worst { border-color: color-mix(in srgb, var(--bad) 40%, transparent); background: color-mix(in srgb, var(--bad) 8%, var(--panel)); }
+.cmx__cell.is-mine { border: 2px solid var(--pri); background: color-mix(in srgb, var(--pri) 10%, var(--panel)); }
+.cmx__cell.is-mine .cmx__value { color: var(--pri); }
+.cmx__cell[aria-pressed="true"] { border-color: var(--pri); box-shadow: 0 0 0 3px color-mix(in srgb, var(--pri) 18%, transparent); }
+.cmx__value { color: var(--fg); font-size: 22px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.2; }
+.cmx__value small, .cmx__sum small, .cmx__total-value small { margin-left: 1px; font-size: 0.6em; font-weight: 700; }
+.cmx__count { color: var(--mut); font-size: var(--fs-xs); }
+.cmx__rank { position: absolute; top: 8px; left: 8px; padding: 1px 6px; border-radius: var(--r-sm); background: var(--panel); font-size: 11px; font-style: normal; font-weight: 700; }
+.cmx__cell.is-best .cmx__rank { background: var(--mint); color: var(--pri-fg); }
+.cmx__cell.is-worst .cmx__rank { background: var(--bad); color: var(--pri-fg); }
+.cmx__me { position: absolute; top: 8px; right: 8px; padding: 1px 6px; border-radius: var(--r-sm); background: var(--pri); color: var(--pri-fg); font-size: 11px; font-style: normal; font-weight: 700; }
+.cmx__me--legend { position: static; display: inline-block; margin-right: 2px; }
+/* 숫자와 단위가 한 줄에 붙도록 flex(grid면 '점'이 따로 줄을 차지한다) */
+.cmx__sum { display: flex; align-items: center; justify-content: center; min-height: 64px; color: var(--fg2); font-size: 16px; font-weight: 700; white-space: nowrap; }
+.cmx__total { flex-direction: column; gap: 2px; min-height: 80px; padding: var(--sp-2) 0; }
+.cmx__sum--row { border-left: 1px solid var(--line); }
+.cmx__row--sum > * { margin-top: var(--sp-1); border-top: 1px solid var(--line); }
+.cmx__total-value { color: var(--fg); font-size: 20px; font-weight: 800; }
+
+/* 12/01(FP-318) 같은 집단과 나란히 보기 — 위: 연령대 카드 2×2(폭 전체), 아래: 직군 × 연령 한눈에 비교. 고른 집단 상세는 팝업.
+   흰 카드 + 회색 바탕 + 파랑 포인트. 숫자는 모두 tabular-nums. 사진은 AI 인물 사진(실존 인물 아님). */
+/* 같은 집단과 나란히 보기 — 흰 카드 하나 안에 소제목 블록(연령대 카드 · 한눈에 비교 · 요약표)을 구분선으로 나눈다. 패딩은 공통 .card 그대로 */
+.cmp-section { font-variant-numeric: tabular-nums; }
+.cmp-section > .card__body { gap: var(--sp-5); }
+.cmp-block { display: grid; gap: var(--sp-3); min-width: 0; }
+.cmp-block--divided { padding-top: var(--sp-6); border-top: 1px solid var(--line); }
+.cmp-block__title { margin: 0; color: var(--fg); font-size: var(--fs-lg); font-weight: 800; }
+
+/* 직군별·연령대별 행 카드 — 이름·뱃지 | 기존 → 대안 | 변화 | 인원. 행마다 옅은 면 카드, 나/선택 파랑(12/03 최고·최저는 뺌) */
+.cms { display: grid; gap: var(--sp-2); font-variant-numeric: tabular-nums; }
+.cms__head, .cms__row { display: grid; grid-template-columns: minmax(150px, 1.4fr) minmax(0, 1fr) 20px minmax(0, 1fr) minmax(0, 1fr) 64px; align-items: center; gap: var(--sp-3); }
+.cms__head { padding: 0 var(--sp-5) var(--sp-1); color: var(--mut); font-size: var(--fs-xs); text-align: right; }
+.cms__head > :first-child { text-align: left; }
+.cms__row { position: relative; min-height: 64px; padding: var(--sp-3) var(--sp-5); border: 1.5px solid transparent; border-radius: var(--r-lg);
+  background: var(--panel2); color: var(--fg); font: inherit; text-align: right; cursor: pointer; transition: border-color .15s, background .15s; }
+.cms__row:hover { border-color: color-mix(in srgb, var(--pri) 35%, transparent); }
+.cms__row:focus { outline: none; }
+.cms__row:focus-visible { box-shadow: 0 0 0 3px color-mix(in srgb, var(--pri) 30%, transparent); }
+.cms__row.is-mine { border: 2px solid var(--pri); background: color-mix(in srgb, var(--pri) 10%, var(--panel)); }
+.cms__row[aria-pressed="true"] { border-color: var(--pri); box-shadow: 0 0 0 3px color-mix(in srgb, var(--pri) 18%, transparent); }
+.cms__name { display: flex; align-items: center; gap: 6px; min-width: 0; text-align: left; }
+.cms__name b { color: var(--fg); font-size: 16px; font-weight: 800; }
+.cms__badge { position: static; }
+.cms__before { color: var(--mut); font-size: 15px; }
+.cms__arrow { color: var(--mut2); text-align: center; }
+.cms__value { color: var(--fg); font-size: 20px; font-weight: 800; letter-spacing: -0.02em; }
+.cms__row.is-mine .cms__value { color: var(--pri); }
+.cms__change { font-size: 14px; font-weight: 700; color: var(--mut); }
+.cms .is-up { color: var(--mint); }
+.cms .is-down { color: var(--bad); }
+.cms__count { color: var(--mut); font-size: var(--fs-sm); }
+@media (max-width: 640px) {
+  .cms__head { display: none; }
+  .cms__row { grid-template-columns: minmax(0, 1fr) auto; text-align: left; }
+  .cms__before, .cms__arrow { display: none; }
+  .cms__name { grid-column: 1 / -1; }
+}
+
+/* 요약표(관리자 통계와 같은 표) — 이 화면에서만: 상승·증가 mint ▲ / 하락·감소 bad ▼, 행 호버, 마지막 '전체' 행은 옅은 면·굵게 */
+.cmp-section .data-table { font-variant-numeric: tabular-nums; }
+.cmp-section .data-table tbody tr { transition: background .15s; }
+.cmp-section .data-table tbody tr:hover { background: color-mix(in srgb, var(--pri) 4%, var(--panel)); }
+.cmp-section .data-table td.is-up { color: var(--mint); font-weight: 700; }
+.cmp-section .data-table td.is-down { color: var(--bad); font-weight: 700; }
+.cmp-section .data-table td.is-up::before { content: '▲ '; }
+.cmp-section .data-table td.is-down::before { content: '▼ '; }
+.cmp-section .data-table tbody tr:last-child { background: var(--panel2); }
+.cmp-section .data-table tbody tr:last-child td { border-top: 2px solid var(--line); font-weight: 800; }
+/* 선택한 집단 팝업 내용 — 공통 Modal 안. 카드 틀 없이 같은 간격, 숫자 tabular-nums */
+.cmp-modal-body { display: grid; gap: var(--sp-3); font-variant-numeric: tabular-nums; }
+/* 팝업은 body에 붙어 화면 전체를 덮고, 어디서 열든 위쪽 여백 72px에 맞춰 뜬다. 카드에는 테두리 없이 공통 그림자 하나 */
+.cmp-modal-root .modal__backdrop { padding-top: 72px; }
+.cmp-modal-root .modal { border: 0; font-variant-numeric: tabular-nums; }
+/* 오름·내림 — ▲ 올라감 mint, ▼ 내려감 bad. 숫자 폭 고정 */
+.cmp-dir { font-weight: 700; font-variant-numeric: tabular-nums; }
+.cmp-dir--up { color: var(--mint); }
+.cmp-dir--down { color: var(--bad); }
+.cmp-controls { flex-wrap: wrap; justify-content: space-between; gap: var(--sp-2) var(--sp-4); }
+.cmp-controls__metric { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+
+/* 연령대 카드 2×2 — 위 사진(16:9, 인물이 오른쪽이라 오른쪽 기준으로 자름) + 왼쪽 위 연령 배지, 아래 점수·직군 칩 */
+.cmp-age-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-4); }
+.cmp-age { display: grid; min-width: 0; overflow: hidden; border: 1.5px solid var(--line); border-radius: var(--r-lg); background: var(--panel); transition: border-color .25s ease, box-shadow .25s ease, transform .25s ease; }
+/* 올리면 카드가 살짝 떠오르며 파랑 테두리와 은은한 블루 그림자 — 지금 보는 카드가 한눈에 구분된다 */
+.cmp-age:hover { border-color: var(--pri); transform: translateY(-7px); box-shadow: 0 0 0 2px var(--pri), 0 18px 40px color-mix(in srgb, var(--pri) 28%, transparent); }
+.cmp-age.is-on { border-color: var(--pri); box-shadow: 0 0 0 3px color-mix(in srgb, var(--pri) 14%, transparent); }
+.cmp-age__main { position: relative; display: grid; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.cmp-age__main:focus-visible { outline: 2px solid var(--pri); outline-offset: -2px; }
+.cmp-age__photo { display: block; aspect-ratio: 16 / 9; overflow: hidden; background: var(--panel2); }
+.cmp-age__photo img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 72% 30%; transition: transform .25s ease; }
+.cmp-age__main:hover .cmp-age__photo img { transform: scale(1.03); }
+/* 연령 라벨 — 흰 바탕 작은 사각 칩에 파랑 글자(그림자 없음). 고른 카드는 파랑 면·흰 글자. 내 연령대는 옆에 "· 나" */
+.cmp-age__badge { position: absolute; top: 12px; left: 12px; display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: var(--r-sm);
+  background: var(--panel); color: var(--pri); font-size: var(--fs-xs); font-weight: 800; }
+.cmp-age__badge { transition: background .25s ease, color .25s ease; }
+.cmp-age:hover .cmp-age__badge, .cmp-age.is-on .cmp-age__badge { background: var(--pri); color: var(--pri-fg); }
+.cmp-age__badge em { color: inherit; font-style: normal; }
+.cmp-age__body { display: grid; gap: 2px; padding: var(--sp-4) var(--sp-4) var(--sp-3); }
+.cmp-age__label { color: var(--mut); font-size: var(--fs-xs); font-weight: 600; }
+.cmp-age__score b { color: var(--fg); font-size: 28px; font-weight: 800; letter-spacing: -0.03em; }
+.cmp-age.is-on .cmp-age__score b { color: var(--pri); }
+.cmp-age__score small { margin-left: 2px; color: var(--mut); font-size: 14px; font-weight: 700; }
+.cmp-age__meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px var(--sp-3); color: var(--mut); font-size: var(--fs-xs); }
+/* 평균 대비 ▲▼ — 옅은 초록/빨강 면의 작은 알약으로 */
+.cmp-age__meta .cmp-dir { margin-left: 2px; padding: 1px 7px; border-radius: 999px; }
+.cmp-age__meta .cmp-dir--up { background: var(--ok-bg); }
+.cmp-age__meta .cmp-dir--down { background: color-mix(in srgb, var(--bad) 10%, var(--panel)); }
+.cmp-age__chips { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; padding: 0 var(--sp-4) var(--sp-4); }
+/* 직종 칩 3개 — 이름만, 칸 폭을 나눠 한 줄. 고른 칩은 파랑 면·흰 글자, 올리면 파랑 테두리·글자 */
+.cmp-chip { display: grid; place-items: center; min-width: 0; min-height: 38px; padding: 6px 4px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--panel2);
+  color: var(--fg2); font: inherit; font-size: var(--fs-xs); font-weight: 600; white-space: nowrap; cursor: pointer; transition: border-color .15s, background .15s, color .15s; }
+.cmp-chip:hover { border-color: var(--pri); background: var(--sel); color: var(--pri); }
+.cmp-chip { transition: border-color .2s ease, background .2s ease, color .2s ease; }
+.cmp-chip[aria-pressed="true"] { border-color: var(--pri); background: var(--pri); color: var(--pri-fg); font-weight: 700; }
+/* 키보드 포커스 — 점선 대신 연한 파랑 링(포커스는 보이게 남긴다) */
+.cmp-chip:focus { outline: none; }
+.cmp-chip:focus-visible { box-shadow: 0 0 0 3px color-mix(in srgb, var(--pri) 30%, transparent); }
+
+@media (max-width: 900px) {
+  .peer__body { grid-template-columns: minmax(0, 1fr); }
+  .peer__headline { font-size: 20px; }
+}
+@media (max-width: 560px) {
+  .cmp-age-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* 12/01 다크 대비 — 다크의 mint(#2fcf8e)·bad(#ff6370)는 밝아서 흰 글자가 잘 안 읽힌다. 최고·최저 뱃지 글자만 바탕색(어두운 글자)으로.
+   옅은 면(ok-bg·color-mix)은 토큰이 다크 값으로 바뀌어 따로 손대지 않는다. */
+:root[data-theme='dark'] .cmx__cell.is-best .cmx__rank,
+:root[data-theme='dark'] .cmx__cell.is-worst .cmx__rank { color: var(--bg); }
+:root[data-theme='dark'] .cmx__cell.is-worst { background: color-mix(in srgb, var(--bad) 14%, var(--panel)); }
+:root[data-theme='dark'] .cmx__cell.is-mine,
+:root[data-theme='dark'] .cms__row.is-mine,
+:root[data-theme='dark'] .peer__me { background: color-mix(in srgb, var(--pri) 16%, var(--panel)); }

@@ -1,0 +1,110 @@
+# FP-286 Avenue 전체 실행(Docker). 사용법은 README 「Docker로 켜기」.
+# Oracle DB는 컨테이너로 만들지 않는다 — backend가 바깥의 DB(공용 DB PC 또는 내 PC의 Oracle)에 붙는다.
+# 화면은 http://localhost:18888 (frontend nginx가 /api를 backend로 넘긴다).
+# 포트는 이 PC(127.0.0.1)에만 연다. 가상환경·STS·Vite로 켠 서버(8000·8080·5173)와 겹치지 않게 18000·18080·18888을 쓴다.
+# FP-305 검색 서버(Elasticsearch)는 19200 — zip으로 켠 검색 서버(9200)와 겹치지 않는다.
+#   기본으로는 켜지지 않는다(메모리 약 1.1GB). 켜려면 docker compose --profile search up -d 또는 .env에 COMPOSE_PROFILES=search
+name: avenue
+
+services:
+  frontend:
+    build: ./frontend
+    image: avenue-frontend
+    # PC를 다시 켜도 Docker Desktop이 켜지면 같이 켜진다. docker compose down(또는 stop)으로 끄면 다시 켜지지 않는다
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "127.0.0.1:18888:80"
+
+  fastapi:
+    build: ./fastapi_server
+    image: avenue-fastapi
+    restart: unless-stopped
+    environment:
+      TZ: Asia/Seoul
+    volumes:
+      # 모델 파일 5개(legacy·alternative의 .joblib·.meta.json, SHA256SUMS.txt) — 바꾸면 이 서비스만 다시 켠다
+      - ./fastapi_server/artifacts:/app/artifacts:ro
+    ports:
+      - "127.0.0.1:18000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/v1/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  # FP-305 신용 라운지 글 검색 서버 — Elasticsearch 8.10.4 + 한글 분석기 nori(elasticsearch/Dockerfile).
+  # 개발·시연용이라 보안(비밀번호·HTTPS)을 끈 한 대짜리다. 색인은 backend가 켜질 때 DB 기준으로 다시 만든다.
+  elasticsearch:
+    build: ./elasticsearch
+    image: avenue-elasticsearch:8.10.4
+    # 검색은 선택 기능이라 --profile search(또는 .env의 COMPOSE_PROFILES=search)일 때만 켠다
+    profiles: ["search"]
+    restart: unless-stopped
+    environment:
+      TZ: Asia/Seoul
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      xpack.ml.enabled: "false"
+      # 없는 색인에 글을 넣을 때 nori 없는 색인을 저절로 만들지 않게 한다(색인은 backend가 정의 파일로 만든다)
+      action.auto_create_index: "false"
+      # 라운지 글 수십~수백 건이면 512MB로 충분하다
+      ES_JAVA_OPTS: -Xms512m -Xmx512m
+    volumes:
+      - es-data:/usr/share/elasticsearch/data
+    ports:
+      - "127.0.0.1:19200:9200"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs 'http://localhost:9200/_cluster/health?wait_for_status=yellow&timeout=5s' || exit 1"]
+      interval: 10s
+      timeout: 10s
+      retries: 18
+
+  backend:
+    build: ./backend
+    image: avenue-backend
+    restart: unless-stopped
+    depends_on:
+      fastapi:
+        condition: service_healthy
+      # FP-305 backend가 켜질 때 검색 색인을 다시 만들므로 검색 서버를 켰으면 준비된 뒤 켠다.
+      # 검색 서버를 안 켰거나 준비에 실패해도 backend는 켜진다(required: false, 검색은 기존 방식)
+      elasticsearch:
+        condition: service_healthy
+        required: false
+    # 각자의 application.properties(DB 계정·JWT·개인정보 키·OpenAI 키)를 그대로 읽는다. 이미지에는 들어가지 않는다(.dockerignore).
+    volumes:
+      # 파일이 아니라 늘 있는 폴더(resources)를 연결하고, Spring이 그 안의 application.properties를 읽게 한다(아래 SPRING_CONFIG_ADDITIONAL_LOCATION).
+      # 파일 하나를 연결하면 파일이 없을 때 Docker Desktop이 같은 이름의 빈 폴더를 만들어 STS 실행까지 깨진다
+      # (create_host_path: false·configs도 Windows Docker Desktop에서 같은 폴더를 만들었다, 11/30 확인).
+      - ./backend/src/main/resources:/app/settings:ro
+      - ./docs/spec/sql/dummy_db/external_api:/data/external_api:ro
+    # 비밀 키(AVENUE_JWT_SECRET·AVENUE_DEV_AES_KEY·AVENUE_DEV_HMAC_KEY)와, 필요하면 컨테이너용 DB 주소를
+    # 저장소 맨 위 .env에 적는다(.env.example 참고, Git 제외). STS 실행 설정 Environment 탭과 같은 값이다.
+    env_file:
+      - path: .env
+        required: false
+    # 컨테이너에서만 다른 값 — application.properties보다 우선한다
+    environment:
+      # 한국 시간 — 기본(UTC)이면 저장 시각·"이번 달" 판단이 9시간 어긋난다(DB의 SYSTIMESTAMP는 한국 시간)
+      TZ: Asia/Seoul
+      # 각자의 application.properties — optional:이 없어서 파일이 없으면 "does not exist" 오류로 멈춘다(빈 값으로 켜지지 않는다)
+      SPRING_CONFIG_ADDITIONAL_LOCATION: file:/app/settings/application.properties
+      AVENUE_PREDICTION_BASEURL: http://fastapi:8000
+      AVENUE_ALTDATA_SOURCEDIR: /data/external_api
+      # OpenAI 키 — Windows 환경 변수가 있으면 그 값, 없을 때만 .env 값을 넘긴다. 둘 다 없으면 AI 기능만 꺼진다
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      # 화면 주소(nginx) — 간편 로그인 콜백과 CORS 허용 주소. ngrok처럼 다른 주소로 열 때만 .env에서 바꾼다(DOCKER.md 6장)
+      AVENUE_AUTH_SOCIAL_CALLBACKURL: ${AVENUE_AUTH_SOCIAL_CALLBACKURL:-http://localhost:18888/oauth/callback}
+      AVENUE_CORS_ALLOWEDORIGINS: ${AVENUE_CORS_ALLOWEDORIGINS:-http://localhost:18888}
+      # FP-305 검색 서버를 켰으면(--profile search) 라운지 검색을 Elasticsearch로 한다(STS 기본값은 false 그대로).
+      # 안 켰으면 시작할 때 경고 한 번만 남기고 기존 Oracle 검색으로 동작한다
+      AVENUE_SEARCH_ENABLED: ${AVENUE_SEARCH_ENABLED:-true}
+      AVENUE_SEARCH_URL: http://elasticsearch:9200
+    ports:
+      - "127.0.0.1:18080:8080"
+
+volumes:
+  # FP-305 검색 서버 데이터. 지워도 backend가 켜질 때 DB 기준으로 다시 만든다
+  es-data:

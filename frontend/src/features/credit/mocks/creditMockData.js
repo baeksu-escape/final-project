@@ -1,0 +1,32 @@
+// N-12-6 화면을 확인할 합성 리포트다. 점수와 구간은 실제 평가 결과가 아니다.
+export const scoredReport = {
+  requestId: '3f1c2a9e-8b7d-4c1e-9a2b-1d2e3f4a5b6c',
+  assessedAt: '2026-11-12T14:30:00+09:00',
+  inputBaseMonth: '2026-10',
+  workerTypeCode: 'SELF_EMPLOYED',
+  gradeStatusCode: 'SCORED',
+  notScorableReasonCode: null,
+  traditional: { scorableYn: 'Y', score: 612, gradeBandCode: 'CAUTION', defaultProb: 0.183421 },
+  alternative: { scorableYn: 'Y', score: 701, gradeBandCode: 'STANDARD', defaultProb: 0.092115 },
+  comparison: { scoreDiff: 89, gradeChanged: true },
+  gradeBands: { cutoffVersion: 'CUT-0.4', bands: [
+    { gradeBandCode: 'CAUTION', minScore: 0, maxScore: 644 },
+    { gradeBandCode: 'STANDARD', minScore: 645, maxScore: 711 },
+    { gradeBandCode: 'GOOD', minScore: 712, maxScore: 1000 },
+  ] },
+  shap: { baseScore: 639, factors: [
+    { rank: 1, featureCode: 'telecom_on_time_streak', featureName: '통신비 정시 납부 기간', unitName: '개월', featureValue: '18', shapScore: 40, alternativeYn: 'Y', simulatableYn: 'Y' },
+    { rank: 2, featureCode: 'income_cv_svc_12m', featureName: '월 소득 변동 정도', unitName: '비율', featureValue: '0.27', shapScore: 0, alternativeYn: 'N', simulatableYn: 'N' },
+    { rank: 3, featureCode: 'utility_late_months', featureName: '공과금 미납 개월', unitName: '개월', featureValue: '0', shapScore: 20, alternativeYn: 'Y', simulatableYn: 'Y' },
+    { rank: 4, featureCode: 'np_on_time_months', featureName: '국민연금 정시 납부 개월', unitName: '개월', featureValue: '48', shapScore: 10, alternativeYn: 'Y', simulatableYn: 'N' },
+    { rank: 5, featureCode: 'hi_on_time_months', featureName: '건강보험 정시 납부 개월', unitName: '개월', featureValue: '12', shapScore: 9, alternativeYn: 'Y', simulatableYn: 'N' },
+    { rank: 6, featureCode: 'dp_active_months', featureName: '간편결제 이용 개월', unitName: '개월', featureValue: '3', shapScore: -7, alternativeYn: 'Y', simulatableYn: 'N' },
+    { rank: 7, featureCode: 'debt_balance_krw', featureName: '대출 잔액', unitName: '원', featureValue: '0', shapScore: -4, alternativeYn: 'N', simulatableYn: 'Y' },
+    { rank: 8, featureCode: 'expense_ratio_svc_12m', featureName: '소득 대비 지출 비율', unitName: '비율', featureValue: '0.612', shapScore: 5, alternativeYn: 'N', simulatableYn: 'N' },
+    { rank: 9, featureCode: 'dp_payment_amount_12m_krw', featureName: '간편결제 이용 금액(12개월)', unitName: '원', featureValue: '0', shapScore: -14, alternativeYn: 'Y', simulatableYn: 'N' },
+    { rank: 10, featureCode: 'dp_ever_used', featureName: '간편결제 사용 여부', unitName: '0/1', featureValue: '1', shapScore: 2, alternativeYn: 'Y', simulatableYn: 'N' },
+    { rank: 11, featureCode: 'segment', featureName: '직군', unitName: '코드', featureValue: '1', shapScore: 1, alternativeYn: 'N', simulatableYn: 'N' },
+  ] },
+  aiSummary: null,
+  modelVersion: 'DEV-DUMMY',
+}
